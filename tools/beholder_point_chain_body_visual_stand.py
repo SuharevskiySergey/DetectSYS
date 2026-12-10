@@ -128,8 +128,13 @@ def run(command):
 
     frame, snapshot = fixed(), pose()
     if command == 'init':
-        require(snapshot[:3] == ((True, 11, POSES[0]), (100,)*10, (True,)*10), 'Initialize only at the straight start')
-        index = 0
+        if match.group(1) == EYE_MAP:
+            require(snapshot[:4] == ((True, 11, POSES[40]), (0,)*10, (False,)*10, (no_collision,)*10),
+                    'The eye stand must start seated')
+            index = 40
+        else:
+            require(snapshot[:3] == ((True, 11, POSES[0]), (100,)*10, (True,)*10), 'Initialize only at the straight start')
+            index = 0
     else:
         require(session and session[:4] == (world, leg, c, frame), 'Initialize Leg7 in this Play session first')
         index = session[4]
@@ -172,6 +177,9 @@ def run(command):
     if index == 40:
         require(final[:4] == ((True, 11, POSES[40]), (0,)*10, (False,)*10, (no_collision,)*10),
                 'Fully seated Leg7 readback did not match')
+        facing = u.MathLibrary.quat_rotate_vector(mount.get_world_transform().rotation, u.Vector(0, 0, 1))
+        require(math.dist((facing.x, facing.y, facing.z), (root_outward.x, root_outward.y, root_outward.z)) < 1e-6,
+                'Seated Leg7 head does not face outward')
     setattr(sys, SESSION, (world, leg, c, frame, index, final))
     print(f'Leg7 pose {index}/40')
 

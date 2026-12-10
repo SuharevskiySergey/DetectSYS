@@ -11,14 +11,17 @@ BASE = '/Game/BeholderPrototype/PointChain/BodyStand/'
 MAP = 'Lvl_BeholderLeg7EyeStand'
 SESSION = '_beholder_leg7_route_console_session'
 USAGE = ('Use plan <goal-x> <axial-prefix> <offset[,offset...]> <query-limit>, '
-         'plan_head <axial-prefix> <offset[,offset...]> <query-limit>, status, out, return, or in')
+         'plan_head <axial-prefix> <offset[,offset...]> <query-limit> [detour-peak], '
+         'plan_head_multi <axial-prefix> <offset[,offset...]> <query-limit>, '
+         'plan_head_bounds <axial-prefix> <extra-pad> <query-limit>, status, out, return, or in')
 
 
 def run(*args):
-    if not args or args[0] not in ('plan', 'plan_head', 'status', 'out', 'return', 'in'):
+    plans = {'plan': (5,), 'plan_head': (4, 5), 'plan_head_multi': (4,), 'plan_head_bounds': (4,)}
+    if not args or args[0] not in (*plans, 'status', 'out', 'return', 'in'):
         raise ValueError(USAGE)
     command = args[0]
-    if len(args) != {'plan': 5, 'plan_head': 4}.get(command, 1):
+    if len(args) not in plans.get(command, (1,)):
         raise ValueError(USAGE)
     world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world()
     saved = getattr(sys, SESSION, None)
@@ -38,13 +41,20 @@ def run(*args):
             return None
         raise RuntimeError(reason)
     session = saved[1] if saved is not None else None
-    if command in ('plan', 'plan_head'):
+    if command in plans:
         if session and session.status not in ('seated', 'unavailable'):
             raise RuntimeError(f'Cannot replace the current route: {session.status}')
-        axial, offsets, budget = args[-3:]
-        params = dict(goal_x_cm=float(args[1]) if command == 'plan' else None, axial_prefix_cm=float(axial),
-                      lateral_offsets_cm=tuple(map(float, offsets.split(','))) if offsets != '-' else (),
-                      max_preflights=int(budget))
+        axial, offsets, budget = args[2:] if command == 'plan' else args[1:4]
+        params = dict(goal_x_cm=float(args[1]) if command == 'plan' else None,
+                      axial_prefix_cm=float(axial), max_preflights=int(budget))
+        if command == 'plan_head_bounds':
+            params.update(lateral_offsets_cm=(), bounds_padding_cm=float(offsets))
+        else:
+            params['lateral_offsets_cm'] = tuple(map(float, offsets.split(','))) if offsets != '-' else ()
+        if command == 'plan_head' and len(args) == 5:
+            params['detour_peak_fraction'] = float(args[4])
+        if command == 'plan_head_multi':
+            params['multi_detour'] = True
         folder = Path(__file__).resolve().parent
         path = str(folder)
         sys.path.insert(0, path)

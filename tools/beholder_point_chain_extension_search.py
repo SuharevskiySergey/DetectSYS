@@ -4,15 +4,15 @@ Not a complete 3D planner. The current search varies lateral offset and plane
 for a radial target; the caller supplies a live, read-only Blueprint preflight.
 Selection is not permission to apply a pose.
 """
-from bisect import bisect_right
 from dataclasses import dataclass
 import math
 
 from beholder_point_chain import _number, _vector
 from beholder_point_chain_blueprint_track import (
     BlueprintRetractionTrack, MAX_CANDIDATE_POINTS, MAX_CANDIDATE_POSES,
-    SOCKET_ORIGIN, require_track_bend_limit,
+    SOCKET_ORIGIN,
 )
+from beholder_point_chain_guide_track import build_guide_track as _track
 
 # Angle between co-directed section axes: straight is 0 degrees.
 MODEL_MAX_JOINT_BEND_DEGREES = 178.0
@@ -22,7 +22,8 @@ MODEL_MAX_JOINT_BEND_DEGREES = 178.0
 class ExtensionSearchResult:
     status: str
     track: BlueprintRetractionTrack | None
-    attempts: tuple[tuple[tuple[float, float], tuple[bool, int, int] | None], ...]
+    attempts: tuple[tuple[tuple[float, float] | tuple[tuple[float, float], tuple[float, float]] | str,
+                          tuple[bool, int, int] | None], ...]
 
 
 def prepare_extension_return(track, *, last_verified_pose_index, current_points):
@@ -68,43 +69,6 @@ def _guide(goal, axial, dy, dz):
         bump = math.sin(math.pi * t)**2
         tail.append((axial + (goal - axial) * t, dy * bump, dz * bump))
     return (SOCKET_ORIGIN, (axial, 0., 0.), *tail, endpoint)
-
-
-def _track(guide, n, length_cap, bend_limit):
-    arc = [0.]
-    for a, b in zip(guide, guide[1:]):
-        arc.append(arc[-1] + math.dist(a, b))
-    total = arc[-1]
-    divisions = 4 * (n-1)
-    if total > (n-1) * length_cap or not all(a < b for a, b in zip(arc, arc[1:])):
-        return None
-
-    def sample(tick):
-        if tick == 0:
-            return SOCKET_ORIGIN
-        if tick == divisions:
-            return guide[-1]
-        distance = (total / divisions) * tick
-        i = bisect_right(arc, distance) - 1
-        if not 0 <= i < len(guide)-1:
-            raise ValueError('Guide samples cannot be resolved at this scale')
-        f = (distance - arc[i]) / (arc[i+1] - arc[i])
-        return tuple(a + (b-a)*f for a, b in zip(guide[i], guide[i+1]))
-
-    samples = tuple(sample(t) for t in range(divisions+1))
-    if not all(a[0] < b[0] for a, b in zip(samples, samples[1:])):
-        return None
-    if samples[1][1:] != (0., 0.):
-        return None  # First nonzero pose must face radially outward.
-    poses = tuple(tuple(samples[max(0, 4*i-k)] for i in range(n)) for k in range(divisions+1))
-    if any(math.dist(a, b) > length_cap for layout in poses for a, b in zip(layout, layout[1:])):
-        return None
-    track = BlueprintRetractionTrack(tuple(p for layout in poses for p in layout), n, len(poses))
-    try:
-        require_track_bend_limit(track, bend_limit)
-    except ValueError:
-        return None
-    return track
 
 
 def search_extension(*, point_count, max_section_length_cm, goal_x_cm, axial_prefix_cm,

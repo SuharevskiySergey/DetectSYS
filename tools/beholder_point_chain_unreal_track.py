@@ -453,6 +453,11 @@ def diagnose_unreal_socket_transition(leg, expected_world, start_points, end_poi
     if _read_points(leg) != snapshot:
         raise RuntimeError("Published points changed during the transition diagnostic")
 
+    return _transition_clearance_output_values(unreal, raw, starts, ends, types)
+
+
+def _transition_clearance_output_values(unreal, raw, starts, ends, types):
+    n = len(starts)
     values = raw
     if isinstance(raw, (tuple, list)) and len(raw) == 5:
         if (not _same_vector_echo(unreal, raw[0], starts)

@@ -1,7 +1,9 @@
 """Read-only extension and return checks for Leg7 on the isolated eye stand."""
 from dataclasses import dataclass
 import math
+from pathlib import Path
 import re
+import runpy
 
 from beholder_point_chain import _number
 from beholder_point_chain_blueprint_track import BlueprintRetractionTrack, SOCKET_ORIGIN
@@ -9,7 +11,6 @@ from beholder_point_chain_contact_sensor_probe import _transform_signature, _xyz
 from beholder_point_chain_extension_search import (
     ExtensionSearchResult, MODEL_MAX_JOINT_BEND_DEGREES, prepare_extension_return, search_extension,
 )
-from beholder_point_chain_head_target import HeadTargetDistanceError, propose_head_target_track
 from beholder_point_chain_unreal_track import (
     _directed_preflight_output_values, _owned_sections, _read_points, _step_output_values,
     prototype_obstacle_object_types,
@@ -119,6 +120,73 @@ def _preflight(leg, track, *, reverse, limit, unchanged):
     return _directed_preflight_output_values(u, raw, vectors, types)
 
 
+def _identify_rejected_extension_part(leg, track, failure, *, unchanged):
+    """Read the first rejected part of one hypothetical edge, without motion."""
+    import unreal as u
+
+    passed, stage, index = failure
+    if passed or stage != 6 or not 1 <= index < track.pose_count:
+        raise ValueError('Expected a confirmed blocked extension transition')
+    n = track.point_count
+    # Unreal keeps imports across Play sessions; load the diagnostic decoder
+    # from disk without replacing the module used by other editor scripts.
+    decoder = runpy.run_path(str(Path(__file__).with_name('beholder_point_chain_unreal_track.py')))[
+        '_transition_clearance_output_values']
+    starts = [u.Vector(*p) for p in track.points[index*n:(index+1)*n]]
+    ends = [u.Vector(*p) for p in track.points[(index-1)*n:index*n]]
+    types = list(prototype_obstacle_object_types())
+    unchanged()
+    try:
+        raw = leg.call_method('CheckSocketTransitionClearanceStatus', (starts, ends, types))
+    finally:
+        unchanged()
+    status, part = decoder(u, raw, starts, ends, types)
+    if status != 2:
+        raise RuntimeError(f'Confirmed block did not reproduce on edge {index}->{index-1}: {(status, part)}')
+    hits = _read_eye_envelope_hits(leg, starts[-1], ends[-1], types, unchanged=unchanged) if part == -1 else None
+    return index, part, hits
+
+
+def _read_eye_envelope_hits(leg, start, end, types, *, unchanged):
+    """Inspect components in the blocked eye envelope, not physical contacts."""
+    import unreal as u
+
+    unchanged()
+    proxy = leg.get_editor_property('TrialEyeSphere')
+    own_eye = leg.get_editor_property('GameplayEyeCollision')
+    tf = leg.get_actor_transform()
+    a, b = tf.transform_location(start), tf.transform_location(end)
+    delta = b - a
+    length = math.hypot(*_xyz(delta))
+    # Match the eye branch of the eye-stand Blueprint's QueryWorldMotionEnvelope.
+    radius = proxy.get_scaled_sphere_radius() + .05
+    try:
+        if length <= .001:
+            raw = u.SystemLibrary.sphere_overlap_components(leg, a, radius + length, types, None, [])
+        else:
+            rotation = u.MathLibrary.make_rot_from_z(delta * (1. / length))
+            raw = u.SystemLibrary.capsule_overlap_components_with_orientation(
+                leg, (a + b) * .5, radius, radius + length * .5, rotation, types, None, [],
+            )
+    finally:
+        unchanged()
+    if raw is None:
+        components = ()
+    elif isinstance(raw, u.Array):
+        components = tuple(raw)
+    elif (isinstance(raw, (tuple, list)) and len(raw) == 2 and type(raw[0]) is bool
+          and isinstance(raw[1], (u.Array, tuple, list)) and raw[0] == bool(len(raw[1]))):
+        components = tuple(raw[1])
+    else:
+        raise RuntimeError('Ambiguous eye overlap result')
+    if any(not isinstance(c, u.PrimitiveComponent) or c.get_world() != leg.get_world() for c in components):
+        raise RuntimeError('Invalid component in eye overlap result')
+    external = [c for c in components if c != own_eye]
+    if not external:
+        raise RuntimeError('Eye block did not reproduce with a named external component')
+    return tuple(sorted((c.get_owner().get_actor_label(), c.get_path_name()) for c in external))
+
+
 def search_seated_leg7(leg, expected_world, *, goal_x_cm, axial_prefix_cm,
                        lateral_offsets_cm, max_preflights,
                        max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES):
@@ -165,12 +233,23 @@ def _head_target(expected_world):
 
 
 def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_offsets_cm,
-                             max_preflights, max_joint_bend_degrees):
+                             max_preflights, max_joint_bend_degrees, report_first_block=None,
+                             detour_peak_fraction=.5, multi_detour=False, bounds_padding_cm=None,
+                             report_bounds=None, report_geometry=None):
     """Check routes to the movable, noncolliding target's center and +X axis."""
     import unreal as u
 
+    # Load the current candidate generator without rewriting Unreal's shared import cache.
+    head = runpy.run_path(str(Path(__file__).with_name('beholder_point_chain_head_target.py')))
+    propose = head['propose_head_target_track']
+    distance_error = head['HeadTargetDistanceError']
+    score = head['head_target_track_score']
     n, cap, snapshot = _stand_snapshot(leg, expected_world, seated=True)
     initial = snapshot()
+    if report_bounds is not None and (bounds_padding_cm is None or not callable(report_bounds)):
+        raise ValueError('A bounds diagnostic reporter requires bounds mode')
+    if report_geometry is not None and not callable(report_geometry):
+        raise ValueError('Expected a callable geometry diagnostic reporter')
     target, component = _head_target(expected_world)
     target_tf = target.get_actor_transform()
     target_signature = _transform_signature(target_tf)
@@ -183,6 +262,32 @@ def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_of
     if not math.isfinite(size) or size <= 0.:
         raise ValueError('Invalid target axis')
     direction = tuple(v/size for v in axis)
+    obstacles = ()
+    obstacle_snapshot = ()
+    if bounds_padding_cm is not None:
+        obstacles = tuple(sorted((a for a in u.GameplayStatics.get_all_actors_of_class(expected_world, u.StaticMeshActor)
+                                 if a.actor_has_tag(u.Name('Leg7StandObstacle'))), key=lambda a: a.get_path_name()))
+        if not 1 <= len(obstacles) <= 2:
+            raise ValueError('Bounds search requires one or two Leg7StandObstacle actors')
+
+        def snapshot_obstacles():
+            rows = []
+            for actor in obstacles:
+                component = actor.get_editor_property('static_mesh_component')
+                if (actor.get_world() != expected_world or not actor.actor_has_tag(u.Name('Leg7StandObstacle'))
+                        or not component or component.get_collision_enabled() not in (
+                            u.CollisionEnabled.QUERY_ONLY, u.CollisionEnabled.QUERY_AND_PHYSICS)
+                        or component.get_collision_object_type() != u.CollisionChannel.ECC_WORLD_STATIC):
+                    raise RuntimeError('Bounds search obstacle changed or is not query-enabled WorldStatic')
+                mesh = component.get_editor_property('static_mesh')
+                if mesh is None:
+                    raise RuntimeError('Bounds search obstacle has no static mesh')
+                lower, upper = component.get_local_bounds()
+                rows.append((component, mesh, _transform_signature(component.get_world_transform()),
+                             _xyz(lower), _xyz(upper)))
+            return tuple(rows)
+
+        obstacle_snapshot = snapshot_obstacles()
 
     def unchanged():
         if (snapshot() != initial or target.get_world() != expected_world
@@ -190,6 +295,8 @@ def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_of
                 or target.get_editor_property('static_mesh_component') != component
                 or component.get_collision_enabled() != u.CollisionEnabled.NO_COLLISION):
             raise RuntimeError('Leg or noncolliding target changed during planning')
+        if obstacles and snapshot_obstacles() != obstacle_snapshot:
+            raise RuntimeError('Obstacle bounds changed during planning')
 
     unchanged()
     if not isinstance(lateral_offsets_cm, (tuple, list)) or len(lateral_offsets_cm) > 8:
@@ -199,32 +306,92 @@ def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_of
         raise ValueError('Detour magnitudes must be positive and increasing')
     if type(max_preflights) is not int or not 1 <= max_preflights <= 33:
         raise ValueError('Invalid preflight budget')
-    variants = [(0., 0.)]
+    if type(multi_detour) is not bool or (multi_detour and detour_peak_fraction != .5):
+        raise ValueError('Two-knot search does not take a single-peak setting')
+    if obstacles and (offsets or multi_detour or detour_peak_fraction != .5):
+        raise ValueError('Bounds search does not take fixed offset settings')
+    variants = [((0., 0.), {})]
+    if obstacles:
+        boxes = []
+        for obstacle_component, _, signature, lower, upper in obstacle_snapshot:
+            mesh_tf = obstacle_component.get_world_transform()
+            if _transform_signature(mesh_tf) != signature:
+                raise RuntimeError('Obstacle transform changed before bounds projection')
+            # Keep both point transforms: a composed TRS can lose information with nonuniform scale.
+            boxes.append(head['project_mesh_corners_to_leg'](
+                lower, upper, mesh_to_leg=lambda p, tf=mesh_tf: _xyz(u.MathLibrary.inverse_transform_location(
+                    root_tf, tf.transform_location(u.Vector(*p)))),
+            ))
+        radius = leg.get_editor_property('TrialEyeSphere').get_unscaled_sphere_radius()
+        pad = _number(bounds_padding_cm, 'additional local bounds clearance')
+        if pad < 0.:
+            raise ValueError('Additional bounds clearance cannot be negative')
+        detours = head['head_target_bounds_detours'](
+            target_center_cm=center, target_forward=direction, axial_prefix_cm=axial_prefix_cm,
+            max_section_length_cm=cap, obstacle_corners_cm=boxes, padding_cm=radius+pad,
+            report=(lambda data: report_bounds(tuple(a.get_actor_label() for a in obstacles),
+                                              dict(data, bounds_source='oriented_mesh_sections')))
+            if report_bounds is not None else None,
+        )
+        unchanged()
+        variants.extend((f'box_profile_{i}:approach={approach:.4f},knots={len(profile)}',
+                         dict(detour_profile=profile, approach_length_cm=approach, linear_detour_profile=True))
+                        for i, (approach, profile) in enumerate(detours, start=1))
     for d in offsets:
-        variants.extend(((d, 0.), (-d, 0.), (0., d), (0., -d)))
+        cardinal = ((d, 0.), (0., d), (-d, 0.), (0., -d))
+        if multi_detour:
+            # Cover all four first directions before trying a different second direction.
+            for turn in (0, 1, -1, 2):
+                for i, first in enumerate(cardinal):
+                    pair = first, cardinal[(i+turn)%4]
+                    variants.append((pair, dict(detour_offsets_cm=tuple((0., *v) for v in pair))))
+        else:
+            diagonal = d / math.sqrt(2.)
+            directions = (*(cardinal[i] for i in (0, 2, 1, 3)),
+                          *((y*diagonal, z*diagonal) for y,z in ((1,1), (1,-1), (-1,1), (-1,-1))))
+            variants.extend((v, dict(lateral_offset_cm=(0., *v))) for v in directions)
     attempts, queries = [], 0
-    for offset in variants:
+    best_track, best_score = None, None
+    if report_first_block is not None and not callable(report_first_block):
+        raise ValueError('Expected a callable diagnostic reporter')
+    for offset, detour in variants:
         if queries == max_preflights:
-            return ExtensionSearchResult('budget_exhausted', None, tuple(attempts))
+            status = 'selected' if best_track is not None else 'budget_exhausted'
+            return ExtensionSearchResult(status, best_track, tuple(attempts))
         try:
-            track = propose_head_target_track(point_count=n, max_section_length_cm=cap,
-                                              target_center_cm=center, target_forward=direction,
-                                              axial_prefix_cm=axial_prefix_cm,
-                                              lateral_offset_cm=(0., *offset),
-                                              max_joint_bend_degrees=max_joint_bend_degrees)
-        except HeadTargetDistanceError:
+            is_base = offset == (0., 0.)
+            track = propose(point_count=n, max_section_length_cm=cap,
+                            target_center_cm=center, target_forward=direction,
+                            axial_prefix_cm=axial_prefix_cm,
+                            detour_peak_fraction=detour_peak_fraction,
+                            report_rejection=(lambda reason, details: report_geometry(offset, reason, details))
+                            if report_geometry is not None else None,
+                            max_joint_bend_degrees=max_joint_bend_degrees, **detour)
+        except distance_error:
             return ExtensionSearchResult('distance_unreachable', None, ())
         if track is None:
+            if report_geometry is not None:
+                unchanged()
             attempts.append((offset, None))
             continue
         result = _preflight(leg, track, reverse=True, limit=max_joint_bend_degrees, unchanged=unchanged)
         queries += 1
         attempts.append((offset, result))
         if result == (True, 0, -1):
-            return ExtensionSearchResult('selected', track, tuple(attempts))
+            if is_base:
+                return ExtensionSearchResult('selected', track, tuple(attempts))
+            candidate_score = score(track)
+            if best_score is None or candidate_score < best_score:
+                best_track, best_score = track, candidate_score
+            continue
         if not (result[0] is False and result[1] == 6 and 1 <= result[2] < track.pose_count):
             return ExtensionSearchResult('preflight_unconfirmed', None, tuple(attempts))
-    return ExtensionSearchResult('candidates_exhausted', None, tuple(attempts))
+        if report_first_block is not None:
+            report_first_block(offset, *_identify_rejected_extension_part(leg, track, result, unchanged=unchanged))
+            unchanged()
+            report_first_block = None
+    status = 'selected' if best_track is not None else 'candidates_exhausted'
+    return ExtensionSearchResult(status, best_track, tuple(attempts))
 
 
 def preflight_leg7_return(leg, expected_world, original_track, *, last_verified_pose_index,
@@ -263,6 +430,7 @@ class Leg7StandRouteSession:
 
     def __init__(self, leg, expected_world, *, goal_x_cm=None, axial_prefix_cm,
                  lateral_offsets_cm, max_preflights,
+                 detour_peak_fraction=.5, multi_detour=False, bounds_padding_cm=None,
                  max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES):
         self._leg = leg
         self._world = expected_world
@@ -274,7 +442,10 @@ class Leg7StandRouteSession:
                       max_preflights=max_preflights, max_joint_bend_degrees=self._limit)
         if goal_x_cm is None:
             self._head_target_snapshot = self._read_head_target()
-            self._search = search_head_contour_leg7(leg, expected_world, **params)
+            self._search = search_head_contour_leg7(leg, expected_world,
+                                                    detour_peak_fraction=detour_peak_fraction,
+                                                    multi_detour=multi_detour,
+                                                    bounds_padding_cm=bounds_padding_cm, **params)
             if self._read_head_target() != self._head_target_snapshot:
                 raise RuntimeError('Head target changed during the search')
         else:
