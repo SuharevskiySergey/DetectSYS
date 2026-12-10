@@ -1,0 +1,6 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Description": "Empty staging host template for isolated Chaos timing; copy outside the working project before use.",
+  "Plugins": [{"Name": "BeholderSupportTiming", "Enabled": true}]
+}

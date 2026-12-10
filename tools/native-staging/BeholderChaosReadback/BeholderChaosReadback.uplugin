@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "FriendlyName": "Beholder Chaos Readback (staging)",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Plugins": [{"Name": "PythonScriptPlugin", "Enabled": true}],
+  "Modules": [{"Name": "BeholderChaosReadback", "Type": "Editor", "LoadingPhase": "Default"}]
+}

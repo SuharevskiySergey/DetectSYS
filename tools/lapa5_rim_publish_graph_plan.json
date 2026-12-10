@@ -1,0 +1,360 @@
+{
+  "blueprintPath": "/Game/BeholderPrototype/BP_BeholderLeg_Prototype",
+  "graphName": "EventGraph",
+  "edit": "batch",
+  "operations": [
+    {
+      "edit": "add_function",
+      "id": "fn",
+      "functionName": "PublishHeadRimPose",
+      "inputs": [
+        {
+          "name": "HeadActor",
+          "type": "Actor"
+        },
+        {
+          "name": "Angle0",
+          "type": "Float"
+        },
+        {
+          "name": "Angle1",
+          "type": "Float"
+        },
+        {
+          "name": "Angle2",
+          "type": "Float"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Applied",
+          "type": "Bool"
+        }
+      ],
+      "pure": false
+    },
+    {
+      "edit": "create_node",
+      "id": "cast",
+      "nodeType": "DynamicCast",
+      "graphName": "PublishHeadRimPose",
+      "targetClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.then",
+      "to": "$cast.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.HeadActor",
+      "to": "$cast.Object"
+    },
+    {
+      "edit": "create_node",
+      "id": "calc",
+      "nodeType": "CallFunction",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.then",
+      "to": "$calc.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$calc.Angle0"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$calc.Angle1"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$calc.Angle2"
+    },
+    {
+      "edit": "create_node",
+      "id": "valid",
+      "nodeType": "Branch",
+      "graphName": "PublishHeadRimPose"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.then",
+      "to": "$valid.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.Valid",
+      "to": "$valid.Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "material",
+      "nodeType": "CallFunction",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "ApplyRimMaterial",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$material.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$valid.then",
+      "to": "$material.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.Normal",
+      "to": "$material.Normal"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.Tangent",
+      "to": "$material.Tangent"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.Distance",
+      "to": "$material.Distance"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$calc.Mode",
+      "to": "$material.Mode"
+    },
+    {
+      "edit": "create_node",
+      "id": "applied",
+      "nodeType": "Branch",
+      "graphName": "PublishHeadRimPose"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$material.then",
+      "to": "$applied.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$material.Applied",
+      "to": "$applied.Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "angle0",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "nail_1",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$angle0.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$angle0.nail_1"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$applied.then",
+      "to": "$angle0.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "divide0",
+      "nodeType": "MathExpression",
+      "graphName": "PublishHeadRimPose",
+      "expression": "angle/90.0"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$divide0.angle"
+    },
+    {
+      "edit": "create_node",
+      "id": "compat0",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "Claw0Position",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$compat0.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$divide0.ReturnValue",
+      "to": "$compat0.Claw0Position"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$angle0.then",
+      "to": "$compat0.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "angle1",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "nail_2",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$angle1.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$angle1.nail_2"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$compat0.then",
+      "to": "$angle1.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "divide1",
+      "nodeType": "MathExpression",
+      "graphName": "PublishHeadRimPose",
+      "expression": "angle/90.0"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$divide1.angle"
+    },
+    {
+      "edit": "create_node",
+      "id": "compat1",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "Claw1Position",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$compat1.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$divide1.ReturnValue",
+      "to": "$compat1.Claw1Position"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$angle1.then",
+      "to": "$compat1.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "angle2",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "nail_3",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$angle2.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$angle2.nail_3"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$compat1.then",
+      "to": "$angle2.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "divide2",
+      "nodeType": "MathExpression",
+      "graphName": "PublishHeadRimPose",
+      "expression": "angle/90.0"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$divide2.angle"
+    },
+    {
+      "edit": "create_node",
+      "id": "compat2",
+      "nodeType": "VariableSet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "Claw2Position",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.AsBP Lapa 5 Head",
+      "to": "$compat2.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$divide2.ReturnValue",
+      "to": "$compat2.Claw2Position"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$angle2.then",
+      "to": "$compat2.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$compat2.then",
+      "to": "$fn_return.execute"
+    },
+    {
+      "edit": "set_pin_default_value",
+      "nodeId": "$fn_return",
+      "pinName": "Applied",
+      "value": true
+    },
+    {
+      "edit": "create_node",
+      "id": "failed",
+      "nodeType": "FunctionResult",
+      "graphName": "PublishHeadRimPose",
+      "pinDefaults": {
+        "Applied": false
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cast.CastFailed",
+      "to": "$failed.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$valid.else",
+      "to": "$failed.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$applied.else",
+      "to": "$failed.execute"
+    }
+  ]
+}

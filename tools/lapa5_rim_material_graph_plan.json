@@ -1,0 +1,289 @@
+{
+  "blueprintPath": "/Game/BeholderPrototype/BP_Lapa5_Head",
+  "graphName": "EventGraph",
+  "edit": "batch",
+  "operations": [
+    {
+      "edit": "add_variable",
+      "variableName": "RimMID",
+      "variableType": "Object:/Script/Engine.MaterialInstanceDynamic",
+      "isPublic": true,
+      "category": "Nails|Rim"
+    },
+    {
+      "edit": "add_function",
+      "id": "fn",
+      "functionName": "ApplyRimMaterial",
+      "inputs": [
+        {
+          "name": "Normal",
+          "type": "Vector"
+        },
+        {
+          "name": "Tangent",
+          "type": "Vector"
+        },
+        {
+          "name": "Distance",
+          "type": "Float"
+        },
+        {
+          "name": "Mode",
+          "type": "Float"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Applied",
+          "type": "Bool"
+        }
+      ],
+      "pure": false
+    },
+    {
+      "edit": "create_node",
+      "id": "mid",
+      "nodeType": "VariableGet",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "RimMID"
+    },
+    {
+      "edit": "create_node",
+      "id": "valid",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "IsValid",
+      "memberClass": "KismetSystemLibrary"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$mid.RimMID",
+      "to": "$valid.Object"
+    },
+    {
+      "edit": "create_node",
+      "id": "branch",
+      "nodeType": "Branch",
+      "graphName": "ApplyRimMaterial"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.then",
+      "to": "$branch.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$valid.ReturnValue",
+      "to": "$branch.Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "eyelid",
+      "nodeType": "VariableGet",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "Eyelid"
+    },
+    {
+      "edit": "create_node",
+      "id": "create",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "CreateDynamicMaterialInstance",
+      "memberClass": "PrimitiveComponent",
+      "pinDefaults": {
+        "ElementIndex": 0,
+        "SourceMaterial": "/Game/BeholderPrototype/Materials/M_Lapa5_RimTransition.M_Lapa5_RimTransition"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$eyelid.Eyelid",
+      "to": "$create.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$branch.else",
+      "to": "$create.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "setmid",
+      "nodeType": "VariableSet",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "RimMID"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$create.ReturnValue",
+      "to": "$setmid.RimMID"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$create.then",
+      "to": "$setmid.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "createdvalid",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "IsValid",
+      "memberClass": "KismetSystemLibrary"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$setmid.Output_Get",
+      "to": "$createdvalid.Object"
+    },
+    {
+      "edit": "create_node",
+      "id": "checkcreated",
+      "nodeType": "Branch",
+      "graphName": "ApplyRimMaterial"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$setmid.then",
+      "to": "$checkcreated.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$createdvalid.ReturnValue",
+      "to": "$checkcreated.Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "vector0",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "SetVectorParameterValueOnMaterials",
+      "memberClass": "MeshComponent",
+      "pinDefaults": {
+        "ParameterName": "FrameNormal"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$eyelid.Eyelid",
+      "to": "$vector0.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Normal",
+      "to": "$vector0.ParameterValue"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$branch.then",
+      "to": "$vector0.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$checkcreated.then",
+      "to": "$vector0.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "vector1",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "SetVectorParameterValueOnMaterials",
+      "memberClass": "MeshComponent",
+      "pinDefaults": {
+        "ParameterName": "FrameTangent"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$eyelid.Eyelid",
+      "to": "$vector1.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Tangent",
+      "to": "$vector1.ParameterValue"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$vector0.then",
+      "to": "$vector1.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "scalar0",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "SetScalarParameterValueOnMaterials",
+      "memberClass": "MeshComponent",
+      "pinDefaults": {
+        "ParameterName": "PlaneDistance"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$eyelid.Eyelid",
+      "to": "$scalar0.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Distance",
+      "to": "$scalar0.ParameterValue"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$vector1.then",
+      "to": "$scalar0.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "scalar1",
+      "nodeType": "CallFunction",
+      "graphName": "ApplyRimMaterial",
+      "memberName": "SetScalarParameterValueOnMaterials",
+      "memberClass": "MeshComponent",
+      "pinDefaults": {
+        "ParameterName": "GeometryMode"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$eyelid.Eyelid",
+      "to": "$scalar1.self"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Mode",
+      "to": "$scalar1.ParameterValue"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$scalar0.then",
+      "to": "$scalar1.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$scalar1.then",
+      "to": "$fn_return.execute"
+    },
+    {
+      "edit": "set_pin_default_value",
+      "nodeId": "$fn_return",
+      "pinName": "Applied",
+      "value": true
+    },
+    {
+      "edit": "create_node",
+      "id": "failed",
+      "nodeType": "FunctionResult",
+      "graphName": "ApplyRimMaterial",
+      "pinDefaults": {
+        "Applied": false
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$checkcreated.else",
+      "to": "$failed.execute"
+    }
+  ]
+}

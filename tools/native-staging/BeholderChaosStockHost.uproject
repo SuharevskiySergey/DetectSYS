@@ -1,0 +1,15 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Description": "Temporary stock-fixture Chaos host template; do not use as the working project.",
+  "Plugins": [
+    {"Name": "MovieRenderPipeline", "Enabled": true},
+    {"Name": "MoviePipelineMaskRenderPass", "Enabled": true},
+    {"Name": "ModelingToolsEditorMode", "Enabled": true, "TargetAllowList": ["Editor"]},
+    {"Name": "GameplayStateTree", "Enabled": true},
+    {"Name": "Locomotor", "Enabled": true},
+    {"Name": "PhysicsControl", "Enabled": true},
+    {"Name": "PythonScriptPlugin", "Enabled": true},
+    {"Name": "BeholderChaosReadback", "Enabled": true}
+  ]
+}

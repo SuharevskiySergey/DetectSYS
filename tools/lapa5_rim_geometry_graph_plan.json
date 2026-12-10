@@ -1,0 +1,668 @@
+{
+  "blueprintPath": "/Game/BeholderPrototype/BP_BeholderLeg_Prototype",
+  "graphName": "CalculateHeadRimGeometry",
+  "edit": "batch",
+  "operations": [
+    {
+      "edit": "add_function",
+      "id": "fn",
+      "functionName": "CalculateHeadRimGeometry",
+      "inputs": [
+        {
+          "name": "Angle0",
+          "type": "Float"
+        },
+        {
+          "name": "Angle1",
+          "type": "Float"
+        },
+        {
+          "name": "Angle2",
+          "type": "Float"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Normal",
+          "type": "Vector"
+        },
+        {
+          "name": "Tangent",
+          "type": "Vector"
+        },
+        {
+          "name": "Distance",
+          "type": "Float"
+        },
+        {
+          "name": "Mode",
+          "type": "Float"
+        },
+        {
+          "name": "Valid",
+          "type": "Bool"
+        }
+      ],
+      "pure": false
+    },
+    {
+      "edit": "create_node",
+      "id": "closed",
+      "nodeType": "MathExpression",
+      "expression": "(a==0.0)&&(b==0.0)&&(c==0.0)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$closed.a"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$closed.b"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$closed.c"
+    },
+    {
+      "edit": "create_node",
+      "id": "isclosed",
+      "nodeType": "Branch",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.then",
+      "to": "$isclosed.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$closed.ReturnValue",
+      "to": "$isclosed.Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "closedreturn",
+      "nodeType": "FunctionResult",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "Normal": "(X=0,Y=0,Z=1)",
+        "Tangent": "(X=1,Y=0,Z=0)",
+        "Distance": 27,
+        "Mode": 2,
+        "Valid": true
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$isclosed.then",
+      "to": "$closedreturn.execute"
+    },
+    {
+      "edit": "create_node",
+      "id": "point0",
+      "nodeType": "CallFunction",
+      "memberName": "RotateAngleAxis",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "InVect": "(X=0,Y=0,Z=27)",
+        "Axis": "(X=0.5017931337089574,Y=-0.8649876594278926,Z=-2.5552354121494147e-8)"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$point0.AngleDeg"
+    },
+    {
+      "edit": "create_node",
+      "id": "point1",
+      "nodeType": "CallFunction",
+      "memberName": "RotateAngleAxis",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "InVect": "(X=0,Y=0,Z=27)",
+        "Axis": "(X=-0.9999999231074277,Y=0.0003921544847453886,Z=-2.0015829438335686e-8)"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$point1.AngleDeg"
+    },
+    {
+      "edit": "create_node",
+      "id": "point2",
+      "nodeType": "CallFunction",
+      "memberName": "RotateAngleAxis",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "InVect": "(X=0,Y=0,Z=27)",
+        "Axis": "(X=0.4993105618947306,Y=0.8664230853228504,Z=3.920085472897128e-8)"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$point2.AngleDeg"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge1",
+      "nodeType": "CallFunction",
+      "memberName": "Subtract_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$point1.ReturnValue",
+      "to": "$edge1.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$point0.ReturnValue",
+      "to": "$edge1.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge1length",
+      "nodeType": "CallFunction",
+      "memberName": "VSize",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1.ReturnValue",
+      "to": "$edge1length.A"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge1safe",
+      "nodeType": "MathExpression",
+      "expression": "max(value,0.00000000000000000001)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1length.ReturnValue",
+      "to": "$edge1safe.value"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge1unit",
+      "nodeType": "CallFunction",
+      "memberName": "Divide_VectorFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1.ReturnValue",
+      "to": "$edge1unit.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1safe.ReturnValue",
+      "to": "$edge1unit.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge2",
+      "nodeType": "CallFunction",
+      "memberName": "Subtract_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$point2.ReturnValue",
+      "to": "$edge2.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$point0.ReturnValue",
+      "to": "$edge2.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge2length",
+      "nodeType": "CallFunction",
+      "memberName": "VSize",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2.ReturnValue",
+      "to": "$edge2length.A"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge2safe",
+      "nodeType": "MathExpression",
+      "expression": "max(value,0.00000000000000000001)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2length.ReturnValue",
+      "to": "$edge2safe.value"
+    },
+    {
+      "edit": "create_node",
+      "id": "edge2unit",
+      "nodeType": "CallFunction",
+      "memberName": "Divide_VectorFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2.ReturnValue",
+      "to": "$edge2unit.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2safe.ReturnValue",
+      "to": "$edge2unit.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "cross",
+      "nodeType": "CallFunction",
+      "memberName": "Cross_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1unit.ReturnValue",
+      "to": "$cross.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2unit.ReturnValue",
+      "to": "$cross.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "crosslength",
+      "nodeType": "CallFunction",
+      "memberName": "VSize",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cross.ReturnValue",
+      "to": "$crosslength.A"
+    },
+    {
+      "edit": "create_node",
+      "id": "crosssafe",
+      "nodeType": "MathExpression",
+      "expression": "max(value,0.00000000000000000001)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$crosslength.ReturnValue",
+      "to": "$crosssafe.value"
+    },
+    {
+      "edit": "create_node",
+      "id": "unit",
+      "nodeType": "CallFunction",
+      "memberName": "Divide_VectorFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$cross.ReturnValue",
+      "to": "$unit.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$crosssafe.ReturnValue",
+      "to": "$unit.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "rawdistance",
+      "nodeType": "CallFunction",
+      "memberName": "Dot_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$unit.ReturnValue",
+      "to": "$rawdistance.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$point0.ReturnValue",
+      "to": "$rawdistance.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "sign",
+      "nodeType": "CallFunction",
+      "memberName": "SelectFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "A": -1,
+        "B": 1
+      }
+    },
+    {
+      "edit": "create_node",
+      "id": "negative",
+      "nodeType": "MathExpression",
+      "expression": "value<0.0",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$rawdistance.ReturnValue",
+      "to": "$negative.value"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$negative.ReturnValue",
+      "to": "$sign.bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "normal",
+      "nodeType": "CallFunction",
+      "memberName": "Multiply_VectorFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$unit.ReturnValue",
+      "to": "$normal.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$sign.ReturnValue",
+      "to": "$normal.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "distance",
+      "nodeType": "MathExpression",
+      "expression": "abs(value)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$rawdistance.ReturnValue",
+      "to": "$distance.value"
+    },
+    {
+      "edit": "create_node",
+      "id": "doty",
+      "nodeType": "CallFunction",
+      "memberName": "Dot_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "B": "(X=0,Y=1,Z=0)"
+      }
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$normal.ReturnValue",
+      "to": "$doty.A"
+    },
+    {
+      "edit": "create_node",
+      "id": "basis",
+      "nodeType": "CallFunction",
+      "memberName": "SelectVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "A": "(X=0,Y=1,Z=0)",
+        "B": "(X=1,Y=0,Z=0)"
+      }
+    },
+    {
+      "edit": "create_node",
+      "id": "basischoice",
+      "nodeType": "MathExpression",
+      "expression": "abs(value)<0.9",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$doty.ReturnValue",
+      "to": "$basischoice.value"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$basischoice.ReturnValue",
+      "to": "$basis.bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "tangentcross",
+      "nodeType": "CallFunction",
+      "memberName": "Cross_VectorVector",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$basis.ReturnValue",
+      "to": "$tangentcross.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$normal.ReturnValue",
+      "to": "$tangentcross.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "tangentlength",
+      "nodeType": "CallFunction",
+      "memberName": "VSize",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangentcross.ReturnValue",
+      "to": "$tangentlength.A"
+    },
+    {
+      "edit": "create_node",
+      "id": "tangentsafe",
+      "nodeType": "MathExpression",
+      "expression": "max(value,0.00000000000000000001)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangentlength.ReturnValue",
+      "to": "$tangentsafe.value"
+    },
+    {
+      "edit": "create_node",
+      "id": "tangent",
+      "nodeType": "CallFunction",
+      "memberName": "Divide_VectorFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangentcross.ReturnValue",
+      "to": "$tangent.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangentsafe.ReturnValue",
+      "to": "$tangent.B"
+    },
+    {
+      "edit": "create_node",
+      "id": "mode",
+      "nodeType": "CallFunction",
+      "memberName": "SelectFloat",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {
+        "A": 1,
+        "B": 0
+      }
+    },
+    {
+      "edit": "create_node",
+      "id": "tapered",
+      "nodeType": "MathExpression",
+      "expression": "value>=26.0",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$distance.ReturnValue",
+      "to": "$tapered.value"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tapered.ReturnValue",
+      "to": "$mode.bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "anglesvalid",
+      "nodeType": "MathExpression",
+      "expression": "(a>=0.0)&&(a<=90.0)&&(b>=0.0)&&(b<=90.0)&&(c>=0.0)&&(c<=90.0)&&(((a>0.0)&&(b>0.0))||((a>0.0)&&(c>0.0))||((b>0.0)&&(c>0.0)))",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle0",
+      "to": "$anglesvalid.a"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle1",
+      "to": "$anglesvalid.b"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$fn.Angle2",
+      "to": "$anglesvalid.c"
+    },
+    {
+      "edit": "create_node",
+      "id": "geomvalid",
+      "nodeType": "MathExpression",
+      "expression": "(one>0.0000000001)&&(two>0.0000000001)&&(area>0.00000001)&&(dist>=0.0)&&(dist<27.0)&&(tanlen>0.1)",
+      "graphName": "CalculateHeadRimGeometry"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge1length.ReturnValue",
+      "to": "$geomvalid.one"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$edge2length.ReturnValue",
+      "to": "$geomvalid.two"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$crosslength.ReturnValue",
+      "to": "$geomvalid.area"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$distance.ReturnValue",
+      "to": "$geomvalid.dist"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangentlength.ReturnValue",
+      "to": "$geomvalid.tanlen"
+    },
+    {
+      "edit": "create_node",
+      "id": "valid",
+      "nodeType": "CallFunction",
+      "memberName": "BooleanAND",
+      "memberClass": "KismetMathLibrary",
+      "graphName": "CalculateHeadRimGeometry",
+      "pinDefaults": {}
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$anglesvalid.ReturnValue",
+      "to": "$valid.A"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$geomvalid.ReturnValue",
+      "to": "$valid.B"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$isclosed.else",
+      "to": "$fn_return.execute"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$normal.ReturnValue",
+      "to": "$fn_return.Normal"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$tangent.ReturnValue",
+      "to": "$fn_return.Tangent"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$distance.ReturnValue",
+      "to": "$fn_return.Distance"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$mode.ReturnValue",
+      "to": "$fn_return.Mode"
+    },
+    {
+      "edit": "connect_pins",
+      "from": "$valid.ReturnValue",
+      "to": "$fn_return.Valid"
+    }
+  ]
+}

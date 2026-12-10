@@ -1,0 +1,402 @@
+{
+  "blueprintPath": "/Game/BeholderPrototype/BP_BeholderLeg_Prototype",
+  "graphName": "UpdateHeadControls",
+  "edit": "batch",
+  "operations": [
+    {
+      "edit": "create_node",
+      "id": "fraction",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "min(1.0,(max(dt,0.0)*90.0)/(max(seconds,0.01)*max(max(abs(t0-c0),max(abs(t1-c1),abs(t2-c2))),0.000000000001)))"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "3E2DEE004BE94B71BEFF58A9E1667C66",
+      "fromPinName": "DeltaSeconds",
+      "toNodeId": "$fraction",
+      "toPinName": "dt"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "827FCE26412551E640548382EC4B8877",
+      "fromPinName": "ClawTransitionSeconds",
+      "toNodeId": "$fraction",
+      "toPinName": "seconds"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "B6F93D8941F0462DA036B3B5852613EF",
+      "fromPinName": "nail_1",
+      "toNodeId": "$fraction",
+      "toPinName": "c0"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "2E6DD1934CE12EC9A1F40D9C019DC41D",
+      "fromPinName": "nail_2",
+      "toNodeId": "$fraction",
+      "toPinName": "c1"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6D9EA1D04EFECCCDE90AB6810A4E8EED",
+      "fromPinName": "nail_3",
+      "toNodeId": "$fraction",
+      "toPinName": "c2"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "FD8AFCA4405F9E5C6D1843ADBC641DAA",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$fraction",
+      "toPinName": "t0"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "F655402F491D9FEC480CE5AF2295C1C5",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$fraction",
+      "toPinName": "t1"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6B587B06452A0F33B130FDA0DB71B0A1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$fraction",
+      "toPinName": "t2"
+    },
+    {
+      "edit": "create_node",
+      "id": "endpoint",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "value>=1.0"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$fraction",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$endpoint",
+      "toPinName": "value"
+    },
+    {
+      "edit": "create_node",
+      "id": "shared0",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "current+((goal-current)*fraction)"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "B6F93D8941F0462DA036B3B5852613EF",
+      "fromPinName": "nail_1",
+      "toNodeId": "$shared0",
+      "toPinName": "current"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "FD8AFCA4405F9E5C6D1843ADBC641DAA",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared0",
+      "toPinName": "goal"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$fraction",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared0",
+      "toPinName": "fraction"
+    },
+    {
+      "edit": "create_node",
+      "id": "exact0",
+      "nodeType": "CallFunction",
+      "graphName": "UpdateHeadControls",
+      "memberName": "SelectFloat",
+      "memberClass": "KismetMathLibrary"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "FD8AFCA4405F9E5C6D1843ADBC641DAA",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact0",
+      "toPinName": "A"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$shared0",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact0",
+      "toPinName": "B"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$endpoint",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact0",
+      "toPinName": "bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "shared1",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "current+((goal-current)*fraction)"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "2E6DD1934CE12EC9A1F40D9C019DC41D",
+      "fromPinName": "nail_2",
+      "toNodeId": "$shared1",
+      "toPinName": "current"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "F655402F491D9FEC480CE5AF2295C1C5",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared1",
+      "toPinName": "goal"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$fraction",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared1",
+      "toPinName": "fraction"
+    },
+    {
+      "edit": "create_node",
+      "id": "exact1",
+      "nodeType": "CallFunction",
+      "graphName": "UpdateHeadControls",
+      "memberName": "SelectFloat",
+      "memberClass": "KismetMathLibrary"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "F655402F491D9FEC480CE5AF2295C1C5",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact1",
+      "toPinName": "A"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$shared1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact1",
+      "toPinName": "B"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$endpoint",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact1",
+      "toPinName": "bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "shared2",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "current+((goal-current)*fraction)"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6D9EA1D04EFECCCDE90AB6810A4E8EED",
+      "fromPinName": "nail_3",
+      "toNodeId": "$shared2",
+      "toPinName": "current"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6B587B06452A0F33B130FDA0DB71B0A1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared2",
+      "toPinName": "goal"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$fraction",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$shared2",
+      "toPinName": "fraction"
+    },
+    {
+      "edit": "create_node",
+      "id": "exact2",
+      "nodeType": "CallFunction",
+      "graphName": "UpdateHeadControls",
+      "memberName": "SelectFloat",
+      "memberClass": "KismetMathLibrary"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6B587B06452A0F33B130FDA0DB71B0A1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact2",
+      "toPinName": "A"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$shared2",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact2",
+      "toPinName": "B"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$endpoint",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$exact2",
+      "toPinName": "bPickA"
+    },
+    {
+      "edit": "create_node",
+      "id": "targetallowed",
+      "nodeType": "MathExpression",
+      "graphName": "UpdateHeadControls",
+      "expression": "(a>=0.0)&&(a<=90.0)&&(b>=0.0)&&(b<=90.0)&&(c>=0.0)&&(c<=90.0)&&(((a==0.0)&&(b==0.0)&&(c==0.0))||((a>0.0)&&(b>0.0))||((a>0.0)&&(c>0.0))||((b>0.0)&&(c>0.0)))"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "FD8AFCA4405F9E5C6D1843ADBC641DAA",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$targetallowed",
+      "toPinName": "a"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "F655402F491D9FEC480CE5AF2295C1C5",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$targetallowed",
+      "toPinName": "b"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "6B587B06452A0F33B130FDA0DB71B0A1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$targetallowed",
+      "toPinName": "c"
+    },
+    {
+      "edit": "create_node",
+      "id": "admit",
+      "nodeType": "Branch",
+      "graphName": "UpdateHeadControls"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "C38CFABD4782D726A37B96A3EF7B5DD4",
+      "fromPinName": "then",
+      "toNodeId": "$admit",
+      "toPinName": "execute"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$targetallowed",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$admit",
+      "toPinName": "Condition"
+    },
+    {
+      "edit": "create_node",
+      "id": "publish",
+      "nodeType": "CallFunction",
+      "graphName": "UpdateHeadControls",
+      "memberName": "PublishHeadRimPose"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$admit",
+      "fromPinName": "then",
+      "toNodeId": "$publish",
+      "toPinName": "execute"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "AB14657E44B68ED0FA35369CE389E392",
+      "fromPinName": "AsBP Lapa 5 Head",
+      "toNodeId": "$publish",
+      "toPinName": "HeadActor"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$exact0",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$publish",
+      "toPinName": "Angle0"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$exact1",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$publish",
+      "toPinName": "Angle1"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$exact2",
+      "fromPinName": "ReturnValue",
+      "toNodeId": "$publish",
+      "toPinName": "Angle2"
+    },
+    {
+      "edit": "create_node",
+      "id": "rig",
+      "nodeType": "VariableGet",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "HeadRig",
+      "memberClass": "/Game/BeholderPrototype/BP_Lapa5_Head.BP_Lapa5_Head_C"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "3D64FFAB4731D25E30E81493A2D7A946",
+      "fromPinName": "AsBP Lapa 5 Head",
+      "toNodeId": "$rig",
+      "toPinName": "self"
+    },
+    {
+      "edit": "create_node",
+      "id": "self",
+      "nodeType": "K2Node_Self",
+      "graphName": "PublishHeadRimPose"
+    },
+    {
+      "edit": "create_node",
+      "id": "prereq",
+      "nodeType": "CallFunction",
+      "graphName": "PublishHeadRimPose",
+      "memberName": "AddTickPrerequisiteActor",
+      "memberClass": "ActorComponent"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$rig",
+      "fromPinName": "HeadRig",
+      "toNodeId": "$prereq",
+      "toPinName": "self"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$self",
+      "fromPinName": "self",
+      "toNodeId": "$prereq",
+      "toPinName": "PrerequisiteActor"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "3D64FFAB4731D25E30E81493A2D7A946",
+      "fromPinName": "then",
+      "toNodeId": "$prereq",
+      "toPinName": "execute"
+    },
+    {
+      "edit": "connect_pins",
+      "fromNodeId": "$prereq",
+      "fromPinName": "then",
+      "toNodeId": "8C76F8994CFD242AC39D19A4E553DEC0",
+      "toPinName": "execute"
+    }
+  ]
+}

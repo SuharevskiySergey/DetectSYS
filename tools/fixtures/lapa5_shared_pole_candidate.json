@@ -1,0 +1,77 @@
+{
+  "schema": "lapa5.shared_pole_candidate.v1",
+  "status": "unapplied_unaccepted_calibration_inputs",
+  "runtime_authorized": false,
+  "frame": "existing_head_eyelid_local_cm",
+  "head_path": "/Game/ThirdPerson/Lvl_ThirdPerson.Lvl_ThirdPerson:PersistentLevel.BP_Lapa5_Head_C_UAID_10FFE0113390B81203_1891174243",
+  "rig_asset": "/Game/BeholderPrototype/CR_Lapa5_Head",
+  "sources": {
+    "landmark_read_execution": "0E8BF5C245859C0759E33CB34FD67BDD",
+    "axis_read_execution": "3C7441F949D0831EB073CA85604AC7F9",
+    "same_atomic_snapshot": false,
+    "fixture": "tools/fixtures/lapa5_claw_vertices.json",
+    "fixture_sha256": "ddcd7e880b7195a876b904f4c4bf79bd418989579f56da2f0acbb0afe543ffe5",
+    "fresh_export": false,
+    "evaluated_mesh_pose_certified": false
+  },
+  "pose_fields_at_landmark_read": {
+    "Opening": 0.0,
+    "EyelidPosition": 0.0,
+    "Claw0Position": 0.0,
+    "Claw1Position": 0.0,
+    "Claw2Position": 0.0
+  },
+  "sphere_center": [-8.228775752638024e-14, 4.025412358908701e-6, 3.665470884369497e-13],
+  "nominal_shell_radii": {"inner": 26.0, "outer": 27.0},
+  "proposed_closed_calibration": {
+    "closed_direction": [0.0, 0.0, 1.0],
+    "direction_status": "candidate_from_zero_pose_bone_origins_not_approved_landmarks",
+    "target_radius": 27.0,
+    "target_formula": "P0 = sphere_center + target_radius * closed_direction",
+    "one_shared_target_for_all_claws": true,
+    "target_evaluated": false,
+    "whole_claw_translations_evaluated": false,
+    "per_attack_direction_override_allowed": false
+  },
+  "claws": [
+    {
+      "control": "Claw0",
+      "bone": "Circle_004",
+      "historical_fixture_candidate_index": 2,
+      "source_closed_contact": [-0.05049339533138338, 0.014212281001198378, 25.00000190287247],
+      "axis_eyelid_rotation_only": [0.5017931337089574, -0.8649876594278926, -2.5552354121494147e-8]
+    },
+    {
+      "control": "Claw1",
+      "bone": "Circle_003",
+      "historical_fixture_candidate_index": 0,
+      "source_closed_contact": [-0.0009323705403059604, -0.005687137174057766, 25.00000000011146],
+      "axis_eyelid_rotation_only": [-0.9999999231074277, 0.0003921544847453886, -2.0015829438335686e-8]
+    },
+    {
+      "control": "Claw2",
+      "bone": "Circle_005",
+      "historical_fixture_candidate_index": 3,
+      "source_closed_contact": [0.013433941794497488, 0.013284787181886332, 25.000001909520726],
+      "axis_eyelid_rotation_only": [0.4993105618947306, 0.8664230853228504, 3.920085472897128e-8]
+    }
+  ],
+  "policies": {
+    "orbit_degrees": [0.0, 90.0],
+    "one_open_two_closed_allowed": false,
+    "close_with_shared_remaining_fraction": true,
+    "chosen_axis_alignment_tolerance": null,
+    "tapered_thickness_artistic_acceptance": false
+  },
+  "blockers": [
+    "Contact landmark artistic/geometric acceptance is pending",
+    "Separate read calls do not establish one atomic frame snapshot",
+    "Current bone transforms may retain a stale pose; no solve or refresh was performed",
+    "Local +Z closed direction is a calibration candidate, not certified actual orbit intersection",
+    "Current axes do not meet the default strict perpendicular gate for exact +Z",
+    "No admitted numerical tolerance or implicit axis repair is selected",
+    "No whole-rigid correction or bone-local adapter has been executed",
+    "Proposed coordinates cannot replace actual mesh readback",
+    "Finite claw collision/contact/thickness/frame continuity remains unresolved"
+  ]
+}
