@@ -1,4 +1,4 @@
-"""Read-only extension and return checks for Leg7 on the isolated eye stand."""
+"""Guarded Leg7 queries and explicitly stepped eye-stand route sessions."""
 from dataclasses import dataclass
 import math
 from pathlib import Path
@@ -6,6 +6,7 @@ import re
 import runpy
 
 from beholder_point_chain import _number
+from beholder_leg7_input_admission import admit_leg7_input_route
 from beholder_point_chain_blueprint_track import BlueprintRetractionTrack, SOCKET_ORIGIN
 from beholder_point_chain_contact_sensor_probe import _transform_signature, _xyz
 from beholder_point_chain_extension_search import (
@@ -19,23 +20,32 @@ from beholder_point_chain_unreal_track import (
 
 BASE = '/Game/BeholderPrototype/PointChain/BodyStand/'
 MAP = 'Lvl_BeholderLeg7EyeStand'
+INTEGRATION_MAP = 'Lvl_BeholderBodyLeg7Integration'
+INTEGRATION_BODY = BASE + 'BP_BeholderBody_Leg7Integration.BP_BeholderBody_Leg7Integration_C'
+THIRD_PERSON_BASE = '/Game/ThirdPerson/'
+THIRD_PERSON_MAP = 'Lvl_ThirdPerson'
+THIRD_PERSON_BODY_TAG = 'Leg7ThirdPersonWorking'
 LEG_CLASS = BASE + 'BP_BeholderPointLeg_Leg7Eye.BP_BeholderPointLeg_Leg7Eye_C'
 SHELL_MESH = BASE + 'SM_BeholderBodyStandQuery.SM_BeholderBodyStandQuery'
 HEAD_TARGET_TAG = 'Leg7HeadTargetContour'
 
 
-def _stand_snapshot(leg, expected_world, *, seated):
+def _stand_snapshot(leg, expected_world, *, seated, integration_body=None):
     import unreal as u
 
     ed = u.get_editor_subsystem(u.UnrealEditorSubsystem)
+    working_level = (integration_body is not None and
+                     integration_body.actor_has_tag(u.Name(THIRD_PERSON_BODY_TAG)))
+    map_name = THIRD_PERSON_MAP if working_level else MAP if integration_body is None else INTEGRATION_MAP
+    map_base = THIRD_PERSON_BASE if working_level else BASE
 
     def require_world():
         if (expected_world is None or ed.get_game_world() != expected_world
-                or not re.fullmatch(re.escape(BASE) + r'UEDPIE_\d+_' + MAP + r'\.' + MAP,
+                or not re.fullmatch(re.escape(map_base) + r'UEDPIE_\d+_' + map_name + r'\.' + map_name,
                                     expected_world.get_path_name())
                 or leg is None or leg.get_world() != expected_world
                 or leg.get_class().get_path_name() != LEG_CLASS):
-            raise ValueError('Expected the Leg7 eye stand in the active PIE world')
+            raise ValueError(f'Expected Leg7 on {map_name} in the active PIE world')
 
     require_world()
     cls = u.load_class(None, LEG_CLASS)
@@ -48,10 +58,18 @@ def _stand_snapshot(leg, expected_world, *, seated):
     if not isinstance(shell, u.StaticMeshComponent) or not all((root, mount, proxy, rim, eye)):
         raise ValueError('Missing stand query components')
     owner = shell.get_owner()
-    if (not isinstance(owner, u.StaticMeshActor) or owner.get_world() != expected_world
-            or not owner.actor_has_tag(u.Name('BeholderBodyStandQuery'))
-            or owner.get_editor_property('static_mesh_component') != shell):
-        raise ValueError('Unexpected query shell owner')
+    slot = None
+    if integration_body is None:
+        if (not isinstance(owner, u.StaticMeshActor) or owner.get_world() != expected_world
+                or not owner.actor_has_tag(u.Name('BeholderBodyStandQuery'))
+                or owner.get_editor_property('static_mesh_component') != shell):
+            raise ValueError('Unexpected query shell owner')
+    else:
+        if (owner is None or owner != integration_body or owner.get_world() != expected_world
+                or owner.get_class().get_path_name() != INTEGRATION_BODY
+                or not owner.actor_has_tag(u.Name('BeholderLeg7Integration'))):
+            raise ValueError('Unexpected integration body or query shell owner')
+        slot = owner.get_editor_property('Leg7')
     sections = _owned_sections(leg, expected_world)
     n = len(sections) + 1
     caps = tuple(s.get_editor_property('RuntimeMaxLength') for s in sections)
@@ -63,12 +81,23 @@ def _stand_snapshot(leg, expected_world, *, seated):
 
     def snapshot():
         require_world()
+        if integration_body is not None and (
+                not slot or owner.get_world() != expected_world
+                or not owner.actor_has_tag(u.Name('BeholderLeg7Integration'))
+                or (working_level and not owner.actor_has_tag(u.Name(THIRD_PERSON_BODY_TAG)))
+                or owner.get_editor_property('Leg7') != slot or slot.get_owner() != owner
+                or slot.get_editor_property('child_actor') != leg or leg.get_parent_component() != slot
+                or owner.get_editor_property('BodyShell') != shell):
+            raise RuntimeError('Integrated Leg7 slot or shell binding changed')
         mesh = shell.get_editor_property('static_mesh')
         if (leg.get_editor_property('BodyQueryShell') != shell or shell.get_owner() != owner
                 or not mesh or mesh.get_path_name() != SHELL_MESH
                 or shell.get_collision_enabled() != u.CollisionEnabled.QUERY_ONLY
                 or shell.get_collision_object_type() != u.CollisionChannel.ECC_WORLD_STATIC
                 or leg.call_method('HasBodyStandQueryShell', ()) is not True
+                or tuple(leg.get_editor_property(k) for k in ('LegRoot', 'HeadMount', 'TrialEyeSphere',
+                                                            'TrialSocketRim', 'GameplayEyeCollision'))
+                != (root, mount, proxy, rim, eye)
                 or any(c.get_owner() != leg for c in (root, mount, proxy, rim, eye))
                 or _owned_sections(leg, expected_world) != sections
                 or tuple(s.get_editor_property('Cylinder') for s in sections) != cylinders
@@ -97,10 +126,14 @@ def _stand_snapshot(leg, expected_world, *, seated):
             if (points != (SOCKET_ORIGIN,)*n or math.dist(_xyz(radial), _xyz(facing)) >= 1e-6
                     or any(lengths) or any(visible) or any(mode != no_collision for mode in modes)):
                 raise RuntimeError('Expected the exact seated pose with the eye facing outward')
+        frame = tuple(_transform_signature(c.get_world_transform()) for c in
+                      (root, shell, mount, proxy, rim, eye, *cylinders, *sensors))
+        if slot is not None:
+            frame += (_transform_signature(slot.get_world_transform()),
+                      _transform_signature(owner.get_actor_transform()))
         return (points, lengths, visible, modes,
-                tuple(s.get_editor_property('RuntimeDiameter') for s in sections),
-                tuple(_transform_signature(c.get_world_transform()) for c in
-                      (root, shell, mount, proxy, rim, eye, *cylinders, *sensors)))
+                 tuple(s.get_editor_property('RuntimeDiameter') for s in sections),
+                 frame)
 
     return n, caps[0], snapshot
 
@@ -118,6 +151,41 @@ def _preflight(leg, track, *, reverse, limit, unchanged):
     finally:
         unchanged()
     return _directed_preflight_output_values(u, raw, vectors, types)
+
+
+def preflight_integrated_leg7_input_route(world, body, track, *, max_joint_bend_degrees):
+    """Admit supplied points on the seated integration stand, without installing a route."""
+    import unreal as u
+
+    editor = u.get_editor_subsystem(u.UnrealEditorSubsystem)
+    if (world is None or editor.get_game_world() != world or body is None or body.get_world() != world
+            or not re.fullmatch(re.escape(BASE) + r'UEDPIE_\d+_' + INTEGRATION_MAP + r'\.' + INTEGRATION_MAP,
+                                world.get_path_name())
+            or body.get_class().get_path_name() != INTEGRATION_BODY
+            or not body.actor_has_tag(u.Name('BeholderLeg7Integration'))):
+        raise ValueError('Expected the integration body in its active PIE stand')
+    slot = body.get_editor_property('Leg7')
+    leg = slot.get_editor_property('child_actor') if slot else None
+    n, _, snapshot = _stand_snapshot(leg, world, seated=True, integration_body=body)
+
+    def keyboard_state():
+        return (body.get_editor_property('Leg7InputCursor'),
+                tuple(_xyz(p) for p in body.get_editor_property('Leg7InputTrack')),
+                tuple(body.get_editor_property('Leg7InputObjectTypes')))
+
+    initial, keys = snapshot(), keyboard_state()
+
+    def unchanged():
+        if snapshot() != initial or keyboard_state() != keys:
+            raise RuntimeError('Integration pose, query geometry or K/L state changed during admission')
+
+    def preflight(candidate, index, reverse, limit):
+        if reverse is not True or index != candidate.pose_count - 1:
+            raise RuntimeError('Expected extension from the seated end of the candidate')
+        return _preflight(leg, candidate, reverse=True, limit=limit, unchanged=unchanged)
+
+    return admit_leg7_input_route(track, current_points=initial[0], runtime_point_count=n,
+                                 max_joint_bend_degrees=max_joint_bend_degrees, preflight=preflight)
 
 
 def _identify_rejected_extension_part(leg, track, failure, *, unchanged):
@@ -235,7 +303,7 @@ def _head_target(expected_world):
 def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_offsets_cm,
                              max_preflights, max_joint_bend_degrees, report_first_block=None,
                              detour_peak_fraction=.5, multi_detour=False, bounds_padding_cm=None,
-                             report_bounds=None, report_geometry=None):
+                             report_bounds=None, report_geometry=None, integration_body=None):
     """Check routes to the movable, noncolliding target's center and +X axis."""
     import unreal as u
 
@@ -244,7 +312,7 @@ def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_of
     propose = head['propose_head_target_track']
     distance_error = head['HeadTargetDistanceError']
     score = head['head_target_track_score']
-    n, cap, snapshot = _stand_snapshot(leg, expected_world, seated=True)
+    n, cap, snapshot = _stand_snapshot(leg, expected_world, seated=True, integration_body=integration_body)
     initial = snapshot()
     if report_bounds is not None and (bounds_padding_cm is None or not callable(report_bounds)):
         raise ValueError('A bounds diagnostic reporter requires bounds mode')
@@ -395,12 +463,12 @@ def search_head_contour_leg7(leg, expected_world, *, axial_prefix_cm, lateral_of
 
 
 def preflight_leg7_return(leg, expected_world, original_track, *, last_verified_pose_index,
-                          max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES):
+                          max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES, integration_body=None):
     """One read-only check of the traversed path; never step, retry or replan."""
     limit = _number(max_joint_bend_degrees, 'joint bend limit')
     if not 0. <= limit <= MODEL_MAX_JOINT_BEND_DEGREES:
         raise ValueError('Return bend limit must be in [0, 178] degrees')
-    _, _, snapshot = _stand_snapshot(leg, expected_world, seated=False)
+    _, _, snapshot = _stand_snapshot(leg, expected_world, seated=False, integration_body=integration_body)
     initial = snapshot()
     candidate = prepare_extension_return(original_track,
                                          last_verified_pose_index=last_verified_pose_index,
@@ -431,11 +499,15 @@ class Leg7StandRouteSession:
     def __init__(self, leg, expected_world, *, goal_x_cm=None, axial_prefix_cm,
                  lateral_offsets_cm, max_preflights,
                  detour_peak_fraction=.5, multi_detour=False, bounds_padding_cm=None,
-                 max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES):
+                 max_joint_bend_degrees=MODEL_MAX_JOINT_BEND_DEGREES, integration_body=None,
+                 report_geometry=None):
+        if integration_body is not None and goal_x_cm is not None:
+            raise ValueError('The integrated route requires a head contour')
         self._leg = leg
         self._world = expected_world
+        self._integration_body = integration_body
         self._limit = _number(max_joint_bend_degrees, 'joint bend limit')
-        _, _, self._snapshot = _stand_snapshot(leg, expected_world, seated=False)
+        _, _, self._snapshot = _stand_snapshot(leg, expected_world, seated=False, integration_body=integration_body)
         self._verified = self._snapshot()
         self._head_target_snapshot = None
         params = dict(axial_prefix_cm=axial_prefix_cm, lateral_offsets_cm=lateral_offsets_cm,
@@ -445,7 +517,9 @@ class Leg7StandRouteSession:
             self._search = search_head_contour_leg7(leg, expected_world,
                                                     detour_peak_fraction=detour_peak_fraction,
                                                     multi_detour=multi_detour,
-                                                    bounds_padding_cm=bounds_padding_cm, **params)
+                                                     bounds_padding_cm=bounds_padding_cm,
+                                                     integration_body=integration_body,
+                                                     report_geometry=report_geometry, **params)
             if self._read_head_target() != self._head_target_snapshot:
                 raise RuntimeError('Head target changed during the search')
         else:
@@ -540,6 +614,7 @@ class Leg7StandRouteSession:
             result = preflight_leg7_return(
                 self._leg, self._world, self._track, last_verified_pose_index=self._index,
                 max_joint_bend_degrees=self._limit,
+                integration_body=self._integration_body,
             )
             self._require_verified()
             self._return_track = result.track

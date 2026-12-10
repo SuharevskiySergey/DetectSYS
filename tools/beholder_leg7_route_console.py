@@ -1,4 +1,4 @@
-"""Explicit Python console commands for the isolated Leg7 eye stand."""
+"""Explicit Python console commands for the eye stand and the tagged startup-map Leg7."""
 from pathlib import Path
 import re
 import runpy
@@ -9,6 +9,7 @@ import unreal as u
 
 BASE = '/Game/BeholderPrototype/PointChain/BodyStand/'
 MAP = 'Lvl_BeholderLeg7EyeStand'
+STARTUP_WORLD = r'/Game/ThirdPerson/UEDPIE_\d+_Lvl_ThirdPerson\.Lvl_ThirdPerson'
 SESSION = '_beholder_leg7_route_console_session'
 USAGE = ('Use plan <goal-x> <axial-prefix> <offset[,offset...]> <query-limit>, '
          'plan_head <axial-prefix> <offset[,offset...]> <query-limit> [detour-peak], '
@@ -24,15 +25,16 @@ def run(*args):
     if len(args) not in plans.get(command, (1,)):
         raise ValueError(USAGE)
     world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world()
+    startup = bool(world and re.fullmatch(STARTUP_WORLD, world.get_path_name()))
     saved = getattr(sys, SESSION, None)
     if saved is not None and saved[0] != world:
         delattr(sys, SESSION)
         saved = None
     if not world:
         reason = f'Play is not running. Press Play on {MAP} first.'
-    elif not re.fullmatch(re.escape(BASE) + r'UEDPIE_\d+_' + MAP + r'\.' + MAP,
-                          world.get_path_name()):
-        reason = f'Expected Play on {MAP}; active world: {world.get_path_name()}'
+    elif not startup and not re.fullmatch(re.escape(BASE) + r'UEDPIE_\d+_' + MAP + r'\.' + MAP,
+                                          world.get_path_name()):
+        reason = f'Expected Play on {MAP} or Lvl_ThirdPerson; active world: {world.get_path_name()}'
     else:
         reason = None
     if reason:
@@ -42,6 +44,8 @@ def run(*args):
         raise RuntimeError(reason)
     session = saved[1] if saved is not None else None
     if command in plans:
+        if startup and command == 'plan':
+            raise ValueError('Use a plan_head command on Lvl_ThirdPerson; it requires the placed target contour')
         if session and session.status not in ('seated', 'unavailable'):
             raise RuntimeError(f'Cannot replace the current route: {session.status}')
         axial, offsets, budget = args[2:] if command == 'plan' else args[1:4]
@@ -65,7 +69,16 @@ def run(*args):
                 raise RuntimeError('Missing stand Leg7 class')
             legs = list(u.GameplayStatics.get_all_actors_of_class(world, cls))
             if len(legs) != 1:
-                raise RuntimeError('Expected exactly one Leg7 on the active stand')
+                raise RuntimeError('Expected exactly one point-chain Leg7 in the active world')
+            if startup:
+                body_cls = u.load_class(None, api['INTEGRATION_BODY'])
+                if body_cls is None:
+                    raise RuntimeError('Missing integration body class')
+                bodies = tuple(a for a in u.GameplayStatics.get_all_actors_of_class(world, body_cls)
+                               if a.get_class() == body_cls and a.actor_has_tag(u.Name(api['THIRD_PERSON_BODY_TAG'])))
+                if len(bodies) != 1:
+                    raise RuntimeError('Expected exactly one tagged Leg7 working body on Lvl_ThirdPerson')
+                params['integration_body'] = bodies[0]
             session = api['Leg7StandRouteSession'](legs[0], world, **params)
         finally:
             sys.path.remove(path)
