@@ -7,7 +7,8 @@ from beholder_point_chain_blueprint_track import (
 )
 
 
-def build_guide_track(guide, n, length_cap, bend_limit, *, pin_final_span=False, report_rejection=None):
+def build_guide_track(guide, n, length_cap, bend_limit, *, pin_final_span=False,
+                      require_increasing_x=True, report_rejection=None):
     def reject(reason, **details):
         if report_rejection is not None:
             report_rejection(reason, details)
@@ -49,9 +50,10 @@ def build_guide_track(guide, n, length_cap, bend_limit, *, pin_final_span=False,
         return tuple(a + (b-a)*f for a, b in zip(guide[i], guide[i+1]))
 
     samples = tuple(sample(t) for t in range(divisions+1))
-    for i, (a, b) in enumerate(zip(samples, samples[1:])):
-        if not a[0] < b[0]:
-            return reject('samples_x_not_increasing', segment=i, x_cm=(a[0], b[0]))
+    if require_increasing_x:
+        for i, (a, b) in enumerate(zip(samples, samples[1:])):
+            if not a[0] < b[0]:
+                return reject('samples_x_not_increasing', segment=i, x_cm=(a[0], b[0]))
     if samples[1][1:] != (0., 0.):
         return reject('departure_axis', first_sample_cm=samples[1])
     poses = tuple(tuple(samples[max(0, 4*i-k)] for i in range(n)) for k in range(divisions+1))
