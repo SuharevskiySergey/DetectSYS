@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.6",
+	"EngineAssociation": "{C1AC936F-4F13-EB49-03A4-E7B63B9CE545}",
 	"Category": "",
 	"Description": "",
 	"Plugins": [
@@ -36,10 +36,18 @@
 			"Enabled": true
 		},
 		{
+			"Name": "CameraCalibrationCore",
+			"Enabled": true
+		},
+		{
 			"Name": "BeholderSupportTiming",
 			"Enabled": true,
-			"PlatformAllowList": ["Win64"],
-			"TargetAllowList": ["Editor"]
+			"PlatformAllowList": [
+				"Win64"
+			],
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	]
 }
