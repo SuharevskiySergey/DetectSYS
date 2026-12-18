@@ -123,6 +123,14 @@ struct FSupportPlan
         return Best;
     }
 
+    // Prefer relieving a stretched stance over sending a leading foot farther
+    // out. Use projected reach, not slot order, for near-equal stable choices.
+    double ReachCost(int32 Slot, FVector Next) const
+    {
+        const FVector Relative=Feet[Slots.Find(Slot)]-Next;
+        return .12*((Relative+Step).Size2D()-Relative.Size2D());
+    }
+
     int32 Predict(int32 Current, const TArray<int32>& Used, FVector Center) const
     {
         double Best = 1e9;
@@ -135,6 +143,7 @@ struct FSupportPlan
             double Score = Choose(Slot, Center, Goal, Shift);
             if (Score >= 1e9) continue;
             const FVector Next = Center + Shift;
+            Score += ReachCost(Slot,Next);
             if (Used.Num() == 2) Score += .25 * (Next - Goal).Size();
             else
             {

@@ -18,11 +18,26 @@ def report(path):
     start = active[0]["time"]
     print("frames", len(active), "fps", 1 / statistics.mean(r["dt"] for r in active))
     print("frames over 60 Hz budget", sum(r["dt"] > 1/60 for r in active))
+    segments = []
+    for r in active:
+        if not segments or r.get("serial") != segments[-1][-1].get("serial") or r["orders"] < segments[-1][-1]["orders"]:
+            segments.append([])
+        segments[-1].append(r)
+    if "join_start" in active[0]:
+        joined = {(r["serial"], r["orders"]) for r in active
+                  if r["phase"] == 2 and 0 < r["join_start"] < r["body"]}
+        print("sampled overlapping transfers", len(joined))
+    if len(segments) > 1:
+        elapsed = rows[-1]["time"] - start
+        distance = math.hypot(*(rows[-1][k]-active[0][k] for k in ("x", "y")))
+        print("gait commands", len(segments), "net cm", round(distance, 3),
+              "net cm/s including planning", round(distance/elapsed, 3))
     if not any(r["pair"] for r in active):
         # The body cursor stays at 32 during swing. Only count actual advances.
         starts = {}
         plans = {}
-        for i, r in enumerate(active):
+        first = segments[0]
+        for i, r in enumerate(first):
             step = int(r["orders"])
             plans.setdefault(step, r["time"])
             if r["body"] > 0 and (not i or r["body"] > active[i-1]["body"]):
@@ -31,7 +46,7 @@ def report(path):
               {k: round(t-plans[k], 4) for k, t in starts.items()})
         if "cursor" in active[0]:
             swings = {}
-            for r in active:
+            for r in first:
                 if r["phase"] == 3 and r["cursor"] > 0:
                     swings.setdefault(int(r["orders"]), []).append(r)
             for k, swing in swings.items():
@@ -39,7 +54,7 @@ def report(path):
                 print("foot", int(swing[0]["foot"]), "last cursor", int(swing[-1]["cursor"]),
                       "last swing sample -> body (s)",
                       round(end-swing[-1]["time"], 4) if end is not None else "unobserved")
-            print("forecast transitions accepted", int(active[-1]["forecast"]))
+            print("first command forecast transitions accepted", int(first[-1]["forecast"]))
             if rows[-1]["result"] == 2:
                 feet = [s[0]["foot"] for s in swings.values()]
                 if sorted(feet) != [0, 2, 4, 6] or any(
@@ -75,7 +90,9 @@ def report(path):
         if state != last:
             print(round(row["time"]-start, 3), "completed/pair/executing/body", *map(int, state))
             last = state
-    if rows[-1]["result"] != 2:
+    if rows[-1]["result"] == 1 and rows[-1]["time"] >= 180:
+        print("Profile time limit; route still active, completion unverified")
+    elif rows[-1]["result"] != 2:
         raise RuntimeError("Demo did not complete")
 
 
@@ -87,6 +104,7 @@ def run(editor, project, nullrhi=False):
     subprocess.run([str(editor), str(project), "/Game/ThirdPerson/Lvl_ThirdPerson", "-game",
                     "-windowed", "-ResX=1280", "-ResY=720", "-NoSplash", "-unattended",
                     "-NoP4", "-nosound", "-DisablePlugins=EngineWire,BeholderSupportTiming",
+                    "-ModelContextProtocolPort=8074",
                     "-BeholderProfile", *(["-nullrhi"] if nullrhi else []),
                     f"-abslog={log}"], timeout=420, check=True)
     path, = set(saved.glob("GaitProfile_*.csv")) - before

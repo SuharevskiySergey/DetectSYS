@@ -13,6 +13,19 @@ class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
+    /** Fit a lower limb between the seated root and a directed, planted head. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void FitWalkingArch(const TArray<FVector>& Seed, const FTransform& Frame,
+        FVector Delta, double Limit, double Blend, double Swing, bool& Ready, TArray<FVector>& Pose);
+
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static FVector WalkingOffset(FVector Delta, double Lift, int32 Index);
+
+    /** Propose an early swing only after its entire overlap with weight transfer is clear. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void BuildJoinedLift(AActor* Body, int32 Start, const TArray<AActor*>& Ignore,
+        bool& Ready, TArray<FVector>& Candidate);
+
     UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
     static UBeholderEyeControl* EyeControl(AActor* Body);
 
@@ -22,6 +35,14 @@ public:
     /** Snapshot the 40 sections of one clock-owned limb before committing a pose. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static bool CaptureGaitSections(AActor* Driver);
+
+    /** Read-only checks of the captured links before planning and after committing. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool VerifyGaitSections(AActor* Driver, bool Applied);
+
+    /** Preflight a proposed foothold with the same object-query channel as the walking eye. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool WalkingEyeClear(AActor* Body, FVector Head, double Radius, const TArray<AActor*>& Ignore);
 
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static void CheckLiveFoot(AActor* Driver, int32 First, const TArray<TEnumAsByte<EObjectTypeQuery>>& Types,

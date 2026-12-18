@@ -2,6 +2,7 @@
 #include "GaitBindings.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
+#include "Kismet/KismetMathLibrary.h"
 
 namespace
 {
@@ -34,7 +35,57 @@ struct FSectionArray
         if (!Index) Array.Resize(40);
         return Array.GetRawPtr(Index);
     }
+
+    const void* Read(int32 Index) const
+    {
+        if (!Property) return nullptr;
+        FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
+        return Array.Num()==40 ? Array.GetRawPtr(Index) : nullptr;
+    }
 };
+}
+
+bool UBeholderGaitMathLibrary::VerifyGaitSections(AActor* Driver, bool Applied)
+{
+    if (!IsInGameThread() || !Flag(Driver,"ClockOwned") || !Flag(Driver,"ShiftSaved")) return false;
+    auto* Leg=ObjectField<AActor>(Driver,"Leg7ZLeg");
+    if (!Leg || Leg!=ObjectField<AActor>(Driver,"ShiftLeg")) return false;
+    FSectionArray Live(Leg,"Points"), Expected(Driver,Applied ? "NudgePoints" : "ShiftPoints");
+    if (!Live.Holds<FVector>() || !Expected.Holds<FVector>()) return false;
+    const auto& Points=*Live.Property->ContainerPtrToValuePtr<TArray<FVector>>(Leg);
+    if (Points.Num()!=41 || Points!=*Expected.Property->ContainerPtrToValuePtr<TArray<FVector>>(Driver)) return false;
+
+    FSectionArray Meshes(Driver,"ShiftCylinders"), Sensors(Driver,"ShiftSensors"), Enabled(Driver,"ShiftSensorEnabled");
+    FSectionArray Geometry(Driver,"ShiftGeometry"), SensorGeometry(Driver,"ShiftSensorGeometry");
+    auto* MeshRef=Meshes.Inner<FObjectPropertyBase>();
+    auto* SensorRef=Sensors.Inner<FObjectPropertyBase>();
+    auto* Active=Enabled.Inner<FBoolProperty>();
+    if (!MeshRef || !SensorRef || !Active || !Geometry.Holds<FTransform>() || !SensorGeometry.Holds<FTransform>() ||
+        !Meshes.Read(0) || !Sensors.Read(0) || !Enabled.Read(0) || !Geometry.Read(0) || !SensorGeometry.Read(0)) return false;
+    for (int I=0; I<40; ++I)
+    {
+        auto* Part=ActorAt(Driver,"ShiftSections",40,I);
+        if (!Part || Part!=ActorAt(Leg,"Sections",40,I)) return false;
+        auto* Mesh=ObjectField<USceneComponent>(Part,"Cylinder");
+        auto* Sensor=ObjectField<UPrimitiveComponent>(Part,"ContactCylinder");
+        auto* On=Field<FBoolProperty>(Part,"bContactSensorEnabled");
+        if (!Mesh || !Sensor || !On || Mesh!=MeshRef->GetObjectPropertyValue(Meshes.Read(I)) ||
+            Sensor!=SensorRef->GetObjectPropertyValue(Sensors.Read(I)) ||
+            On->GetPropertyValue_InContainer(Part)!=Active->GetPropertyValue(Enabled.Read(I))) return false;
+        if (Applied)
+        {
+            auto* A=Field<FStructProperty>(Part,"StartPoint");
+            auto* B=Field<FStructProperty>(Part,"EndPoint");
+            if (!A || !B || A->Struct!=TBaseStructure<FVector>::Get() || B->Struct!=A->Struct ||
+                *A->ContainerPtrToValuePtr<FVector>(Part)!=Points[I] ||
+                *B->ContainerPtrToValuePtr<FVector>(Part)!=Points[I+1]) return false;
+        }
+        else if (!UKismetMathLibrary::NearlyEqual_TransformTransform(Mesh->GetRelativeTransform(),
+                     *static_cast<const FTransform*>(Geometry.Read(I)),1.e-6,1.e-6,1.e-6) ||
+                 !UKismetMathLibrary::NearlyEqual_TransformTransform(Sensor->GetRelativeTransform(),
+                     *static_cast<const FTransform*>(SensorGeometry.Read(I)),1.e-6,1.e-6,1.e-6)) return false;
+    }
+    return true;
 }
 
 bool UBeholderGaitMathLibrary::CaptureGaitSections(AActor* Driver)

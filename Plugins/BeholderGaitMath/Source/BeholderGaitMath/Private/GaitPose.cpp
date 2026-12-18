@@ -6,6 +6,7 @@
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/StructOnScope.h"
 
@@ -175,6 +176,106 @@ void UBeholderGaitMathLibrary::DeployGaitSockets(AActor* Body, AActor* Reference
     }
     for (int I=0; I<4; ++I)
         Sockets[I]->SetWorldLocationAndRotation(Positions[I],Rotations[I],false,nullptr,ETeleportType::TeleportPhysics);
+    Ready=true;
+}
+
+bool UBeholderGaitMathLibrary::WalkingEyeClear(AActor* Body, FVector Head, double Radius, const TArray<AActor*>& Ignore)
+{
+    if (!IsInGameThread() || !IsValid(Body) || Head.ContainsNaN() || !(Radius>0 && Radius<=1000)) return false;
+    auto* Socket=ObjectField<UChildActorComponent>(Body,"Driver0");
+    auto* Driver=Socket ? Socket->GetChildActor() : nullptr;
+    auto* FieldTypes=Field<FArrayProperty>(Driver,"Leg7InputObjectTypes");
+    if (!FieldTypes || FieldTypes->Inner->GetSize()!=1) return false;
+    const auto& Types=*FieldTypes->ContainerPtrToValuePtr<TArray<TEnumAsByte<EObjectTypeQuery>>>(Driver);
+    TArray<UPrimitiveComponent*> Hits;
+    return !Types.IsEmpty() && !UKismetSystemLibrary::SphereOverlapComponents(Driver,Head,Radius+.1,Types,nullptr,Ignore,Hits);
+}
+
+void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const TArray<AActor*>& Ignore,
+    bool& Ready, TArray<FVector>& Candidate)
+{
+    Ready=false;
+    Candidate.Reset();
+    if (!IsInGameThread() || !Flag(Body,"GaitActive") || !Flag(Body,"CompositeReady") ||
+        Flag(Body,"WalkSettling") || Start<8 || Start>28 || IndexOf(Body,"BalanceCursor")!=Start) return;
+    const int Slot=IndexOf(Body,"BalanceFoot");
+    if (Slot<0 || Slot>=8 || (Slot&1)) return;
+    auto* Driver=ActorAt(Body,"BodyShiftDrivers",8,Slot);
+    auto* Chain=ObjectField<AActor>(Driver,"Leg7ZLeg");
+    const auto* Swing=Vectors(Driver,"FootStepRoute");
+    const auto* Delta=StructValue<FVector>(Body->GetClass(),Body,"BalanceDelta");
+    const auto* Types=Field<FArrayProperty>(Driver,"Leg7InputObjectTypes");
+    if (!Chain || !Flag(Driver,"ClockOwned") || !Swing || Swing->Num()!=97*41 || !Delta ||
+        Delta->ContainsNaN() || Delta->Size()<.5 || !Types || Types->Inner->GetSize()!=1) return;
+    const double Limit=Scalar(Chain,"RuntimeMaxLength"), Width=Scalar(Chain,"RuntimeDiameter");
+    const double Budget=Scalar(Body,"BalanceSeconds")*Scalar(Driver,"Leg7ZJointDegreesPerSecond")/32.;
+    if (!(Limit>0 && Width>0 && Budget>0)) return;
+    const TArray<FVector>* Paths[8];
+    FTransform Frames[8];
+    TArray<double> Tubes, Eyes;
+    for (int I=0; I<8; ++I)
+    {
+        auto* Member=ActorAt(Body,"BodyShiftDrivers",8,I);
+        auto* Leg=ObjectField<AActor>(Member,"Leg7ZLeg");
+        auto* Root=ObjectField<USceneComponent>(Leg,"LegRoot");
+        auto* Eye=ObjectField<USphereComponent>(Leg,"GameplayEyeCollision");
+        Paths[I]=Vectors(Member,"BalanceRoute");
+        if (!Root || !Eye || !Paths[I] || Paths[I]->Num()!=33*41 || IndexOf(Member,"SocketIndex")!=I) return;
+        const auto* Base=StructValue<FTransform>(Member->GetClass(),Member,"BalanceRoot");
+        if (!Base || !Base->IsValid()) return;
+        Frames[I]=*Base;
+        Tubes.Add(.5*Scalar(Leg,"RuntimeDiameter")*Frames[I].GetScale3D().X);
+        Eyes.Add(Eye->GetScaledSphereRadius());
+    }
+    Candidate=*Paths[Slot];
+    for (int K=0; K<41; ++K) if (Candidate[32*41+K]!=(*Swing)[K]) return;
+    Paths[Slot]=&Candidate;
+    auto Offset=[&](int Index)
+    {
+        const double T=Index/32.;
+        return *Delta*(T*T*T*(10.+T*(-15.+6.*T)));
+    };
+    TArray<FVector> From,To,Pair,Before,After,Previous,Next;
+    Before.Reserve(328);
+    After.Reserve(328);
+    for (int J=Start+1; J<=32; ++J)
+    {
+        // The swing and weight-transfer plans share an exact join pose.
+        // Add only the swing deformation, ending on the cached swing sample.
+        for (int K=0; K<41; ++K)
+        {
+            auto& P=Candidate[J*41+K];
+            const auto& Q=(*Swing)[(J-Start)*41+K];
+            P=J==32 ? Q : P+(Q-(*Swing)[K]);
+            if (K && (P-Candidate[J*41+K-1]).Size()>Limit) return;
+        }
+        Previous.Reset(41);
+        Next.Reset(41);
+        Previous.Append(Candidate.GetData()+(J-1)*41,41);
+        Next.Append(Candidate.GetData()+J*41,41);
+        double Turn=0;
+        bool Safe=false;
+        EvaluateGaitSlice(Previous,Next,Width,Safe,Turn,Pair);
+        if (!Safe || Turn>Budget) return;
+        Before.Reset();
+        After.Reset();
+        const FVector A=Offset(J-1), B=Offset(J);
+        for (int I=0; I<8; ++I)
+        {
+            for (int K=0; K<41; ++K)
+            {
+                Before.Add(Frames[I].TransformPosition((*Paths[I])[(J-1)*41+K])+A);
+                After.Add(Frames[I].TransformPosition((*Paths[I])[J*41+K])+B);
+            }
+        }
+        if (!CheckGaitTransition(Before,After,Tubes,Eyes,Slot)) return;
+        From.Reset(41);
+        To.Reset(41);
+        From.Append(Before.GetData()+Slot*41,41);
+        To.Append(After.GetData()+Slot*41,41);
+        if (!GaitWorldFree(Driver,From,To,Tubes[Slot],Eyes[Slot],
+            *Types->ContainerPtrToValuePtr<TArray<TEnumAsByte<EObjectTypeQuery>>>(Driver),Ignore)) return;
+    }
     Ready=true;
 }
 

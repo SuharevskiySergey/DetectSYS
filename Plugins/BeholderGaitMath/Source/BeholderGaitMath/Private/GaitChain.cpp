@@ -84,6 +84,68 @@ void UBeholderGaitMathLibrary::SolveGaitChain(const TArray<FVector>& Seed, const
     Ready = true;
 }
 
+void UBeholderGaitMathLibrary::FitWalkingArch(const TArray<FVector>& Seed, const FTransform& Frame,
+    FVector Delta, double Limit, double Blend, double Swing, bool& Ready, TArray<FVector>& Pose)
+{
+    Ready = false;
+    Pose.Reset();
+    if (Seed.Num()!=Points || !Frame.IsValid() || Frame.GetScale3D().GetMin()<=UE_SMALL_NUMBER ||
+        Delta.ContainsNaN() || Delta.Size()>64 || !(Limit>0 && FMath::IsFinite(Limit)) ||
+        !(Blend>=0 && Blend<=1 && Swing>=0 && Swing<=1)) return;
+    constexpr int Tip = Points-2;
+    int First=1;
+    for (int I=0; I<Points; ++I)
+        if (Seed[I].ContainsNaN() || (I && (Seed[I]-Seed[I-1]).Size()>Limit)) return;
+    while (First<Tip && Seed[First]==Seed[First-1]) ++First;
+    if (First>=Tip-2 || Seed.Last()==Seed[Tip]) return;
+    // Compressed interior links require the original topology-preserving solver.
+    for (int I=First+1; I<=Tip; ++I)
+        if (Seed[I]==Seed[I-1]) return;
+    const FVector Shift=Frame.InverseTransformVector(Delta);
+    const FVector A=Seed[First], B=Seed[Tip]-Shift;
+    const int Count=Tip-First;
+    const double Span=(B-A).Size();
+    if (Span>Limit*Count || Span<UE_SMALL_NUMBER) return;
+    if (Blend==0 && Delta.IsZero() && Swing==0) { Pose=Seed; Ready=true; return; }
+
+    // Clamped cubic Hermite backbone plus an outward/upward quartic bow.
+    // Blend absolute shapes, not incremental bends: a closed stride cannot
+    // accumulate another arch each cycle. Preserve the two end directions.
+    const FVector Start=(Seed[First]-Seed[First-1]).GetSafeNormal()*Span;
+    const FVector End=(Seed.Last()-Seed[Tip]).GetSafeNormal()*Span;
+    const FVector Axis=(B-A)/Span;
+    const FVector Up=Frame.InverseTransformVectorNoScale(FVector::UpVector);
+    const FVector Bow=(Up-Axis*(Axis|Up)).GetSafeNormal();
+    const double Rest=(Seed[First]-Seed[First-1]).Size()*Count;
+    const double Height=Span*FMath::Clamp(.145+.35*(Rest-Span)/Span+.055*Swing,.065,.24);
+    Pose=Seed;
+    Pose[Tip]=B;
+    Pose.Last()=Seed.Last()-Shift;
+    for (int I=First+1; I<Tip; ++I)
+    {
+        const double T=double(I-First)/Count, S=1.-T, H=T*T*(3.-2.*T);
+        const FVector Guide=A+(B-A)*H+(Start*S-End*T)*(T*S)+Bow*(Height*16.*T*T*S*S);
+        Pose[I]=FMath::Lerp(Seed[I]-Shift*H,Guide,Blend);
+    }
+    // FABRIK-style two-sided projection onto upper bounds, never force a
+    // shortened section to full extension. Neither endpoint can drift.
+    auto Trim=[&](int I, int Anchor)
+    {
+        const FVector V=Pose[I]-Pose[Anchor];
+        if (V.SizeSquared()>Limit*Limit)
+            Pose[I]=Pose[Anchor]+V.GetSafeNormal()*(Limit*(1.-1.e-10));
+    };
+    for (int Pass=0; Pass<12; ++Pass)
+    {
+        for (int I=Tip-1; I>First; --I) Trim(I,I+1);
+        for (int I=First+1; I<Tip; ++I) Trim(I,I-1);
+        if ((Pose[Tip]-Pose[Tip-1]).Size()<=Limit) break;
+    }
+    for (int I=First+1; I<Points; ++I)
+        if (Pose[I].ContainsNaN() || (Pose[I]-Pose[I-1]).Size()>Limit || Pose[I]==Pose[I-1]) return;
+    Ready=true;
+}
+
 void UBeholderGaitMathLibrary::EvaluateGaitSlice(const TArray<FVector>& Route, const TArray<FVector>& Pose,
     double Diameter, bool& Safe, double& Turn, TArray<FVector>& Pair)
 {

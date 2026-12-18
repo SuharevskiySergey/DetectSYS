@@ -1,10 +1,17 @@
 #include "BeholderGaitMathLibrary.h"
+#include "GaitBindings.h"
 #include "GameFramework/Actor.h"
 #include "Tasks/Task.h"
 
 namespace
 {
 constexpr int32 ChainSize = 41;
+double EaseUnit(double T)
+{
+    T=FMath::Clamp(T,0.,1.);
+    return T*T*T*(10.+T*(-15.+6.*T));
+}
+
 struct FRouteInput
 {
     TArray<FVector> Seed;
@@ -13,12 +20,14 @@ struct FRouteInput
     double Lift;
     bool Eased;
     double Limit, Diameter;
+    bool Curved;
 
     bool Matches(const FRouteInput& B) const
     {
         return Seed == B.Seed && Frame.GetTranslation() == B.Frame.GetTranslation() &&
             Frame.GetRotation() == B.Frame.GetRotation() && Frame.GetScale3D() == B.Frame.GetScale3D() &&
-            Delta == B.Delta && Lift == B.Lift && Eased == B.Eased && Limit == B.Limit && Diameter == B.Diameter;
+            Delta == B.Delta && Lift == B.Lift && Eased == B.Eased && Limit == B.Limit &&
+            Diameter == B.Diameter && Curved == B.Curved;
     }
 
     int32 Count() const { return (Eased ? 32 : 8) * (Lift > 0 ? 3 : 1); }
@@ -29,6 +38,7 @@ struct FRouteInput
         const double T = double(Index - Phase * N) / N;
         const double Alpha = Eased ? T*T*T*(10. + T*(-15. + 6.*T)) : T;
         if (Lift == 0) return Delta * Alpha;
+        if (Curved) return -UBeholderGaitMathLibrary::WalkingOffset(Delta,Lift,Index);
         const FVector High(0, 0, Lift);
         if (Phase == 0) return -High * Alpha;
         if (Phase == 1) return -(High + Delta * Alpha);
@@ -56,6 +66,14 @@ FRouteData BuildRoute(const FRouteInput& Input)
     {
         bool Safe = false;
         if (Folded) Pose = Input.Seed;
+        else if (Input.Curved)
+        {
+            const double T=double(I)/Input.Count();
+            const double Swing=Input.Lift>0 ? 16.*T*T*(1.-T)*(1.-T) : 0.;
+            UBeholderGaitMathLibrary::FitWalkingArch(Input.Seed,Input.Frame,Input.Displacement(I),
+                Input.Limit,EaseUnit(T),Swing,Safe,Pose);
+            if (!Safe) return {};
+        }
         else
         {
             UBeholderGaitMathLibrary::SolveGaitChain(Input.Seed, Input.Frame, Input.Displacement(I), Input.Limit, Safe, Pose);
@@ -74,6 +92,16 @@ using FRouteTask = UE::Tasks::TTask<FRouteData>;
 struct FRouteJob { FRouteInput Input; FRouteTask Task; };
 TMap<TWeakObjectPtr<AActor>, FRouteJob> Routes;
 TArray<FRouteTask> RetiredRoutes;
+}
+
+FVector UBeholderGaitMathLibrary::WalkingOffset(FVector Delta, double Lift, int32 Index)
+{
+    // Overlap horizontal travel and lift at both corners, with C2 stops.
+    // Hold full clearance over the central part, even on a descending step.
+    const double Travel=EaseUnit((Index-22.)/52.);
+    const double Rise=EaseUnit(Index/32.), Fall=EaseUnit((Index-64.)/32.);
+    return FVector(Delta.X*Travel,Delta.Y*Travel,
+        (Lift+FMath::Min(0.,Delta.Z))*(Rise-Fall)+Delta.Z*Fall);
 }
 
 void DrainGaitRoutes()
@@ -107,7 +135,10 @@ void UBeholderGaitMathLibrary::RouteSlice(AActor* Driver, const TArray<FVector>&
     if (!IsInGameThread() || !IsValid(Driver) || Seed.Num()!=ChainSize || !Frame.IsValid() ||
         Delta.ContainsNaN() || Delta.Size()>64 || !(Lift>=0 && Lift<=12) ||
         !FMath::IsFinite(Limit) || Limit<=0 || !FMath::IsFinite(Diameter) || Diameter<=0) return;
-    FRouteInput Input{Seed, Frame, Delta, Lift, Eased, Limit, Diameter};
+    const int Slot=GaitBindings::IndexOf(Driver,"SocketIndex");
+    const bool Curved=Eased && Slot>=0 && Slot<8 && !(Slot&1) && GaitBindings::Flag(Driver,"ClockOwned")
+        && !GaitBindings::Flag(Driver,"Leg7ZRunning") && Driver->FindFunction("WalkingArcOffset");
+    FRouteInput Input{Seed, Frame, Delta, Lift, Eased, Limit, Diameter, Curved};
     if (Index<1 || Index>Input.Count() || Accepted.Num()!=Index*ChainSize) return;
     for (const auto& P : Seed) if (P.ContainsNaN()) return;
     FRouteJob* Job = Routes.Find(Driver);
