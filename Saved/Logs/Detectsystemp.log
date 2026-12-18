@@ -9459,3 +9459,22 @@ Purging the undo buffer...
 [2026.12.18-07.24.28:259][904]LogBlueprintUserMessages: [BPC_Search_SYS] 3
 [2026.12.18-07.24.33:259][919]LogBlueprintUserMessages: [BPC_Search_SYS] 3
 [2026.12.18-07.24.38:259][934]LogBlueprintUserMessages: [BPC_Search_SYS] 3
+[2026.12.18-07.24.42:484][947]LogWindowsTextInputMethodSystem: Activated input method: Английский (США) - (Keyboard).
+[2026.12.18-07.24.42:484][947]LogWindowsTextInputMethodSystem: Activated input method: Английский (США) - (Keyboard).
+[2026.12.18-07.24.43:264][980]LogBlueprintUserMessages: [BPC_Search_SYS] 3
+[2026.12.18-07.24.43:880][ 19]LogSlate: Updating window title bar state: overlay mode, drag disabled, window buttons hidden, title bar hidden
+[2026.12.18-07.24.43:880][ 19]LogWorld: BeginTearingDown for /Game/ThirdPerson/UEDPIE_0_Lvl_ThirdPerson
+[2026.12.18-07.24.43:917][ 19]LogWorld: UWorld::CleanupWorld for Lvl_ThirdPerson, bSessionEnded=true, bCleanupResources=true
+[2026.12.18-07.24.43:938][ 19]LogSlate: InvalidateAllWidgets triggered.  All widgets were invalidated
+[2026.12.18-07.24.43:938][ 19]LogWorldPartition: UWorldPartition::Uninitialize : World = /Game/ThirdPerson/UEDPIE_0_Lvl_ThirdPerson.Lvl_ThirdPerson
+[2026.12.18-07.24.43:940][ 19]LogPlayLevel: Display: Shutting down PIE online subsystems
+[2026.12.18-07.24.43:951][ 19]LogSlate: InvalidateAllWidgets triggered.  All widgets were invalidated
+[2026.12.18-07.24.43:995][ 19]LogAudio: Display: Audio Device unregistered from world 'Lvl_ThirdPerson'.
+[2026.12.18-07.24.43:995][ 19]LogAudioMixer: Deinitializing Audio Bus Subsystem for audio device with ID 11
+[2026.12.18-07.24.43:995][ 19]LogAudioMixer: Display: FAudioMixerWasapi::StopAudioStream() InstanceID=11, StreamState=4
+[2026.12.18-07.24.44:008][ 19]LogAudioMixerWasapi: Display: FWasapiServiceWatcher stopped.
+[2026.12.18-07.24.44:012][ 19]LogSlate: Updating window title bar state: overlay mode, drag disabled, window buttons hidden, title bar hidden
+[2026.12.18-07.24.44:021][ 19]LogUObjectHash: Compacting FUObjectHashTables data took   2.65ms
+[2026.12.18-07.24.44:067][ 20]LogPlayLevel: Display: Destroying online subsystem :Context_11
+[2026.12.18-07.24.45:251][135]LogUObjectHash: Compacting FUObjectHashTables data took   1.89ms
+[2026.12.18-07.24.47:520][375]LogUObjectHash: Compacting FUObjectHashTables data took   0.72ms
