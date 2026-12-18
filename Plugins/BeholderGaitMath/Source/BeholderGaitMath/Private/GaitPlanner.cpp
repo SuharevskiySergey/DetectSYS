@@ -1,5 +1,6 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitMeter.h"
+#include "GaitSurface.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
@@ -189,10 +190,16 @@ void RegisterGaitClock();
 void UnregisterGaitClock();
 class FBeholderGaitModule : public IModuleInterface
 {
-    void StartupModule() override { RegisterGaitClock(); }
+    FDelegateHandle Cleanup;
+    void StartupModule() override
+    {
+        RegisterGaitClock();
+        Cleanup=FWorldDelegates::OnWorldCleanup.AddLambda([](UWorld* World,bool,bool){ GaitSurface::ForgetWorld(World); });
+    }
     void ShutdownModule() override
     {
         UnregisterGaitClock();
+        FWorldDelegates::OnWorldCleanup.Remove(Cleanup);
         DrainGaitRoutes();
         for (auto& Job : Predictions) Job.Value.Task.Wait();
         for (auto& Task : Retired) Task.Wait();

@@ -60,8 +60,30 @@ def main():
     ok, pose = lib.fit_walking_arch(seated, frame, vec(2, 0, 0), 25., 1., 0.)
     assert ok and list(pose)[:7] == seated[:7]
     saved = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir()))
+    def loads(points, axis, grip, stable):
+        n = len(points)
+        forces = lib.balance_surface_contacts(vec(), points, [axis]*n, [grip]*n)
+        assert (forces is not None) == stable, (points, axis, grip, forces)
+        if stable:
+            assert len(forces) == n
+            net, torque = vec(0, 0, -1), vec()
+            for arm, force in zip(points, forces):
+                net += force
+                x, y, z = arm.to_tuple()
+                a, b, c = force.to_tuple()
+                torque += vec(y*c-z*b, z*a-x*c, x*b-y*a)
+            assert net.length() < 1.e-5 and torque.length() < .001
+    floor = [vec(x, y, -100) for x, y in [(-90, -80), (-90, 80), (100, 0)]]
+    wall = [vec(105, p.y, p.x) for p in floor]
+    roof = [vec(p.x, p.y, 105) for p in floor]
+    loads(floor, vec(0, 0, 1), 0., True)
+    loads(wall, vec(-1, 0, 0), 0., False)
+    loads(wall, vec(-1, 0, 0), 2., True)
+    loads(roof, vec(0, 0, -1), .1, False)
+    loads(roof, vec(0, 0, -1), 2., True)
+    loads([floor[0]]*3, vec(0, 0, 1), 0., False)
     (saved / f"GaitArchParity_{uuid.uuid4().hex}.json").write_text(json.dumps(
-        dict(passed=True, transitions=512, maxTurn=max_turn, maxBend=max_bend,
+        dict(passed=True, transitions=512, surfaceLoads=6, maxTurn=max_turn, maxBend=max_bend,
              sectionRange=[shortest, longest], middleRiseCm=(seed[20]-original[20]).z*.25)))
 
 

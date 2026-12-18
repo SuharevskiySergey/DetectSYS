@@ -13,6 +13,30 @@ class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
+    /** Navigator phase 0: -1 refused, 0 ordinary navigation, 1 working, 2 segment, 3 at goal. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static int32 AdvanceSurfaceGait(AActor* Navigator, AActor* Body, AActor* Goal);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void EndSurfaceGait(AActor* Navigator);
+
+    /** -1 ordinary stance, 0 lost support, 1 supported. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static int32 RefreshSurfaceStance(AActor* Body);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void SurfaceContacts(AActor* Body, TArray<FVector>& Contacts, TArray<FVector>& Normals,
+        TArray<FVector>& Reactions, int32& MovingSlot, int32& Cursor);
+
+    /** World preview acceleration in cm/s^2, including crouch and rise. */
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static FVector DriveAcceleration(AActor* Body);
+
+    /** Forces in units of body weight. Zero grip means compression/friction only. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool BalanceSurfaceContacts(FVector Center, const TArray<FVector>& Contacts,
+        const TArray<FVector>& Normals, const TArray<double>& Grip, TArray<FVector>& Reactions);
+
     /** Fit a lower limb between the seated root and a directed, planted head. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static void FitWalkingArch(const TArray<FVector>& Seed, const FTransform& Frame,

@@ -1,11 +1,16 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
 #include "GaitMeter.h"
+#include "GaitDrive.h"
 #include "Misc/FileHelper.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "InputCoreTypes.h"
+#include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -98,10 +103,14 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
         UGameplayStatics::IsGamePaused(World)) return;
     static const bool Profile = FParse::Param(FCommandLine::Get(),TEXT("BeholderProfile")) && !GIsEditor;
     static TWeakObjectPtr<AActor> Demo;
-    static FString Rows = TEXT("time,dt,clock_ms,plan_ms,sweep_ms,pose_ms,skin_ms,demo,result,gait,pair,executing,index,body,orders,x,y,z,phase,foot,cursor,forecast,serial,join_start\n");
-    if (Clocks.IsEmpty() && !Profile) return;
+    static FString Rows = TEXT("time,dt,clock_ms,plan_ms,sweep_ms,pose_ms,skin_ms,demo,result,gait,pair,executing,index,body,orders,x,y,z,phase,foot,cursor,forecast,serial,join_start,surface,swing,pace,segments,requested,surface_ms\n");
+    GaitDrive::Tick(World,Dt);
+    if (Clocks.IsEmpty() && !Profile)
+    {
+        for (double& Value : GaitMeter::Times) Value=0;
+        return;
+    }
     const double Start = FPlatformTime::Seconds();
-    for (double& Value : GaitMeter::Times) Value=0;
     // A stop callback can remove its own clock or dispatch another command.
     const auto Snapshot = Clocks;
     for (const auto& Entry : Snapshot)
@@ -125,25 +134,66 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
         const int Foot = IndexOf(Host,"BalanceFoot");
         const int Phase = IndexOf(Host,"BalancePhase");
         auto* Driver = ActorAt(Host,"BodyShiftDrivers",8,Foot);
-        Rows += FString::Printf(TEXT("%.6f,%.7f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%.7f,%.7f,%.7f,%d,%d,%d,%d,%d,%d\n"),
+        auto* Nav=ObjectField<AActor>(Demo.Get(),"DemoNavigator");
+        TArray<FVector> Contacts,Normals,Forces;
+        int32 Swing,Surface;
+        UBeholderGaitMathLibrary::SurfaceContacts(Host,Contacts,Normals,Forces,Swing,Surface);
+        Rows += FString::Printf(TEXT("%.6f,%.7f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%.7f,%.7f,%.7f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f\n"),
             World->GetTimeSeconds(),Dt,Ms,T[0],T[1],T[2],T[3],IndexOf(Demo.Get(),"DemoPhase"),Result,
             IndexOf(Host,"GaitResult"),Flag(Host,"TwinActive"),Flag(Host,"TwinExecuting"),IndexOf(Host,"TwinIndex"),
             IndexOf(Host,"BalanceCursor"),IndexOf(Host,"WalkCompleted"),Pos.X,Pos.Y,Pos.Z,
             Phase,Foot,Phase==3 ? IndexOf(Driver,"FootStepCursor") : -1,IndexOf(Host,"ForecastHits"),
-            IndexOf(Host,"GaitCommandSerial"),IndexOf(Driver,"JoinStart"));
-        if ((Host && (Result<0 || Result==2)) || World->GetTimeSeconds()>180)
+            IndexOf(Host,"GaitCommandSerial"),IndexOf(Driver,"JoinStart"),
+            Surface,Swing,IndexOf(Nav,"ActivePace"),IndexOf(Nav,"CompletedSegments"),IndexOf(Nav,"Pace"),T[GaitMeter::Surface]);
+        bool Finished=false;
+#if !UE_BUILD_SHIPPING
+        // Optional standalone profile: exercise the same player-input path
+        // as the number row after passing the road's constriction.
+        static const bool Keys=FParse::Param(FCommandLine::Get(),TEXT("BeholderProfileKeys"));
+        if (Keys && Pos.X>=4700.)
+        {
+            static double First=World->GetTimeSeconds();
+            static int Pressed=-1;
+            const double Elapsed=World->GetTimeSeconds()-First;
+            const FKey Sequence[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Zero};
+            const int Requested=FMath::Min(4,int(Elapsed/5.));
+            auto* PC=World->GetFirstPlayerController();
+            if (PC && Requested!=Pressed)
+            {
+                if (Pressed>=0) PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[Pressed],IE_Released,0.f));
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[Requested],IE_Pressed,1.f));
+                Pressed=Requested;
+            }
+            static const bool Capture=FParse::Param(FCommandLine::Get(),TEXT("BeholderProfileHUD"));
+            static bool Captured=false;
+            if (Capture && !Captured && Elapsed>=24.)
+            {
+                Captured=true;
+                FScreenshotRequest::RequestScreenshot(TEXT("BeholderDriveHUD"),true,true);
+            }
+            Finished=Elapsed>=(Capture ? 24.5 : 24.);
+            if (Finished && PC) PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[4],IE_Released,0.f));
+        }
+#endif
+        if (Finished || (Host && (Result<0 || Result==2)) || World->GetTimeSeconds()>180)
         {
             FFileHelper::SaveStringToFile(Rows,*(FPaths::ProjectSavedDir()/TEXT("GaitProfile_")+FGuid::NewGuid().ToString()+TEXT(".csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             FPlatformMisc::RequestExit(false);
         }
     }
+    for (double& Value : GaitMeter::Times) Value=0;
 }
 }
 
-void RegisterGaitClock() { TickHandle = FWorldDelegates::OnWorldPostActorTick.AddStatic(TickGaits); }
+void RegisterGaitClock()
+{
+    TickHandle = FWorldDelegates::OnWorldPostActorTick.AddStatic(TickGaits);
+    GaitDrive::Register();
+}
 void UnregisterGaitClock()
 {
     FWorldDelegates::OnWorldPostActorTick.Remove(TickHandle);
+    GaitDrive::Unregister();
     Clocks.Empty();
 }
 

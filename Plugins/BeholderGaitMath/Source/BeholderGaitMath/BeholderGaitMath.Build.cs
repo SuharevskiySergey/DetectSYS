@@ -7,5 +7,6 @@ public class BeholderGaitMath : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
         PrivateDependencyModuleNames.Add("ProceduralMeshComponent");
+        PrivateDependencyModuleNames.Add("InputCore");
     }
 }

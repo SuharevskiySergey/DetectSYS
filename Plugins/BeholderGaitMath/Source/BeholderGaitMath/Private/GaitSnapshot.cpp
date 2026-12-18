@@ -1,6 +1,6 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
-#include "Components/PrimitiveComponent.h"
+#include "GaitSectionFields.h"
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
 
@@ -43,6 +43,7 @@ struct FSectionArray
         return Array.Num()==40 ? Array.GetRawPtr(Index) : nullptr;
     }
 };
+
 }
 
 bool UBeholderGaitMathLibrary::VerifyGaitSections(AActor* Driver, bool Applied)
@@ -62,28 +63,25 @@ bool UBeholderGaitMathLibrary::VerifyGaitSections(AActor* Driver, bool Applied)
     auto* Active=Enabled.Inner<FBoolProperty>();
     if (!MeshRef || !SensorRef || !Active || !Geometry.Holds<FTransform>() || !SensorGeometry.Holds<FTransform>() ||
         !Meshes.Read(0) || !Sensors.Read(0) || !Enabled.Read(0) || !Geometry.Read(0) || !SensorGeometry.Read(0)) return false;
+    FSectionFields Fields;
     for (int I=0; I<40; ++I)
     {
         auto* Part=ActorAt(Driver,"ShiftSections",40,I);
-        if (!Part || Part!=ActorAt(Leg,"Sections",40,I)) return false;
-        auto* Mesh=ObjectField<USceneComponent>(Part,"Cylinder");
-        auto* Sensor=ObjectField<UPrimitiveComponent>(Part,"ContactCylinder");
-        auto* On=Field<FBoolProperty>(Part,"bContactSensorEnabled");
-        if (!Mesh || !Sensor || !On || Mesh!=MeshRef->GetObjectPropertyValue(Meshes.Read(I)) ||
+        if (!Fields.Resolve(Part) || Part!=ActorAt(Leg,"Sections",40,I)) return false;
+        auto* Mesh=Fields.Mesh(Part);
+        auto* Sensor=Fields.Sensor(Part);
+        if (!Mesh || !Sensor || Mesh!=MeshRef->GetObjectPropertyValue(Meshes.Read(I)) ||
             Sensor!=SensorRef->GetObjectPropertyValue(Sensors.Read(I)) ||
-            On->GetPropertyValue_InContainer(Part)!=Active->GetPropertyValue(Enabled.Read(I))) return false;
+            Fields.On->GetPropertyValue_InContainer(Part)!=Active->GetPropertyValue(Enabled.Read(I))) return false;
         if (Applied)
         {
-            auto* A=Field<FStructProperty>(Part,"StartPoint");
-            auto* B=Field<FStructProperty>(Part,"EndPoint");
-            if (!A || !B || A->Struct!=TBaseStructure<FVector>::Get() || B->Struct!=A->Struct ||
-                *A->ContainerPtrToValuePtr<FVector>(Part)!=Points[I] ||
-                *B->ContainerPtrToValuePtr<FVector>(Part)!=Points[I+1]) return false;
+            if (*Fields.Start->ContainerPtrToValuePtr<FVector>(Part)!=Points[I] ||
+                *Fields.End->ContainerPtrToValuePtr<FVector>(Part)!=Points[I+1]) return false;
         }
         else if (!UKismetMathLibrary::NearlyEqual_TransformTransform(Mesh->GetRelativeTransform(),
-                     *static_cast<const FTransform*>(Geometry.Read(I)),1.e-6,1.e-6,1.e-6) ||
+                     *static_cast<const FTransform*>(Geometry.Read(I)),1.e-6f,1.e-6f,1.e-6f) ||
                  !UKismetMathLibrary::NearlyEqual_TransformTransform(Sensor->GetRelativeTransform(),
-                     *static_cast<const FTransform*>(SensorGeometry.Read(I)),1.e-6,1.e-6,1.e-6)) return false;
+                     *static_cast<const FTransform*>(SensorGeometry.Read(I)),1.e-6f,1.e-6f,1.e-6f)) return false;
     }
     return true;
 }
@@ -114,34 +112,29 @@ bool UBeholderGaitMathLibrary::CaptureGaitSections(AActor* Driver)
 
     // The caller clears ShiftSaved before capture and publishes it only on success.
     AActor* Seen[40];
+    FSectionFields Fields;
     for (int32 I=0; I<40; ++I)
     {
         auto* Part = ActorAt(Leg,"Sections",40,I);
-        if (!Flag(Part,"bInitialized") || !Part->IsA(SectionRef->PropertyClass)) return false;
+        if (!Fields.Resolve(Part) || !Fields.Initialized->GetPropertyValue_InContainer(Part) ||
+            !Part->IsA(SectionRef->PropertyClass)) return false;
         for (int32 J=0; J<I; ++J) if (Seen[J]==Part) return false;
         Seen[I] = Part;
-        auto* Mesh = ObjectField<USceneComponent>(Part,"Cylinder");
-        auto* Sensor = ObjectField<UPrimitiveComponent>(Part,"ContactCylinder");
-        auto* Rot = Field<FStructProperty>(Part,"LastRotation");
-        auto* Start = Field<FStructProperty>(Part,"StartPoint");
-        auto* End = Field<FStructProperty>(Part,"EndPoint");
-        auto* Size = Field<FDoubleProperty>(Part,"CurrentLength");
-        auto* On = Field<FBoolProperty>(Part,"bContactSensorEnabled");
-        if (!Mesh || !Sensor || !Mesh->IsA(MeshRef->PropertyClass) || !Sensor->IsA(SensorRef->PropertyClass) ||
-            !Rot || Rot->Struct!=TBaseStructure<FRotator>::Get() || !Start || !End ||
-            Start->Struct!=TBaseStructure<FVector>::Get() || End->Struct!=Start->Struct || !Size || !On) return false;
+        auto* Mesh = Fields.Mesh(Part);
+        auto* Sensor = Fields.Sensor(Part);
+        if (!Mesh || !Sensor || !Mesh->IsA(MeshRef->PropertyClass) || !Sensor->IsA(SensorRef->PropertyClass)) return false;
 
         SectionRef->SetObjectPropertyValue(Sections.Slot(I),Part);
         MeshRef->SetObjectPropertyValue(Meshes.Slot(I),Mesh);
         SensorRef->SetObjectPropertyValue(Sensors.Slot(I),Sensor);
         *static_cast<FTransform*>(Geometry.Slot(I)) = Mesh->GetRelativeTransform();
         *static_cast<FTransform*>(SensorGeometry.Slot(I)) = Sensor->GetRelativeTransform();
-        *static_cast<FRotator*>(Rotation.Slot(I)) = *Rot->ContainerPtrToValuePtr<FRotator>(Part);
-        *static_cast<FVector*>(Starts.Slot(I)) = *Start->ContainerPtrToValuePtr<FVector>(Part);
-        *static_cast<FVector*>(Ends.Slot(I)) = *End->ContainerPtrToValuePtr<FVector>(Part);
-        LengthValue->SetPropertyValue(Length.Slot(I),Size->GetPropertyValue_InContainer(Part));
+        *static_cast<FRotator*>(Rotation.Slot(I)) = *Fields.Rot->ContainerPtrToValuePtr<FRotator>(Part);
+        *static_cast<FVector*>(Starts.Slot(I)) = *Fields.Start->ContainerPtrToValuePtr<FVector>(Part);
+        *static_cast<FVector*>(Ends.Slot(I)) = *Fields.End->ContainerPtrToValuePtr<FVector>(Part);
+        LengthValue->SetPropertyValue(Length.Slot(I),Fields.Size->GetPropertyValue_InContainer(Part));
         Visible->SetPropertyValue(Shown.Slot(I),Mesh->IsVisible());
-        Active->SetPropertyValue(Enabled.Slot(I),On->GetPropertyValue_InContainer(Part));
+        Active->SetPropertyValue(Enabled.Slot(I),Fields.On->GetPropertyValue_InContainer(Part));
         Mode->SetPropertyValue(Collision.Slot(I),static_cast<uint8>(Sensor->GetCollisionEnabled()));
     }
     return true;

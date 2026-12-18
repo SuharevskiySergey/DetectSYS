@@ -1,6 +1,8 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
 #include "GaitMeter.h"
+#include "GaitSurface.h"
+#include "GaitSectionFields.h"
 #include "Engine/TargetPoint.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/SphereComponent.h"
@@ -35,9 +37,33 @@ struct FSectionChange
     FRotator Rotation;
     double Length;
 
-    bool Commit() const
+    bool Commit(FSectionFields* Native) const
     {
-        // Let the section own sensor collision and component publication.
+        static const FName SectionType("BP_BeholderSection_C");
+        if (Native && IsValid(Section) && Section->GetClass()->GetFName()==SectionType)
+        {
+            // Exact CommitEndpoints / ApplyContactSensorGeometry contract
+            // for the captured section class. Subclasses retain BP dispatch.
+            if (!Native->Resolve(Section)) return false;
+            auto* Mesh=Native->Mesh(Section);
+            auto* Sensor=Native->Sensor(Section);
+            if (!Mesh || !Sensor) return false;
+            const double Width=Native->Width->GetPropertyValue_InContainer(Section)/100.;
+            const FTransform Geometry(Rotation,(Start+End)*.5,FVector(Width,Width,Length/100.));
+            *Native->Start->ContainerPtrToValuePtr<FVector>(Section)=Start;
+            *Native->End->ContainerPtrToValuePtr<FVector>(Section)=End;
+            *Native->Rot->ContainerPtrToValuePtr<FRotator>(Section)=Rotation;
+            Native->Size->SetPropertyValue_InContainer(Section,Length);
+            Mesh->SetRelativeTransform(Geometry);
+            Mesh->SetVisibility(Length>0,false);
+            if (Native->On->GetPropertyValue_InContainer(Section))
+            {
+                if (Length>0) Sensor->SetRelativeTransform(Geometry,false,nullptr,ETeleportType::TeleportPhysics);
+                const auto Mode=Length>0 ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision;
+                if (Sensor->GetCollisionEnabled()!=Mode) Sensor->SetCollisionEnabled(Mode);
+            }
+            return true;
+        }
         UFunction* Fn = IsValid(Section) ? Section->FindFunction("CommitEndpoints") : nullptr;
         if (!Fn || Fn->NumParms!=6) return false;
         FStructOnScope Params(Fn);
@@ -74,14 +100,17 @@ struct FLimbChange
         const auto* Old = Vectors(Leg,"Points");
         if (!Old || Old->Num()!=41) return false;
         Points = Next;
+        FSectionFields Fields;
+        Changes.Reserve(40);
         for (int32 I=0; I<40; ++I)
         {
             auto* Section = ActorAt(Leg,"Sections",40,I);
-            if (!Flag(Section,"bInitialized")) return false;
-            const double Limit = Scalar(Section,"RuntimeMaxLength"), Width = Scalar(Section,"RuntimeDiameter");
-            const auto* Previous = StructValue<FRotator>(Section->GetClass(),Section,"LastRotation");
-            const auto* A = StructValue<FVector>(Section->GetClass(),Section,"StartPoint");
-            const auto* B = StructValue<FVector>(Section->GetClass(),Section,"EndPoint");
+            if (!Fields.Resolve(Section) || !Fields.Initialized->GetPropertyValue_InContainer(Section)) return false;
+            const double Limit=Fields.Limit->GetPropertyValue_InContainer(Section);
+            const double Width=Fields.Width->GetPropertyValue_InContainer(Section);
+            const auto* Previous=Fields.Rot->ContainerPtrToValuePtr<FRotator>(Section);
+            const auto* A=Fields.Start->ContainerPtrToValuePtr<FVector>(Section);
+            const auto* B=Fields.End->ContainerPtrToValuePtr<FVector>(Section);
             if (!Previous || Previous->ContainsNaN() || !A || !B || *A!=(*Old)[I] || *B!=(*Old)[I+1] ||
                 !FMath::IsFinite(Limit) || Limit<=0 || !FMath::IsFinite(Width) || Width<=0 ||
                 Next[I].ContainsNaN() || Next[I+1].ContainsNaN()) return false;
@@ -106,9 +135,10 @@ struct FLimbChange
         return true;
     }
 
-    bool Commit() const
+    bool Commit(bool Native=false) const
     {
-        for (const auto& Change : Changes) if (!Change.Commit()) return false;
+        FSectionFields Fields;
+        for (const auto& Change : Changes) if (!Change.Commit(Native ? &Fields : nullptr)) return false;
         auto* Out = Vectors(Leg,"Points");
         if (!Out) return false;
         *Out = Points;
@@ -423,6 +453,56 @@ bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor
         if (!Head || (Batch[I].Points[39]!=Batch[I].Points[40] && !Head->GetComponentTransform().Equals(Heads[I],1.e-6))) return false;
     }
     return Body->GetActorTransform().Equals(Next,1.e-6);
+}
+
+bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal)
+{
+    if (!Flag(Body,"BodyShiftSaved") || !Transform.IsValid()) return false;
+    FLimbChange Batch[8];
+    for (int I=0; I<8; ++I)
+    {
+        auto* Member=ActorAt(Body,"BodyShiftDrivers",8,I);
+        auto* Leg=ObjectField<AActor>(Member,"Leg7ZLeg");
+        if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I])) return false;
+        if (I%2) continue;
+        auto* Last=ActorAt(Leg,"Sections",40,39);
+        if (!Last || !Terminal[I].IsNormalized()) return false;
+        const FVector Edge=Points[I][40]-Points[I][39];
+        if (!Terminal[I].GetAxisZ().Equals(Edge.GetSafeNormal(),1.e-5)) return false;
+        // The quaternion-to-rotator shortcut snaps near-polar pitch to 90°.
+        // Keep small counter-rotations of a planted claw through the pole.
+        const FRotator Rotation=FTransform(Terminal[I]).ToMatrixNoScale().Rotator();
+        if (!Rotation.Quaternion().Equals(Terminal[I],1.e-7)) return false;
+        auto& Changes=Batch[I].Changes;
+        if (Changes.IsEmpty() || Changes.Last().Section!=Last)
+            Changes.Add({Last,Points[I][39],Points[I][40],Rotation,Edge.Size()});
+        else Changes.Last().Rotation=Rotation;
+    }
+    for (const auto& Limb:Batch) if (!Limb.Commit(true)) return false;
+    if (!Body->SetActorTransform(Transform,false,nullptr,ETeleportType::TeleportPhysics)) return false;
+    // SceneComponent converts the quaternion back to an Euler rotator when
+    // storing relative transforms. Use its exact setter at a pitch pole and
+    // propagate the corrected orientation to attached eyes and claws.
+    auto Exact=[](USceneComponent* C,const FQuat& Q)
+    {
+        if (!C) return false;
+        if (!C->GetRelativeRotation().Quaternion().Equals(Q,1.e-8))
+        {
+            C->SetRelativeRotationExact(FTransform(Q).ToMatrixNoScale().Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
+            C->UpdateComponentToWorld();
+        }
+        return C->GetRelativeRotation().Quaternion().Equals(Q,1.e-7);
+    };
+    if (Body->GetAttachParentActor() || !Exact(Body->GetRootComponent(),Transform.GetRotation())) return false;
+    for (int I=0; I<8; I+=2)
+    {
+        if (!Exact(ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount"),Terminal[I])) return false;
+        auto* Last=ActorAt(Batch[I].Leg,"Sections",40,39);
+        if (!Exact(ObjectField<USceneComponent>(Last,"Cylinder"),Terminal[I])) return false;
+        if (Flag(Last,"bContactSensorEnabled") &&
+            !Exact(ObjectField<USceneComponent>(Last,"ContactCylinder"),Terminal[I])) return false;
+    }
+    return Body->GetActorTransform().Equals(Transform,1.e-6);
 }
 
 bool UBeholderGaitMathLibrary::ApplyLimbPose(AActor* Leg, const TArray<FVector>& Targets)

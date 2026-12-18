@@ -1,0 +1,57 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace GaitDrive
+{
+// Interior links form two opposing banks. The sinusoid vanishes at the
+// end frames; its sum and its inner product with the vertical bow are zero.
+// Scaling the banks inversely therefore moves the eye along the requested
+// axis without changing the height or rotating the whole chain.
+struct FWave
+{
+    static constexpr int Count=38;
+    FVector Base[Count],Residual[Count],Axis;
+    double Gain[Count];
+
+    bool Prepare(const TArray<FVector>& Seed,FVector Forward,FVector Up,double Scale)
+    {
+        if (Seed.Num()!=41 || Seed[0]==Seed[1] || !(Scale>0.)) return false;
+        const FVector Span=Seed[39]-Seed[1];
+        Axis=(Span|Forward)>0. ? Forward : -Forward;
+        const double Amplitude=1.72/Scale;
+        double Norm=0.;
+        for (int J=0;J<Count;++J)
+        {
+            const double U=2.*UE_DOUBLE_PI*(J+.5)/Count;
+            const double Wave=FMath::Tanh(3.*FMath::Sin(U));
+            Norm+=Wave*Wave;
+            Gain[J]=Wave;
+            Base[J]=Span/Count+Axis*(Amplitude*Wave)+Up*(.4/Scale*FMath::Cos(U));
+            Residual[J]=Seed[J+2]-Seed[J+1]-Base[J];
+        }
+        for (double& W:Gain) W/=Norm*Amplitude;
+        return true;
+    }
+
+    bool Fit(const TArray<FVector>& Seed,FVector Delta,double Blend,double Limit,TArray<FVector>& Out) const
+    {
+        const double Extension=.84*(Delta|Axis);
+        const FVector Drift=(Delta-Axis*Extension)/Count;
+        Out[0]=Seed[0];
+        Out[1]=Seed[1];
+        for (int J=0;J<Count;++J)
+        {
+            const double Ratio=1.+Extension*Gain[J];
+            if (!(Ratio>.12)) return false;
+            const FVector Link=(Base[J]+Drift)*Ratio+Residual[J]*(1.-Blend);
+            if (Link.SizeSquared()>Limit*Limit || Link.IsNearlyZero()) return false;
+            Out[J+2]=Out[J+1]+Link;
+        }
+        if (!Out[39].Equals(Seed[39]+Delta,1.e-6)) return false;
+        Out[39]=Seed[39]+Delta;
+        Out[40]=Seed[40]+Delta;
+        return (Out[39]-Out[38]).Size()<=Limit;
+    }
+};
+}
