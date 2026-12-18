@@ -1,0 +1,425 @@
+#include "BeholderGaitMathLibrary.h"
+#include "GaitBindings.h"
+#include "GaitMeter.h"
+#include "Engine/TargetPoint.h"
+#include "Components/ChildActorComponent.h"
+#include "Components/SphereComponent.h"
+#include "Engine/World.h"
+#include "Kismet/KismetMathLibrary.h"
+#include "ProceduralMeshComponent.h"
+#include "UObject/StructOnScope.h"
+
+namespace
+{
+using namespace GaitBindings;
+TArray<FVector>* Vectors(AActor* Owner, FName Name)
+{
+    auto* Array = Field<FArrayProperty>(Owner,Name);
+    auto* Inner = Array ? CastField<FStructProperty>(Array->Inner) : nullptr;
+    if (!Inner || Inner->Struct!=TBaseStructure<FVector>::Get()) return nullptr;
+    return Array->ContainerPtrToValuePtr<TArray<FVector>>(Owner);
+}
+
+template<class T>
+T* StructValue(UStruct* Type, void* Container, FName Name)
+{
+    auto* P = FindFProperty<FStructProperty>(Type,Name);
+    return P && P->Struct==TBaseStructure<T>::Get() ? P->ContainerPtrToValuePtr<T>(Container) : nullptr;
+}
+
+struct FSectionChange
+{
+    AActor* Section;
+    FVector Start, End;
+    FRotator Rotation;
+    double Length;
+
+    bool Commit() const
+    {
+        // Let the section own sensor collision and component publication.
+        UFunction* Fn = IsValid(Section) ? Section->FindFunction("CommitEndpoints") : nullptr;
+        if (!Fn || Fn->NumParms!=6) return false;
+        FStructOnScope Params(Fn);
+        uint8* Data = Params.GetStructMemory();
+        auto* A = StructValue<FVector>(Fn,Data,"Start");
+        auto* B = StructValue<FVector>(Fn,Data,"End");
+        auto* Transform = StructValue<FTransform>(Fn,Data,"NewTransform");
+        auto* Angles = StructValue<FRotator>(Fn,Data,"NewRotation");
+        auto* Size = FindFProperty<FDoubleProperty>(Fn,"NewLength");
+        auto* Visible = FindFProperty<FBoolProperty>(Fn,"Shown");
+        if (!A || !B || !Transform || !Angles || !Size || !Visible) return false;
+        const double Width = Scalar(Section,"RuntimeDiameter") / 100.;
+        *A = Start; *B = End; *Angles = Rotation;
+        *Transform = FTransform(Rotation, Start*.5+End*.5, FVector(Width,Width,Length/100.));
+        Size->SetPropertyValue_InContainer(Data,Length);
+        Visible->SetPropertyValue_InContainer(Data,Length>0);
+        Section->ProcessEvent(Fn,Data);
+        return true;
+    }
+};
+
+struct FLimbChange
+{
+    AActor* Leg = nullptr;
+    TArray<FVector> Points;
+    TArray<FSectionChange> Changes;
+
+    bool Prepare(AActor* Target, const TArray<FVector>& Next)
+    {
+        Leg = Target;
+        if (!IsValid(Leg) || !Leg->GetWorld() || !Leg->GetWorld()->IsGameWorld() ||
+            !Flag(Leg,"bReady") || !Flag(Leg,"bAllSectionsValid") ||
+            IndexOf(Leg,"RuntimePointCount")!=41 || Next.Num()!=41) return false;
+        const auto* Old = Vectors(Leg,"Points");
+        if (!Old || Old->Num()!=41) return false;
+        Points = Next;
+        for (int32 I=0; I<40; ++I)
+        {
+            auto* Section = ActorAt(Leg,"Sections",40,I);
+            if (!Flag(Section,"bInitialized")) return false;
+            const double Limit = Scalar(Section,"RuntimeMaxLength"), Width = Scalar(Section,"RuntimeDiameter");
+            const auto* Previous = StructValue<FRotator>(Section->GetClass(),Section,"LastRotation");
+            const auto* A = StructValue<FVector>(Section->GetClass(),Section,"StartPoint");
+            const auto* B = StructValue<FVector>(Section->GetClass(),Section,"EndPoint");
+            if (!Previous || Previous->ContainsNaN() || !A || !B || *A!=(*Old)[I] || *B!=(*Old)[I+1] ||
+                !FMath::IsFinite(Limit) || Limit<=0 || !FMath::IsFinite(Width) || Width<=0 ||
+                Next[I].ContainsNaN() || Next[I+1].ContainsNaN()) return false;
+            const FVector Edge = Next[I+1]-Next[I];
+            const double Length = Edge.Size();
+            if (!(Length<=Limit)) return false;
+            if (*A==Next[I] && *B==Next[I+1]) continue;
+            FRotator Rotation = *Previous;
+            if (Length>0)
+            {
+                const FQuat OldQ = Previous->Quaternion();
+                const FVector From = OldQ.GetAxisZ(), To = Edge/Length;
+                const double W = 1.+(From|To);
+                if (!(W>1.e-8)) return false;
+                const FVector Axis = From^To;
+                const FQuat Delta(Axis.X,Axis.Y,Axis.Z,W);
+                Rotation = (Delta.GetNormalized()*OldQ).Rotator();
+                if (Rotation.ContainsNaN()) return false;
+            }
+            Changes.Add(FSectionChange{Section, Next[I],Next[I+1],Rotation,Length});
+        }
+        return true;
+    }
+
+    bool Commit() const
+    {
+        for (const auto& Change : Changes) if (!Change.Commit()) return false;
+        auto* Out = Vectors(Leg,"Points");
+        if (!Out) return false;
+        *Out = Points;
+        return Invoke(Leg,"UpdateHeadMount");
+    }
+};
+
+FVector Guide(const TArray<FVector>& Centers, int32 I, int32 Step, double Span)
+{
+    FVector Current = Centers[I];
+    for (I+=Step; Centers.IsValidIndex(I); I+=Step)
+    {
+        const double Hop = (Centers[I]-Current).Size();
+        if (Hop>=Span) return FMath::Lerp(Current,Centers[I],Span/Hop);
+        Span -= Hop;
+        Current = Centers[I];
+    }
+    return Current;
+}
+}
+
+void UBeholderGaitMathLibrary::DeployGaitSockets(AActor* Body, AActor* Reference, bool& Ready, TArray<AActor*>& Goals)
+{
+    Ready=false;
+    Goals.Reset();
+    if (!IsInGameThread() || !IsValid(Body) || !IsValid(Reference) || !Body->GetWorld() ||
+        !Body->GetWorld()->IsGameWorld() || Reference->GetWorld()!=Body->GetWorld() ||
+        Flag(Body,"WalkActive") || Flag(Body,"BodyShiftSaved")) return;
+    auto* Base=ObjectField<UChildActorComponent>(Body,"Driver0");
+    if (!Base || Base->GetOwner()!=Body) return;
+    const FVector Center=Body->GetActorLocation();
+    const FVector Radial=Base->GetComponentLocation()-Center;
+    UChildActorComponent* Sockets[4];
+    FVector Positions[4],Targets[4];
+    FQuat Rotations[4];
+    for (int I=0; I<4; ++I)
+    {
+        auto* Socket=ObjectField<UChildActorComponent>(Body,FName(*FString::Printf(TEXT("Driver%d"),2*I+1)));
+        if (!Socket || Socket->GetOwner()!=Body || Socket->GetComponentLocation().Z<=Center.Z) return;
+        AActor* Driver=Socket->GetChildActor();
+        auto* P=Vectors(ObjectField<AActor>(Driver,"Leg7ZLeg"),"Points");
+        if (!P || P->Num()!=41 || Flag(Driver,"Leg7ZRunning") || Flag(Driver,"FootStepActive")) return;
+        for (auto V:*P) if (!V.IsZero()) return;
+        Sockets[I]=Socket;
+        const FQuat Spin(FVector::UpVector,FMath::DegreesToRadians(-45.+90.*I));
+        const FVector Offset=Spin.RotateVector(Radial);
+        const FVector Out=Offset.GetSafeNormal2D()*(64.*Body->GetActorScale3D().X);
+        Positions[I]=Center+Offset+Out;
+        Rotations[I]=Spin*Base->GetComponentQuat();
+        Targets[I]=Center+Spin.RotateVector(Reference->GetActorLocation()-Center)+Out;
+    }
+    FActorSpawnParameters Spawn;
+    Spawn.Owner=Body;
+    Spawn.ObjectFlags|=RF_Transient;
+    for (int I=0; I<4; ++I)
+    {
+        auto* Goal=Body->GetWorld()->SpawnActor<ATargetPoint>(Targets[I],Rotations[I].Rotator(),Spawn);
+        if (!Goal)
+        {
+            for (auto* Item:Goals) Item->Destroy();
+            Goals.Reset();
+            return;
+        }
+        Goals.Add(Goal);
+    }
+    for (int I=0; I<4; ++I)
+        Sockets[I]->SetWorldLocationAndRotation(Positions[I],Rotations[I],false,nullptr,ETeleportType::TeleportPhysics);
+    Ready=true;
+}
+
+void UBeholderGaitMathLibrary::CheckLiveFoot(AActor* Driver, int32 First,
+    const TArray<TEnumAsByte<EObjectTypeQuery>>& Types, const TArray<AActor*>& Ignore,
+    bool& Safe, TArray<FVector>& Pair)
+{
+    Safe=false;
+    Pair.Reset();
+    if (!IsInGameThread() || !Flag(Driver,"ClockOwned") || First<0 || First>=96 ||
+        !Flag(Driver,"EaseMotion") || IndexOf(Driver,"ExpectedPeers")!=7) return;
+    auto* Shell=ObjectField<USceneComponent>(Driver,"HostShell");
+    auto* Body=Shell ? Shell->GetOwner() : nullptr;
+    const int Slot=IndexOf(Driver,"SocketIndex");
+    const auto* Route=Vectors(Driver,"FootStepRoute");
+    if (!Flag(Body,"GaitActive") || !Route || Route->Num()<(First+2)*41 ||
+        Slot<0 || Slot>=8 || ActorAt(Body,"WalkDrivers",8,Slot)!=Driver) return;
+    TArray<FVector> Before,After,From,To;
+    TArray<double> Tubes,Eyes;
+    Before.Reserve(328);
+    After.Reserve(328);
+    for (int I=0; I<8; ++I)
+    {
+        auto* Other=ActorAt(Body,"WalkDrivers",8,I);
+        auto* Leg=ObjectField<AActor>(Other,"Leg7ZLeg");
+        auto* Root=ObjectField<USceneComponent>(Leg,"LegRoot");
+        auto* Eye=ObjectField<USphereComponent>(Leg,"GameplayEyeCollision");
+        auto* P=Vectors(Leg,"Points");
+        if (!Root || !Eye || !P || P->Num()!=41 || !Flag(Leg,"bReady") || !Flag(Leg,"bAllSectionsValid") ||
+            IndexOf(Other,"SocketIndex")!=I || ObjectField<USceneComponent>(Other,"HostShell")!=Shell) return;
+        const FTransform Frame=Root->GetComponentTransform();
+        const double Diameter=Scalar(Leg,"RuntimeDiameter");
+        Tubes.Add(.5*Diameter*Frame.GetScale3D().X);
+        Eyes.Add(Eye->GetScaledSphereRadius());
+        if (I==Slot)
+        {
+            bool Valid=false;
+            double Turn=0;
+            TArray<FVector> Pose,Seed;
+            Seed.Append(Route->GetData()+First*41,41);
+            Pose.Append(Route->GetData()+(First+1)*41,41);
+            EvaluateGaitSlice(Seed,Pose,Diameter,Valid,Turn,Pair);
+            if (!Valid || Turn>Scalar(Driver,"FootStepSeconds")/96.*Scalar(Driver,"Leg7ZJointDegreesPerSecond")) return;
+            for (int K=0; K<41; ++K)
+            {
+                From.Add(Frame.TransformPosition(Seed[K]));
+                To.Add(Frame.TransformPosition(Pose[K]));
+            }
+            Before.Append(From);
+            After.Append(To);
+        }
+        else for (const FVector& Point:*P)
+        {
+            const FVector W=Frame.TransformPosition(Point);
+            Before.Add(W);
+            After.Add(W);
+        }
+    }
+    if (!CheckGaitTransition(Before,After,Tubes,Eyes,Slot)) return;
+    TArray<AActor*> ObstaclesIgnored=Ignore;
+    ObstaclesIgnored.Remove(Body);
+    Safe=GaitWorldFree(Driver,From,To,Tubes[Slot],Eyes[Slot],Types,ObstaclesIgnored);
+}
+
+// Called between segments with the eight rollback snapshots held. Transfer a
+// bounded part of the terrain correction to the root, preserving the planted tips.
+bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor*>& Ignore)
+{
+    if (!IsInGameThread() || !Flag(Body,"BodyShiftSaved") || Flag(Body,"GaitActive") ||
+        Flag(Body,"WalkActive") || Flag(Body,"NudgeActive")) return false;
+    auto* Shell=ObjectField<USceneComponent>(Body,"Shell");
+    if (!Shell || Shell->GetOwner()!=Body) return false;
+    const FTransform Old=Body->GetActorTransform(), Visual=Shell->GetComponentTransform();
+    const double Angle=Old.GetRotation().AngularDistance(Visual.GetRotation());
+    const double Fraction=Angle>0 ? FMath::Min(1.,FMath::DegreesToRadians(2.)/Angle) : 1.;
+    const FTransform Next(FQuat::Slerp(Old.GetRotation(),Visual.GetRotation(),Fraction),
+        Old.GetLocation()+(Visual.GetLocation()-Old.GetLocation()).GetClampedToMaxSize(1.),Old.GetScale3D());
+    if (Next.Equals(Old,1.e-8)) return true;
+    FLimbChange Batch[8];
+    TArray<FVector> Before,After;
+    TArray<double> Tubes,Eyes;
+    FTransform Heads[8];
+    for (int I=0; I<8; ++I)
+    {
+        AActor* Driver=ActorAt(Body,"BodyShiftDrivers",8,I);
+        auto* Leg=ObjectField<AActor>(Driver,"Leg7ZLeg");
+        auto* Root=ObjectField<USceneComponent>(Leg,"LegRoot");
+        auto* Head=ObjectField<USceneComponent>(Leg,"HeadMount");
+        auto* Eye=ObjectField<USphereComponent>(Leg,"GameplayEyeCollision");
+        const auto* Seed=Vectors(Leg,"Points");
+        if (!Root || !Head || !Eye || !Seed || Seed->Num()!=41 || !Flag(Driver,"ShiftSaved")) return false;
+        const FTransform A=Root->GetComponentTransform(), B=A.GetRelativeTransform(Old)*Next;
+        Heads[I]=Head->GetComponentTransform();
+        const double Width=Scalar(Leg,"RuntimeDiameter");
+        TArray<FVector> Pose=*Seed,From,To,Pair;
+        const bool Extended=(*Seed)[39]!=(*Seed)[40];
+        if (Extended)
+        {
+            int First=1;
+            while (First<38 && (*Seed)[First]==(*Seed)[First-1]) ++First;
+            if (First>=38) return false;
+            for (int K=First+1; K<=40; ++K)
+            {
+                const FVector Fixed=B.InverseTransformPosition(A.TransformPosition((*Seed)[K]));
+                Pose[K]=FMath::Lerp((*Seed)[K],Fixed,FMath::Min(1.,double(K-First)/(39-First)));
+            }
+        }
+        else for (auto V:Pose) if (!V.IsZero()) return false;
+        bool Safe=false;
+        double Turn=0;
+        EvaluateGaitSlice(*Seed,Pose,Width,Safe,Turn,Pair);
+        if (!Safe || !Batch[I].Prepare(Leg,Pose)) return false;
+        if (Extended)
+        {
+            auto* Last=ActorAt(Leg,"Sections",40,39);
+            auto* Prev=Last ? StructValue<FRotator>(Last->GetClass(),Last,"LastRotation") : nullptr;
+            if (!Prev || Batch[I].Changes.IsEmpty() || Batch[I].Changes.Last().Section!=Last) return false;
+            Batch[I].Changes.Last().Rotation=(B.GetRotation().Inverse()*A.GetRotation()*Prev->Quaternion()).Rotator();
+        }
+        for (int K=0; K<=40; ++K)
+        {
+            if (K>=2)
+            {
+                const FVector U=(Pose[K-1]-Pose[K-2]).GetSafeNormal(), V=(Pose[K]-Pose[K-1]).GetSafeNormal();
+                if (!U.IsZero() && !V.IsZero() && FMath::RadiansToDegrees(FMath::Acos(U|V))>Scalar(Driver,"Leg7ZMaxBend")) return false;
+            }
+            From.Add(A.TransformPosition((*Seed)[K]));
+            To.Add(B.TransformPosition(Pose[K]));
+        }
+        Tubes.Add(.5*Width*A.GetScale3D().X);
+        Eyes.Add(Eye->GetScaledSphereRadius());
+        auto* Types=Field<FArrayProperty>(Driver,"Leg7InputObjectTypes");
+        if (!Types || Types->Inner->GetSize()!=1 || !GaitWorldFree(Driver,From,To,Tubes.Last(),Eyes.Last(),
+            *Types->ContainerPtrToValuePtr<TArray<TEnumAsByte<EObjectTypeQuery>>>(Driver),Ignore)) return false;
+        Before.Append(From);
+        After.Append(To);
+    }
+    if (!CheckGaitTransition(Before,After,Tubes,Eyes,-1)) return false;
+    for (auto& Limb:Batch) if (!Limb.Commit()) return false;
+    if (!Body->SetActorTransform(Next,false,nullptr,ETeleportType::TeleportPhysics)) return false;
+    Shell->SetWorldTransform(Visual,false,nullptr,ETeleportType::TeleportPhysics);
+    for (int I=0; I<8; ++I)
+    {
+        auto* Head=ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount");
+        if (!Head || (Batch[I].Points[39]!=Batch[I].Points[40] && !Head->GetComponentTransform().Equals(Heads[I],1.e-6))) return false;
+    }
+    return Body->GetActorTransform().Equals(Next,1.e-6);
+}
+
+bool UBeholderGaitMathLibrary::ApplyLimbPose(AActor* Leg, const TArray<FVector>& Targets)
+{
+    GaitMeter::FSample Timer(GaitMeter::Pose);
+    FLimbChange Change;
+    return IsInGameThread() && Change.Prepare(Leg,Targets) && Change.Commit();
+}
+
+bool UBeholderGaitMathLibrary::ApplyBodyPoses(AActor* Body)
+{
+    GaitMeter::FSample Timer(GaitMeter::Pose);
+    if (!IsInGameThread() || !Flag(Body,"BalanceActive") || !Flag(Body,"BodyShiftSaved")) return false;
+    FLimbChange Batch[8];
+    for (int32 I=0; I<8; ++I)
+    {
+        auto* Driver = ActorAt(Body,"BodyShiftDrivers",8,I);
+        auto* Leg = ObjectField<AActor>(Driver,"Leg7ZLeg");
+        auto* Points = Vectors(Driver,"NudgePoints");
+        if (!Points || !Flag(Driver,"ShiftSaved") || !Batch[I].Prepare(Leg,*Points)) return false;
+        for (int32 K=0; K<I; ++K) if (Batch[K].Leg==Leg) return false;
+    }
+    // Caller holds all eight snapshots and rolls back on any commit/readback failure.
+    for (const auto& Change : Batch) if (!Change.Commit()) return false;
+    return true;
+}
+
+bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
+{
+    GaitMeter::FSample Timer(GaitMeter::Skin);
+    if (!IsInGameThread() || !IsValid(Driver) || !Driver->GetWorld() || !Driver->GetWorld()->IsGameWorld()) return false;
+    auto* Skin = ObjectField<UProceduralMeshComponent>(Driver,"Leg7Skin");
+    auto* Leg = ObjectField<AActor>(Driver,"Leg7ZLeg");
+    auto* Root = ObjectField<USceneComponent>(Leg,"LegRoot");
+    const auto* Points = Vectors(Leg,"Points");
+    const double Width = Scalar(Leg,"RuntimeDiameter");
+    if (!Skin || !Root || !Points || Points->Num()!=41 || !(Width>0) || !FMath::IsFinite(Width)) return false;
+    TArray<FVector> Centers;
+    for (const FVector& P : *Points)
+    {
+        if (P.ContainsNaN()) return false;
+        if (Centers.IsEmpty() || (P-Centers.Last()).Size()>1.e-6) Centers.Add(P);
+    }
+    Skin->SetWorldTransform(Root->GetComponentTransform(),false,nullptr,ETeleportType::TeleportPhysics);
+    for (int32 I=0; I<40; ++I)
+    {
+        auto* Cylinder = ObjectField<USceneComponent>(ActorAt(Leg,"Sections",40,I),"Cylinder");
+        if (!Cylinder) return false;
+        Cylinder->SetHiddenInGame(true,false);
+    }
+    if (Centers.Num()<2)
+    {
+        if (Skin->GetNumSections()) Skin->ClearAllMeshSections();
+        return true;
+    }
+    TArray<FVector> Verts, Normals;
+    Verts.Reserve(Centers.Num()*16);
+    Normals.Reserve(Centers.Num()*16);
+    FVector Side = FVector::ZeroVector;
+    auto Unit = [](FVector V) { return UKismetMathLibrary::Normal(V); };
+    for (int32 I=0; I<Centers.Num(); ++I)
+    {
+        const FVector P = Centers[I];
+        const FVector Adjacent = Unit(Unit(P-Centers[FMath::Max(0,I-1)]) + Unit(Centers[FMath::Min(I+1,Centers.Num()-1)]-P));
+        FVector Tangent = Unit(Unit(P-Guide(Centers,I,-1,Width)) + Unit(Guide(Centers,I,1,Width)-P));
+        if (!I || I==Centers.Num()-1 || (Tangent|Adjacent)<.5) Tangent = Adjacent;
+        Side -= Tangent*(Side|Tangent);
+        Side = (!I || Side.Size()<.01) ? UKismetMathLibrary::GetRightVector(UKismetMathLibrary::MakeRotFromX(Tangent)) : Unit(Side);
+        for (int32 J=0; J<16; ++J)
+        {
+            const FVector Normal = UKismetMathLibrary::RotateAngleAxis(Side,22.5*J,Tangent);
+            Normals.Add(Normal);
+            Verts.Add(P + Normal*(.5*Width));
+        }
+    }
+    FProcMeshSection* Section = Skin->GetProcMeshSection(0);
+    if (Section && Section->ProcVertexBuffer.Num()==Verts.Num() && Section->ProcIndexBuffer.Num()==96*(Centers.Num()-1))
+    {
+        for (int32 K=0; K<Verts.Num(); ++K)
+        {
+            const auto& Old = Section->ProcVertexBuffer[K];
+            if (Old.Position!=Verts[K] || Old.Normal!=Normals[K])
+            {
+                Skin->UpdateMeshSection(0,Verts,Normals,{},{},{});
+                break;
+            }
+        }
+    }
+    else
+    {
+        TArray<int32> Indices;
+        for (int32 I=0; I<Centers.Num()-1; ++I)
+        for (int32 J=0; J<16; ++J)
+        {
+            const int32 A = I*16+J, B = I*16+(J+1)%16;
+            Indices.Append({A,A+16,B,B,A+16,B+16});
+        }
+        Skin->CreateMeshSection(0,Verts,Indices,Normals,{},{},{},false);
+    }
+    return true;
+}

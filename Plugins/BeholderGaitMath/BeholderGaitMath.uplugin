@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Beholder Gait Math",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }],
+  "Modules": [
+    { "Name": "BeholderGaitMath", "Type": "Runtime", "LoadingPhase": "Default" }
+  ]
+}

@@ -1,0 +1,121 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/EngineTypes.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "BeholderGaitMathLibrary.generated.h"
+
+class UBeholderEyeControl;
+
+UCLASS()
+class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionLibrary
+{
+    GENERATED_BODY()
+
+public:
+    UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
+    static UBeholderEyeControl* EyeControl(AActor* Body);
+
+    UFUNCTION(BlueprintPure, Category="Beholder|Eyes")
+    static bool ManagedEyeLid(AActor* Driver);
+
+    /** Snapshot the 40 sections of one clock-owned limb before committing a pose. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool CaptureGaitSections(AActor* Driver);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void CheckLiveFoot(AActor* Driver, int32 First, const TArray<TEnumAsByte<EObjectTypeQuery>>& Types,
+        const TArray<AActor*>& Ignore, bool& Safe, TArray<FVector>& Pair);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void DeployGaitSockets(AActor* Body, AActor* Reference, bool& Ready, TArray<AActor*>& Goals);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool FollowGaitShell(AActor* Body, const TArray<AActor*>& Ignore);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool StartGaitClock(AActor* Body);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void StopGaitClock(AActor* Body);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool ApplyBodyPoses(AActor* Body);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool ApplyLimbPose(AActor* Leg, const TArray<FVector>& Targets);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool PublishGaitSkin(AActor* Driver);
+
+    /** Nonblocking. Status: 0 queued/pending, 1 ready, -1 invalid. Lift zero selects body motion. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void RouteSlice(AActor* Driver, const TArray<FVector>& Seed, const FTransform& Frame,
+        FVector Delta, double Lift, bool Eased, double Limit, double Diameter,
+        const TArray<FVector>& Accepted, int32 Index, int32& Status, double& Turn,
+        TArray<FVector>& Pair, TArray<FVector>& Pose);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void ReleaseRoute(AActor* Driver);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void ReadGaitTransition(const TArray<FVector>& Route, int32 First, const FTransform& Frame,
+        FVector StartOffset, FVector EndOffset, bool& Valid, TArray<FVector>& Pose,
+        TArray<FVector>& Before, TArray<FVector>& After);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void PackGaitPeers(const TArray<FVector>& Peers, int32 Slot,
+        const TArray<FVector>& FromPoints, const TArray<FVector>& ToPoints,
+        bool& Valid, TArray<FVector>& Before, TArray<FVector>& After);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void SolveStance(const TArray<int32>& Slots, const TArray<FVector>& Feet,
+        FVector Center, bool& Stable, TArray<double>& Shares);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void PlanSupport(int32 Lifted, const TArray<int32>& Slots, const TArray<FVector>& Feet,
+        FVector Center, FVector Goal, FVector Origin, FVector Step, double Side, double Allowance,
+        bool& Found, FVector& Shift);
+
+    /** Returns -2 while pending, -1 if no usable prediction, otherwise the next slot. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static int32 PredictNextFoot(AActor* Body, int32 Serial, int32 Current, const TArray<int32>& Used,
+        const TArray<int32>& Slots, const TArray<FVector>& Feet, FVector Center, FVector Origin,
+        FVector Step, double Side, double Allowance);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void ForgetPrediction(AActor* Body);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void PickStablePair(const TArray<int32>& Slots, const TArray<FVector>& Feet,
+        const TArray<int32>& Used, FVector Center, FVector Step, int32& First, int32& Second);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool AlignGaitShell(UStaticMeshComponent* Shell, const TArray<FVector>& Feet,
+        FVector Direction, double Clearance, const TArray<AActor*>& Ignore);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool GaitWorldFree(AActor* Driver, const TArray<FVector>& Before, const TArray<FVector>& After,
+        double Tube, double Eye, const TArray<TEnumAsByte<EObjectTypeQuery>>& Types, const TArray<AActor*>& Ignore);
+
+    /** Distribute the inverse world displacement along an extended chain, preserving collapsed sections. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void SolveGaitChain(const TArray<FVector>& Seed, const FTransform& Frame,
+        FVector Delta, double Limit, bool& Ready, TArray<FVector>& Pose);
+
+    /** Append a proposed pose to the last local route slice and test start/mid/end self clearance. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void EvaluateGaitSlice(const TArray<FVector>& Route, const TArray<FVector>& Pose,
+        double Diameter, bool& Safe, double& Turn, TArray<FVector>& Pair);
+
+    /** Eight chains in world cm, 41 points per slot. Invalid inputs are blocked. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool CheckGaitPair(const TArray<FVector>& Before, const TArray<FVector>& After,
+        const TArray<double>& TubeRadii, const TArray<double>& EyeRadii,
+        int32 FirstSlot, int32 SecondSlot);
+
+    /** MovingSlot = -1 checks all 28 pairs; 0..7 checks only that limb against the other seven. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool CheckGaitTransition(const TArray<FVector>& Before, const TArray<FVector>& After,
+        const TArray<double>& TubeRadii, const TArray<double>& EyeRadii, int32 MovingSlot);
+};
