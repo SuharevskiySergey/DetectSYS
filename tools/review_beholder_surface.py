@@ -21,6 +21,41 @@ def cube_clearance(sample):
     return box_distance(center, sample["box"])-radius
 
 
+def check_traffic(rows):
+    """Crossing fixture: check actual separation and the decision before the crossing."""
+    choices = []
+    warnings = []
+    tip_gap = link_gap = math.inf
+    for row in rows:
+        choice, hit, times, centers, speeds = row["forecast"]
+        if 0 <= choice <= 5:
+            if (times != [.25, .5, 1., 2., 3., 4., 5.] or len(centers) != len(times)
+                    or len(speeds) != len(times) or not all(0 <= v <= 350 for v in speeds)
+                    or any(not math.isfinite(x) for p in centers for x in p)):
+                raise ValueError("Invalid travel checkpoints")
+            if not choices or choices[-1] != choice:
+                choices.append(choice)
+            if hit >= 0:
+                warnings.append((row["t"], hit, row["pos"][0]))
+            if choice == 5 and (row["slot"] != -1 or len(row["claws"]) != 12 or any(speeds)):
+                raise ValueError("Yield outside a stationary four-foot stance")
+        box = row["box"]
+        tip_gap = min(tip_gap, *(box_distance(p, box) for foot in row["digits"] for p in foot))
+        link_gap = min(link_gap, *(box_distance(p, box) for curve in row["curves"] for p in curve))
+    if not choices or tip_gap <= 0 or link_gap <= 0 or rows[-1]["result"] != 2:
+        raise ValueError("Missing forecast, intersection or unfinished crossing")
+    x = rows[0]["box"][0][0]
+    if not rows[0]["pos"][0] < x-150 < x+150 < rows[-1]["pos"][0]:
+        raise ValueError("Missing approach or departure")
+    crossing = min(rows, key=lambda q: abs(q["box"][0][1]-180.))
+    center_pass = min(rows, key=lambda q: abs(q["pos"][0]-x))
+    return dict(choices=choices, firstConflictSec=warnings[0][1] if warnings else None,
+                firstWarningDistanceCm=x-warnings[0][2] if warnings else None,
+                passAfterObstacleSec=(center_pass["t"]-crossing["t"]
+                                      if abs(crossing["box"][0][1]-180.) < 25 else None),
+                minMovingTipGapCm=tip_gap, minMovingCurveSampleGapCm=link_gap)
+
+
 def check_bypass(rows, trial):
     """The bp+Pawn6 road fixture and its mirrored and moving variants."""
     wall = [s for s in rows if "box" in s and s["box"][4] == [.265625, 7.546875, 2.5]]
@@ -53,6 +88,50 @@ def check_bypass(rows, trial):
         raise ValueError("Missing narrow stance or recovery")
     return dict(bypassSpanCm=max(narrow), exitSpanCm=span(stances[-1]),
                 minWallTipGapCm=min_gap, minWallShellGapCm=min(map(cube_clearance, wall)))
+
+
+def swing_motion(rows):
+    """Use elapsed game time; unchanged samples count even if the cursor stalled."""
+    elapsed = still = travel = backwards = longest = hold = 0.
+    active = set()
+    for a, b in zip(rows, rows[1:]):
+        dt = b["t"] - a["t"]
+        if a["slot"] < 0 or a["slot"] != b["slot"] or dt <= 0:
+            hold = 0.
+            continue
+        active.add(a["slot"])
+        elapsed += dt
+        distance = math.dist(a["pos"], b["pos"])
+        travel += distance
+        backwards += max(0., a["pos"][0]-b["pos"][0])
+        if distance < .00001:
+            still += dt
+            hold += dt
+            longest = max(longest, hold)
+        else:
+            hold = 0.
+    if not elapsed or active != {0, 2, 4, 6}:
+        raise ValueError("Incomplete swing motion trace")
+    return dict(seconds=elapsed, stationaryPct=100.*still/elapsed, longestHold=longest,
+                travelCm=travel, reverseXCm=backwards)
+
+
+def check_synchronization(rows):
+    """Select the multi-swing segments by observed support behaviour, not IDs."""
+    groups = {}
+    for s in rows:
+        groups.setdefault(s["seg"], []).append(s)
+    crossings = []
+    for group in groups.values():
+        if max(s["cur"] for s in group) < 500:
+            continue
+        motion = swing_motion(group)
+        if motion["stationaryPct"] > 25. or motion["travelCm"] < 25. or motion["reverseXCm"] > .01:
+            raise ValueError(f"Body motion during terrain swing: {motion}")
+        crossings.append(motion)
+    if not crossings:
+        raise ValueError("No multi-step terrain crossing observed")
+    return crossings
 
 
 def check_ramp(rows):
@@ -91,6 +170,51 @@ def check_ramp(rows):
         raise ValueError("Incomplete ramp crossing")
     return dict(rampHeightCm=lip[2]-1310., peakPitchDeg=peak,
                 minRampShellGapCm=min(map(cube_clearance, slope)))
+
+
+def check_joined_slopes(rows, plates):
+    """Identify each loaded patch independently from its measured plane and bounds."""
+    if len(plates) != 5:
+        raise ValueError("Expected approach, ridge and valley")
+    normals = [[v if x[2] > 0 else -v for v in x] for _, x, *_ in plates]
+    full, mixed = set(), set()
+    gap = math.inf
+    peak = 0.
+    for s in rows:
+        if "sphere" not in s or s["pos"][0] < plates[0][0][0]-400:
+            continue
+        center, radius = s["sphere"]
+        gap = min(gap, *(box_distance(center, box)-radius for box in plates))
+        peak = max(peak, math.degrees(math.atan2(-s["up"][0], s["up"][2])))
+        if len(s["claws"]) != 12:
+            continue
+        contacts = []
+        for _, p, n, *_ in s["claws"]:
+            if abs(p[2]-1310.) < .01 and n[2] > .99999:
+                contacts.append(-1)
+                continue
+            hits = [i for i, normal in enumerate(normals)
+                    if math.dist(normal, n) < .001 and box_distance(p, plates[i]) < .01]
+            if len(hits) != 1:
+                raise ValueError(f"Unidentified plate contact {p}")
+            contacts.append(hits[0])
+        patches = frozenset(contacts)
+        if len(patches) == 1 or all(contacts.count(i) == 6 for i in patches):
+            full.add(patches)
+        if all(contacts.count(i) % 3 == 0 for i in patches):
+            mixed.add(patches)
+    for required in ((0,), (1, 2), (3, 4)):
+        if frozenset(required) not in full:
+            raise ValueError(f"No full stance on {required}")
+    for required in ((-1, 0), (0, 1, 2), (1, 2, 3, 4), (3, 4, -1)):
+        if frozenset(required) not in mixed:
+            raise ValueError(f"Missing transfer {required}")
+    if not (0. < gap < math.inf and 18. < peak < 22. and
+            any(s["pos"][0] > plates[-1][0][0]+50*plates[-1][4][1]+100 and
+                s["up"][2] > .99999 and len(s["claws"]) == 12 and
+                all(abs(c[1][2]-1310.) < .01 for c in s["claws"]) for s in rows)):
+        raise ValueError("Missing clearance, tilt or level recovery")
+    return dict(minJoinedShellGapCm=gap, peakPitchDeg=peak, mixedTransfers=4)
 
 
 def check_hurdle(samples):
@@ -197,6 +321,11 @@ def review(path):
     receipt = json.loads(path.read_text())
     if not receipt.get("passed") or receipt["finalPIE"]:
         raise ValueError("Incomplete run")
+    return review_samples(receipt)
+
+
+def review_samples(receipt):
+    """Measure recorded poses only; completion and PIE shutdown require review()."""
     checked = 0
     max_error = max_moment = max_acceleration = 0.
     minimum_clearance = math.inf
@@ -284,6 +413,23 @@ def review(path):
                   maxPreviewAcceleration=max_acceleration)
     if receipt.get("checkOrder"):
         result["observedSwings"] = swings
+        if "forecast" in receipt["samples"][0]:
+            result.update(check_traffic(receipt["samples"]))
+        if "schedule" in receipt:
+            stamp, times, centers, speeds = receipt["schedule"]
+            if times != [.25, .5, 1., 2., 3., 4., 5.] or len(speeds) != len(times):
+                raise ValueError("Missing scheduled checkpoints")
+            errors = []
+            for dt, center in zip(times, centers, strict=True):
+                actual = min(receipt["samples"], key=lambda s: abs(s["t"]-stamp-dt))
+                if abs(actual["t"]-stamp-dt) > .05:
+                    raise ValueError("Missing observation near checkpoint")
+                errors.append(math.dist(center, actual["pos"]))
+            if not all(error < 2. for error in errors):
+                raise ValueError("Scheduled ramp motion drifted")
+            result["checkpointErrorsCm"] = errors
+        if receipt.get("checkSynchronization"):
+            result["terrainMotion"] = check_synchronization(receipt["samples"])
         # The isolated post-tick observer samples every swing. A throttled
         # editor polled over RPC can miss a toe crossing the narrow box.
         if receipt.get("trial") in ("placed", "thin"):
@@ -292,7 +438,9 @@ def review(path):
         if trial in ("side", "mirror", "change") or (trial in ("placed", "main")
                                                     and receipt["samples"][-1]["pos"][0] >= 6850.):
             result.update(check_bypass(receipt["samples"], trial))
-        if trial in ("ramp", "gentle") or (trial in ("placed", "main")
+        if "plates" in receipt:
+            result.update(check_joined_slopes(receipt["samples"], receipt["plates"]))
+        elif trial in ("ramp", "gentle") or (trial in ("placed", "main")
                                           and receipt["samples"][-1]["pos"][0] >= 7650.):
             result.update(check_ramp(receipt["samples"]))
     if "opening" in receipt:

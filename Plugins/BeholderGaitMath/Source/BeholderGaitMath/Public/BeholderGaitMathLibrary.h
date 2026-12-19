@@ -41,6 +41,13 @@ public:
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static FVector DriveAcceleration(AActor* Body);
 
+    /** Cycle-entry forecast. Choice: 0 straight, 1 slow, 2 faster, 3/4 left/right, 5 yield.
+     * 6: scheduled route only, from current pose up to the last checked sample.
+     * NominalHit is seconds to a predicted conflict at requested speed, or -1. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void TravelForecast(AActor* Body, int32& Choice, double& NominalHit,
+        TArray<double>& Seconds, TArray<FVector>& Centers, TArray<double>& Speeds);
+
     /** Forces in units of body weight. Zero grip means compression/friction only. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static bool BalanceSurfaceContacts(FVector Center, const TArray<FVector>& Contacts,

@@ -8,7 +8,174 @@ particular terminal face use `BeholderSurface` and point the target's
 local +Z away from the supporting material. A wall or ceiling still needs
 `BeholderPierce=<strength>` on its collision component.
 
-## Incline with a drop at the far end (v22)
+## Connected inclines (v25d, UE 5.9)
+
+At X=6871.27 the earlier demo stopped with navigator result −4. The
+approach ramp now leads directly to a ridge and then a valley. The
+original scan could not find a level exit within its 720 cm search.
+With permission, only the four new external actors `bp+Pawn8` through
+`bp+Pawn11` were saved. The planner does not reference those names.
+
+For an ascent, `FPlan::Terrain` looks for opposing transverse normals
+ahead. It compares the heights of the two 105 cm lanes over offsets
+from −100 to +100 cm, in 5 cm increments. A quintic shift brings the
+stance onto the selected line while climbing. Each tripod must fit
+independently. The shell follows the upper envelope with smoothed pitch;
+swing height instead uses the individual path and two lateral samples.
+Shorter steps and earlier lowering near the final lip keep the first
+downward reach within the chain limits. The final level stance retains
+the lateral offset and ordinary cruise steers toward the destination.
+
+This branch scans up to 40 m of raised terrain (maximum sampled rise
+228 cm, up to 64 stations). It still needs a level exit at the end.
+It selects one lateral alignment, not a continuously winding path or a
+general solution for arbitrary banks. The entire crossing is prepared
+and swept before entry. On this layout that is 43 stations, 154 swings
+and 32,838 poses. There is a noticeable preflight pause.
+
+### Verification
+
+`Saved/Join25_1a59426a4eb047498b29d9f6540c7563/` contains the build
+log, drivers, hashes, `results.json` and `observations.json`. The native
+arch check covered 512 transitions and six loads. 38 isolated PIE cases
+passed on v25d:
+
+* `97b1adc246d64ce698c8545aaba9a96c`: 34 prior scenarios covering ground,
+  traffic, contact loss and inversion.
+* `25a06ec10fd74727a1bcbdf6f0998231`: two shorter five-plate routes
+  offset to opposite sides, and removal of a future plate on ascent.
+  Removal stopped the command with the recorded body, chain points,
+  angles and head centres held.
+* `1a59426a4eb047498b29d9f6540c7563`: actual placed course on the copy,
+  X=10781.06, 626 swings, 293,232 loaded tip checks. The initial hold
+  at the ramp was 11.08 game seconds. A separate translated `fulljoin`
+  fixture reached the road but the original plates interfered beyond
+  its exit; it is excluded from the 38. The fixture setup now disables
+  those originals only inside that temporary PIE.
+
+Installed editor `Saved/Join25_main_d00ee2a8753041cca10dd799941d217a.json`:
+the observer reached its 1020 s limit at X=10638.29 before the X=10780
+marker, so the whole-run assertion did **not** pass. Navigation was still
+active. Independent sample review confirmed all four mixed-support
+transfers (road, ramp, ridge, valley, road), 12 loaded tips on the road
+again, and subsequent ordinary steps. All 614 observed swings match the
+copy's prefix with no consecutive repeat. The hold before the ascent was
+3.00 game seconds. No sampled stationary intervals during the joined
+swings; minimum measured shell gap to the five plates 45.12 cm. Play
+ended and no packages were dirty.
+
+## Time-dependent crossings (v24)
+
+`GaitPrediction::FTraffic` keeps per-body observations of movable collision
+components blocking Visibility within 32 m. It uses physics velocity or
+successive world bounds for kinematic components. It drops stale observations
+and treats discontinuous kinematic jumps above 18 m/s as teleports.
+Speculative poses share the observations but never advance sensor time.
+
+`FPlan::TimedCruise` compares travel at 0.25, 0.5, 1, 2, 3, 4 and 5 game
+seconds. The travel estimate integrates acceleration and braking in at most
+50 ms increments. Relative line/box intersection between checkpoints accounts
+for both bodies moving, the footprint and an uncertainty margin that grows
+with prediction time. The conditional choices are straight, slower, faster
+in automatic mode, left, right and yielding on four supports. A manual pace
+limits the speed options. A changed velocity invalidates tentative strides.
+
+An alternative must pass approximate reach and balance at the first four
+checkpoints, then the real next-cycle solver. Before applying a transition
+the live planner checks the imminent path against moving bounds, and still
+requires the existing world, poses, claw contacts and command guards.
+The obstacle model extrapolates translation, not rotation, acceleration or
+another actor's intent. Future poses and arrival times are estimates. A new
+obstacle may still force an emergency hold; stopping the gait cannot stop
+another actor from entering its occupied space.
+
+The speed/direction choice is for normal level cruise. The solver models
+one steering stride and then a return toward the goal. It tests the faster
+and turning options again with 20% longer travel time. A slowdown or turn
+must also leave a place to stand if the following step is refused. During
+yield the same navigator retains its command and checks the four loaded
+feet; retry after 0.1 s or a traffic revision. The short-range guard uses
+the next 0.5 s of scheduled poses, including the other surface modes.
+This does not make a moving component a valid foothold.
+
+Blueprint `TravelForecast(Body)` returns choice, nominal time to conflict
+(-1 if none), seconds, world centres and cm/s. Choices 0–5 describe a
+cycle-entry estimate (continue, slow, accelerate, left, right, yield).
+Choice 6 instead samples the swept part of the actual route from its
+current cursor; the arrays can be shorter than seven. Choice -1 means
+no data. The two kinds of time origin should not be mixed.
+
+### Installed v24d, 19 December 2026
+
+UE 5.9: 512 arch transitions, six load cases and 35 isolated PIE scenarios
+passed. `Saved/Time24_65d83bbf9f74432d84f07bb8450b7b47/` contains the
+scripts, test logs, `results.json`, hashes and swing sequences. Receipt
+names are `Saved/Time24_<trial>_<suffix>.json`:
+
+* `08c6d21c9fe341909b7b78ec0d708cf6`: `cross`, `opposite`, `early`,
+  `late`, `gate`, `reverse`, `quick`, `rush`, `swerve`, `laneleft`,
+  `laneright`, `yieldloss`, `yieldtarget`. A moving box crossed in either
+  direction. For `cross` and `opposite` the first slower cycle began
+  378 cm before the intersection. Early and late traffic kept the requested
+  pace; the lane pair steered in opposite directions. `gate` waited on
+  12 tips. During a wait, floor loss and target movement stopped the command
+  with body and lower head positions held. In v24b a long lateral prediction
+  stranded the body on `swerve`; the one-stride return and stopping check
+  replaced it. v24c repeatedly issued commands while waiting; v24d retains
+  the same serial during a yield.
+* `94360c9dc8174be5b60131c535d9d378`: `window` and `manual` used the same
+  crossing, 520 cm ahead, transverse speed 310 cm/s. Auto chose acceleration
+  and crossed 1.51 s before the obstacle centre. With pace 3 as the ceiling
+  it slowed and crossed 2.07 s after. These are sampled centre passage
+  differences, not clearance guarantees. Across the 13 completed traffic
+  routes, minimum sampled shell/box and toe/box gaps were 93.55 and 20.00 cm.
+  The remaining 19 cases are the v23 isolated regressions except `placed`.
+  On one 20° `ramp` schedule the largest distance to the closest-in-time
+  observed position at the seven checkpoints was 0.162 cm. This measures
+  playback of a precomputed route, not accuracy of future traffic estimates.
+* `65d83bbf9f74432d84f07bb8450b7b47`: `placed`, 13,415 observations.
+  `main_68e62b7c6cb34d4b95ebe2dbc9b8ad6d` in the installed project matched
+  the 498 swings in order through X=7652.27, with 68,712 loaded toe checks.
+  The moving boxes existed only in isolated PIE. The main demo uses the
+  level's existing obstacles. Play ended with no dirty packages.
+
+## Coupled terrain planner (v23)
+
+`FPlan::Terrain` replaces the separate incline and ledge placement lists.
+It samples height and pitch in a local travel frame, splitting the profile at
+changes in slope or height. A potential landing must fit the actual tripod
+in each lane. Centre-line height alone never authorizes a landing.
+`GaitTerrain::Search` finds a low-cost path through pairs of fore and hind
+stations. It trades extra steps against reach, height changes and loss of
+stance width. A narrow strip can be crossed without loading it. A usable
+terrace must have support before the next terrace is entered.
+
+`Synchronize` looks at the preceding and following triangles to choose the
+start and end of body travel during each swing. It fits the shell height
+and pitch to the local profile. Body translation and pitch use shared
+Hermite tangents at lift-off and touchdown. Every lower chain is rebuilt
+in its moving socket frame, including those whose eyes are fixed in world
+space. The solver checks acceleration across contact changes and can
+lengthen time to satisfy the friction and moment constraints. The regular
+per-pose collision, claw, joint and command checks still apply.
+
+The search is bounded. It starts from a level, spread stance, with the
+two foot rows approximately perpendicular to travel. The profile samples
+the centre and both 105 cm lanes every 4 cm, considers raised terrain up
+to 140 cm above the starting road and requires room for a level exit.
+The graph tries three preferred spans; it does not search arbitrary
+sideways placements or all possible foot orders. Ordinary cruise,
+crouching, detours and piercing-grip transitions retain their own planners.
+Pending forecasts can be discarded and rebuilt; loss of a required support
+during a committed crossing stops it rather than improvising a landing.
+
+On a slow clock, terrain forecast checks use a soft time budget of 16% of
+the frame (2–50 ms). At handoff the checked prefix is retained. Any remaining
+sweeps run on the supported stance with 22% of the frame (4–70 ms). The
+first lift still requires a complete preflight. Motion credit does not accrue
+while waiting. The time budgets do not cap the cost of a single query.
+
+## Incline with a drop at the far end (v22, historical)
 
 The ground navigator looks for an upward-facing slope along the approach
 ray, computes its intersection with the road and leaves a flat staging
@@ -273,6 +440,48 @@ An isolated Win64 UE 5.9 editor opened a copied `Lvl_ThirdPerson` with
 world after Slate ticks. `tools/review_beholder_surface.py` checks loaded
 claw landmarks, reaction sums, support friction and moments against the
 recorded contacts. These runs measure movement, not rendered FPS.
+
+### Installed v23d, 19 December 2026
+
+UE 5.9 isolated build: 512 arch transitions and six load cases passed.
+20 PIE scenarios passed (`Saved/Sync23_<trial>_<suffix>.json`):
+
+* `3918739d913a4961adfbd2624072df65`: `placed`, 14,843 samples,
+  147,630 loaded toe checks. The three crossings planned 20, 12 and 32
+  swings respectively. Measured stationary time as a percentage of each
+  complete segment (including preparation), using the same displacement
+  threshold of 0.00001 cm and elapsed game time as v22b:
+
+  | Crossing | v22b | v23d | v23d forward travel during sampled swings |
+  | --- | ---: | ---: | ---: |
+  | Raised block | 81.84% | 0.54% | 156.49 cm |
+  | Narrow barrier | 83.76% | 0.00% | 127.37 cm |
+  | Incline and drop | 88.42% | 1.87% | 257.91 cm |
+
+  For successive observations of the same free foot, all three crossings
+  went from 100% stationary to 0% with no backward X observed. Boundary
+  intervals are excluded from this swing-only metric. This is sampled
+  motion, not a frame-rate guarantee or a claim of uninterrupted velocity.
+* `1460b1b4b00c4c9e8bbb891da2a0d4b8`: `split` (34/41 cm left/right),
+  `ramp`, `gentle`, `removed`, `bank`. Removal held the accepted pose;
+  an obstructed high-drop landing stopped the approach.
+* `e6c7edceb5334276a6358a2e78194877`: `steps` (29→51→21 cm),
+  `long` (242 cm), `offset`, `ridge` (64 cm), `newthin`, `moved`, `side`,
+  `change`, `sealed`, `gap`, `turn`, `invert`, `loss`, `target`.
+
+v23a encountered the steep exposed end of the inclined plate. The solver
+now distinguishes short descending non-supporting faces from landings.
+v23b missed the seam in `split`; the three-lane envelope replaces the
+single-component requirement. The wall observer switched to the ramp
+before the new exit at X=6725.72; the observation window now extends to
+X=6800. In the background editor v23c had 24.67 game seconds from ramp
+entry to first motion. With v23d this was one observation interval (0.33 s).
+
+Main `Sync23_main_43d37f96779b420792382b94f92c616e.json` matched all
+498 observed swings in order, no consecutive repeats, 18,825 loaded
+toe checks, 12 contacts restored at X=7500.27 and still moving at
+X=7652.27. PIE ended, no dirty packages. Scripts, metrics, logs and hashes:
+`Saved/Sync23_3918739d913a4961adfbd2624072df65/`.
 
 ### Installed v22b, 19 December 2026
 
