@@ -13,6 +13,10 @@ class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
+    /** Initial extension from the sockets: -1 refused, 0 deploying, 1 planted. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static int32 AdvanceGaitDeployment(AActor* Controller, AActor* Body, const TArray<AActor*>& Goals);
+
     /** Navigator phase 0: -1 refused, 0 ordinary navigation, 1 working, 2 segment, 3 at goal. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static int32 AdvanceSurfaceGait(AActor* Navigator, AActor* Body, AActor* Goal);
@@ -27,6 +31,11 @@ public:
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static void SurfaceContacts(AActor* Body, TArray<FVector>& Contacts, TArray<FVector>& Normals,
         TArray<FVector>& Reactions, int32& MovingSlot, int32& Cursor);
+
+    /** Three loaded surface points per planted lower limb, in claw order. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static void ClawContacts(AActor* Body, TArray<int32>& Slots, TArray<FVector>& Points,
+        TArray<FVector>& Normals, TArray<FVector>& Forces);
 
     /** World preview acceleration in cm/s^2, including crouch and rise. */
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")

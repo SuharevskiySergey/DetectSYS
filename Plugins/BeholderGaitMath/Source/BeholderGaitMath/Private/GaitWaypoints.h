@@ -9,6 +9,9 @@ namespace GaitSurface
 struct FWaypoint
 {
     FVector Point,Normal;
+    // Ground detour: retain the stance used to admit the corridor.
+    // Zero for face transfers and routes without a prescribed footprint.
+    double HalfSpan=0.;
 };
 
 template<class CanStand,class CanCross>
@@ -44,6 +47,13 @@ bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool Ground
         }
         auto Visit=[&](FVector P,FVector N,double Price)
         {
+            // Equal Manhattan paths otherwise alternate axes at every
+            // cell on the return leg. Prefer a few deliberate turns.
+            if (GroundOnly && Here.Parent>=0)
+            {
+                const FVector Incoming=(A.Point-Nodes[Here.Parent].Pose.Point).GetSafeNormal();
+                if ((Incoming|(P-A.Point).GetSafeNormal())<.99) Price+=8.;
+            }
             const double Cost=Here.Cost+Price;
             const int Id=Nodes.IndexOfByPredicate([&](const FNode& B){
                 return B.Pose.Point.Equals(P,.01) && (B.Pose.Normal|N)>.999;

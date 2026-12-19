@@ -1,10 +1,12 @@
 #include "GaitSurface.h"
 #include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
+#include "GaitClaws.h"
 #include "GaitDrive.h"
 #include "GaitMeter.h"
 #include "GaitWave.h"
 #include "GaitWaypoints.h"
+#include "Algo/AnyOf.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
@@ -71,15 +73,22 @@ static AActor* DriverAt(AActor* Body,int Slot)
     return IndexOf(Driver,"SocketIndex")==Slot ? Driver : nullptr;
 }
 
-struct FAnchor
+struct FPatch
 {
     TWeakObjectPtr<UPrimitiveComponent> Component;
-    FTransform Frame;
+    FTransform Frame=FTransform::Identity;
     FVector Point=FVector::ZeroVector, Normal=FVector::UpVector;
-    // Actual closed-claw landmark relative to the eye and the terminal link.
+    double Grip=0;
+};
+
+struct FAnchor : FPatch
+{
+    // From eye to contact centroid, including the optional piercing depth.
     FVector Offset=FVector::ZeroVector;
     FQuat Rotation=FQuat::Identity;
-    double Grip=0;
+    FPatch Claws[3];
+    FVector Angles=FVector::ZeroVector;
+    bool Tripod=false;
     FVector Head() const { return Point-Offset-Normal*(Grip>0 ? .8 : 0.); }
 };
 
@@ -93,6 +102,10 @@ struct FSample
     FVector ExitVelocity=FVector::ZeroVector;
     double Drop=0.; // cm below the unobstructed walking height
     int Swing=-1;
+    // Foot index, not driver slot. A shift of the body is not a step.
+    int LastLanding=-1;
+    bool OpenBeforeLoad=false;
+    bool MidSwing=false;
     double Seconds=0;
     FSample() { for (auto& Q:Last) Q=FQuat::Identity; }
 };
@@ -118,8 +131,17 @@ struct FPlan
     // A vault has several successive landings per claw. Keep all of them
     // guarded, rather than only the four contacts at the far end.
     bool Vault=false;
+    double CrossHeight=0.;
+    bool Opening=false;
+    bool Deploying=false;
+    TWeakObjectPtr<AActor> Markers[4];
+    FTransform MarkerFrames[4];
+    bool Deploy(const TArray<AActor*>& Targets);
+    double LidScale=0.;
     TArray<FAnchor> Landings;
     bool CrossLedge(FVector Direction,double Range);
+    bool Ramp(FVector Direction,double Range,double Limit,int Mode);
+    bool OnRamp=false;
     double Remaining=0.;
     double RouteRemaining=0.;
     double DesiredDrop=0.,BrakeDistance=BIG_NUMBER;
@@ -141,19 +163,28 @@ struct FPlan
         return List;
     }
     bool Init(AActor* Body,const FSample* Previous);
-    bool Probe(FVector From,FVector To,FAnchor& Out) const;
+    bool Probe(FVector From,FVector To,FPatch& Out) const;
+    bool PatchCurrent(const FPatch& A) const;
+    bool FitClaws(const FAnchor& Seed,FAnchor& Hit) const;
+    bool Plant(const FAnchor& Seed,FAnchor& Hit,double Search=0.) const;
+    bool SpreadClaws();
+    bool ClawsClear(const FAnchor& A,const FAnchor& B) const;
     bool Current(const FAnchor& A) const;
     bool Ground(FVector Move,double Lift);
     bool Bridge(FVector Direction,double Range,double Limit,int Mode);
     bool RedirectLanding();
     bool Replant(int Lost);
     TArray<FWaypoint> Waypoints;
-    bool FindRoute(FVector Destination,FVector FinalNormal,bool OnGround);
+    bool RetriedEdge=false;
+    bool FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVector Rejected=FVector::ZeroVector);
+    FVector StanceOffset(int K,double HalfSpan) const;
+    bool DetourStep(FVector Move,double HalfSpan,int Speed);
+    bool Reroute(int Speed);
     bool Follow(double Step,int Speed);
     bool Approach(FVector Move,double Lift,int Speed);
     bool Cruise(FVector Direction,double Range,double Limit,int Mode);
     bool Cycle(FVector Travel,double Speed,bool Telescopic);
-    void Forecast(double FrameSeconds);
+    void Forecast(double FrameSeconds,int Depth=3);
     bool SelectFace(double Step,bool SeekClimb=false);
     bool Surface(FTransform Destination,double Step);
     bool Build(double Seconds);
@@ -186,7 +217,7 @@ static double Capacity(UPrimitiveComponent* Component)
     return 0.;
 }
 
-bool FPlan::Probe(FVector From,FVector To,FAnchor& Out) const
+bool FPlan::Probe(FVector From,FVector To,FPatch& Out) const
 {
     auto* Driver=Drivers[0].Get();
     if (!Driver || From.ContainsNaN() || To.ContainsNaN()) return false;
@@ -219,12 +250,97 @@ bool FPlan::Probe(FVector From,FVector To,FAnchor& Out) const
     return true;
 }
 
-bool FPlan::Current(const FAnchor& A) const
+bool FPlan::PatchCurrent(const FPatch& A) const
 {
-    FAnchor Hit;
+    FPatch Hit;
     return A.Component.IsValid() && Probe(A.Point+A.Normal,A.Point-A.Normal,Hit) &&
         Hit.Component==A.Component && Hit.Frame.Equals(A.Frame,1.e-6) && Hit.Grip==A.Grip &&
         (Hit.Point-A.Point).Size()<.08 && (Hit.Normal|A.Normal)>.999;
+}
+
+bool FPlan::Current(const FAnchor& A) const
+{
+    if (!A.Tripod) return PatchCurrent(A);
+    for (const auto& Patch:A.Claws) if (!PatchCurrent(Patch)) return false;
+    return true;
+}
+
+bool FPlan::FitClaws(const FAnchor& Seed,FAnchor& Hit) const
+{
+    using namespace GaitClaws;
+    const FVector N=Hit.Normal;
+    const FQuat Q=(FQuat::FindBetweenNormals(Seed.Rotation.GetAxisZ(),-N)*Seed.Rotation).GetNormalized();
+    const double Embed=Hit.Grip>0. ? .8 : 0.;
+    const double Safe=LidRadius*LidScale+Clearance;
+    const auto Limit=FCollisionShape::MakeSphere(Safe);
+    auto* World=Host->GetWorld();
+    const FVector Origin=Hit.Point;
+    // Lower the enclosing lid sphere until its first hit. A bump below
+    // the eye can limit spread before any of the three toes touches it.
+    FHitResult Stop;
+    if (!World->SweepSingleByChannel(Stop,Origin+N*(Safe+9.),Origin,
+        FQuat::Identity,ECC_Visibility,Limit,ContactQuery) || Stop.bStartPenetrating) return false;
+    const double Height=FMath::Max(Safe,(Stop.Location-Origin)|N)+.01;
+    FVector CenterPoint=Origin+N*Height;
+    FVector Mean=FVector::ZeroVector;
+    for (int Pass=0;Pass<4;++Pass)
+    {
+        Mean=FVector::ZeroVector;
+        for (int I=0;I<3;++I)
+        {
+            double Depth=Height+Embed;
+            auto& Patch=Hit.Claws[I];
+            bool Matched=false;
+            for (int Iter=0;Iter<6;++Iter)
+            {
+                if (!Angle(I,Depth,LidScale,Hit.Angles[I])) break;
+                const FVector Predicted=CenterPoint+Q.RotateVector(Tip(I,Hit.Angles[I],LidScale))+N*Embed;
+                if (!Probe(Predicted+N*7.,Predicted-N*7.,Patch) ||
+                    (Patch.Normal|N)<.995 || (Patch.Grip>0.)!=(Hit.Grip>0.)) break;
+                const double Error=(Predicted-Patch.Point)|N;
+                if (FMath::Abs(Error)<.001) { Matched=true; break; }
+                Depth+=Error;
+            }
+            if (!Matched) return false;
+            Mean+=Patch.Point/3.;
+        }
+        const FVector Correction=FVector::VectorPlaneProject(Origin-Mean,N);
+        if (Correction.Size()<.001) break;
+        if (Pass==3 || Correction.Size()>5.) return false;
+        CenterPoint+=Correction;
+    }
+    // Reject a collapsed triangle, or a projected centre outside the toes.
+    double Sign=0.;
+    for (int I=0;I<3;++I)
+    {
+        const double Area=((Hit.Claws[I].Point-CenterPoint)^(Hit.Claws[(I+1)%3].Point-CenterPoint))|N;
+        if (FMath::Abs(Area)<1. || Sign*Area<0.) return false;
+        Sign=Area;
+    }
+    if (World->OverlapBlockingTestByChannel(CenterPoint,FQuat::Identity,ECC_Visibility,Limit,ContactQuery)) return false;
+    Hit.Point=Mean;
+    Hit.Offset=Mean-CenterPoint-N*Embed;
+    Hit.Rotation=Q;
+    Hit.Tripod=true;
+    for (const auto& Patch:Hit.Claws) Hit.Grip=FMath::Min(Hit.Grip,Patch.Grip);
+    return ClawsClear(Hit,Hit);
+}
+
+bool FPlan::Plant(const FAnchor& Seed,FAnchor& Hit,double Search) const
+{
+    FAnchor Candidate=Hit;
+    if (FitClaws(Seed,Candidate)) { Hit=Candidate; return true; }
+    if (Search<=0.) return false;
+    FVector U,V;
+    Hit.Normal.FindBestAxisVectors(U,V);
+    for (double D=4.;D<=Search;D+=4.)
+    for (FVector Axis:{U,-U,V,-V})
+    {
+        const FVector P=Hit.Point+Axis*D;
+        if (Probe(P+Hit.Normal*3.,P-Hit.Normal*3.,Candidate) && (Candidate.Normal|Hit.Normal)>.999 &&
+            FitClaws(Seed,Candidate)) { Hit=Candidate; return true; }
+    }
+    return false;
 }
 
 bool FPlan::Init(AActor* Body,const FSample* Previous)
@@ -236,6 +352,7 @@ bool FPlan::Init(AActor* Body,const FSample* Previous)
     S.Body=Body->GetActorTransform();
     if (Previous)
     {
+        S.LastLanding=Previous->LastLanding;
         DesiredDrop=S.Drop=Previous->Drop;
         if (IndexOf(Owner.Get(),"CompletedSegments")>0) S.ExitVelocity=Previous->ExitVelocity;
     }
@@ -281,6 +398,10 @@ bool FPlan::Init(AActor* Body,const FSample* Previous)
         Eyes.Add(Eye->GetScaledSphereRadius());
         S.Points[I]=*Points;
         if (I%2) continue;
+        auto* Mount=ObjectField<USceneComponent>(Leg,"HeadMount");
+        if (!Mount) return false;
+        if (!I) LidScale=Mount->GetComponentScale().X;
+        if (!(LidScale>0.) || !Mount->GetComponentScale().Equals(FVector(LidScale),1.e-6)) return false;
         auto& A=S.Feet[I/2];
         auto* Last=ActorAt(Leg,"Sections",40,39);
         const auto* Rotation=ValueOf<FRotator>(Last,"LastRotation");
@@ -288,7 +409,14 @@ bool FPlan::Init(AActor* Body,const FSample* Previous)
         S.Last[I]=Rotation->Quaternion();
         const auto Q=Root->GetComponentQuat()*S.Last[I];
         const FVector Head=Root->GetComponentTransform().TransformPosition(Points->Last());
-        if (Previous)
+        if (Deploying)
+        {
+            if (Points->ContainsByPredicate([](FVector V){ return !V.IsZero(); }) ||
+                Flag(D,"FootLocked") || Flag(D,"ClockOwned")) return false;
+            A.Point=Head;
+            A.Rotation=Q;
+        }
+        else if (Previous)
         {
             A=Previous->Feet[I/2];
             if (!Current(A) || !Head.Equals(A.Head(),.001) || !A.Rotation.Equals(Q,.00001)) return false;
@@ -342,6 +470,21 @@ static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Re
         }
         if (Net.Size()>1.e-5 || Moment.Size()>.001) return false;
     }
+    // Mean is the actual centroid, so splitting a foot reaction equally
+    // preserves its moment. Each claw must support its own third.
+    int ContactIndex=0;
+    for (int K=0;K<4;++K)
+    {
+        if (K==Skip) continue;
+        const FVector Force=F[ContactIndex++]/3.;
+        if (!S.Feet[K].Tripod) continue;
+        for (const auto& Patch:S.Feet[K].Claws)
+        {
+            const double Load=Force|Patch.Normal;
+            if (Patch.Grip>0. ? Force.Size()>.8*Patch.Grip+1.e-6 :
+                (Load<.035/3.-1.e-6 || (Force-Patch.Normal*Load).Size()>.65*Load+1.e-6)) return false;
+        }
+    }
     if (Result)
     {
         if (Skip>=0) F.Insert(FVector::ZeroVector,Skip);
@@ -360,9 +503,95 @@ static double Progress(double T)
     return (T-.5*Edge)/(1.-Edge);
 }
 
+static double Smooth(double T)
+{
+    T=FMath::Clamp(T,0.,1.);
+    return T*T*T*(10.+T*(-15.+6.*T));
+}
+
+// Shape the four unloaded limbs together. Extend straight out of each
+// socket first; start bending only once there is room for the whole eye.
+bool FPlan::Deploy(const TArray<AActor*>& Targets)
+{
+    constexpr int Count=120;
+    Route.Reserve(Count+1);
+    const FSample Start=Route[0];
+    USceneComponent* Rigs[4];
+    USceneComponent* Meshes[4];
+    for (int K=0;K<4;++K)
+    {
+        auto* Module=ObjectField<UChildActorComponent>(Legs[2*K].Get(),"HeadModule");
+        auto* Head=Module ? Module->GetChildActor() : nullptr;
+        Rigs[K]=ObjectField<USceneComponent>(Head,"HeadRig");
+        Meshes[K]=ObjectField<USceneComponent>(Head,"HeadMesh");
+        if (!Rigs[K] || !Meshes[K] || Rigs[K]->GetOwner()!=Head || Meshes[K]->GetOwner()!=Head) return false;
+        AActor* Marker=Targets[K];
+        if (!IsValid(Marker) || Marker->GetWorld()!=Host->GetWorld()) return false;
+        Markers[K]=Marker;
+        MarkerFrames[K]=Marker->GetActorTransform();
+        const auto& A=Start.Feet[K];
+        const FVector Ray=Marker->GetActorLocation()+A.Rotation.GetAxisZ()*GaitClaws::Tip(0,0.,LidScale).Z;
+        auto& B=Goals[K];
+        if (!Probe(Ray+FVector::UpVector*12.,Ray-FVector::UpVector*12.,B) ||
+            B.Normal.Z<.99 || !Plant(A,B,20.)) return false;
+    }
+    FSample Landing=Start;
+    for (int K=0;K<4;++K) Landing.Feet[K]=Goals[K];
+    if (!Balance(Landing,Center(Start),-1)) return false;
+    for (int J=1;J<=Count;++J)
+    {
+        auto& S=Route.Add_GetRef(Start);
+        S.OpenBeforeLoad=J==90;
+        const double T=double(J)/Count;
+        S.Seconds=2.25/Count;
+        const double Bend=Smooth((T-.28)/.46);
+        const double Open=Smooth((T-.38)/.36);
+        const double Extend=Smooth(T/.81),Settle=Smooth((T-.76)/.24);
+        for (int K=0;K<4;++K)
+        {
+            const int I=2*K;
+            const auto Frame=Roots[I]*S.Body;
+            const auto& A=Start.Feet[K];
+            const auto& B=Goals[K];
+            auto& P=S.Feet[K];
+            const FVector Lift=B.Head()+B.Normal*13.;
+            const FVector Straight=A.Head()+A.Rotation.GetAxisZ()*(Lift-A.Head()).Size();
+            P.Point=FMath::Lerp(A.Head(),FMath::Lerp(Straight,Lift,Bend),Extend)-B.Normal*(13.*Settle);
+            P.Rotation=FQuat::Slerp(A.Rotation,B.Rotation,Bend);
+            P.Angles=Open<.001 ? FVector::ZeroVector : B.Angles*Open;
+            if (J==Count) P=B;
+            S.Last[I]=(Frame.GetRotation().Inverse()*P.Rotation).GetNormalized();
+            const FVector EndPoint=Frame.InverseTransformPosition(P.Head());
+            const double Size=EndPoint.Size()/40.;
+            const FVector StraightLink=Frame.InverseTransformVectorNoScale(A.Rotation.GetAxisZ())*Size;
+            auto& Points=S.Points[I];
+            for (int L=1;L<=40;++L) Points[L]=StraightLink*L;
+            if (Bend>0.)
+            {
+                const auto Seed=Points;
+                if (!Arch(Seed,Seed.Last()-EndPoint,S.Last[I].GetAxisZ()*Size,
+                    Frame.InverseTransformVectorNoScale(FVector::UpVector),Limits[I],Bend,0.,Points)) return false;
+            }
+            if (Size<=0. || Size>Limits[I]) return false;
+        }
+    }
+    // PumpDemo/PumpNavigation publish after PostPhysics. Evaluate the
+    // four walking heads after timers so the claws and lid use the same
+    // angles as the mount, including on the way down. Keep the rig's
+    // output prerequisite on its mesh; never run a second manual solve.
+    for (int K=0;K<4;++K)
+    {
+        Rigs[K]->SetTickGroup(TG_PostUpdateWork);
+        Meshes[K]->SetTickGroup(TG_PostUpdateWork);
+        Meshes[K]->AddTickPrerequisiteComponent(Rigs[K]);
+    }
+    return true;
+}
+
 bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
 {
     const int Count=FMath::Clamp(FMath::CeilToInt(Travel.Size()*FMath::Max(.31,18./Speed)),12,32);
+    const double Run=Smooth((Speed-55.)/220.);
     const int Last=Count*4;
     Route.Reserve(Last+1);
     const auto& Start=Route[0];
@@ -385,6 +614,11 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
     };
     for (int I=0;I<4;++I) for (int J=I+1;J<4;++J)
         if (Score(Order[J])<Score(Order[I])) Swap(Order[I],Order[J]);
+    if (Order[0]==Start.LastLanding)
+    {
+        Swap(Order[0],Order[2]);
+        Swap(Order[1],Order[3]);
+    }
 
     TArray<GaitDrive::FSupport> Supports;
     Supports.SetNum(Last+1);
@@ -398,22 +632,39 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
         const int K=Order[Phase];
         const double T=double(J-Phase*Count)/Count;
         S.Swing=Support.Swing=(J%Count) ? K : -1;
-        if (S.Swing<0) S.Feet[K]=Goals[K];
+        S.OpenBeforeLoad=J-Phase*Count==FMath::CeilToInt(.76*Count);
+        S.MidSwing=J-Phase*Count==Count/2;
+        if (S.Swing<0)
+        {
+            S.Feet[K]=Goals[K];
+            S.LastLanding=K;
+        }
         else
         {
             const double Arc=16.*T*T*(1.-T)*(1.-T);
-            const FVector From=Start.Feet[K].Point,To=Goals[K].Point;
-            S.Feet[K].Point=FMath::Lerp(From,To,Progress(T))+FVector::UpVector*(5.*Arc);
-            if (StepClearance[K]>0.)
+            const auto& Old=Start.Feet[K];
+            const auto& New=Goals[K];
+            const FVector From=Old.Point,To=New.Point;
+            auto& Foot=S.Feet[K];
+            Foot.Tripod=false;
+            const bool Step=StepClearance[K]>0. || !Old.Angles.Equals(New.Angles,.001);
+            const double Across=Progress(Step ? FMath::Clamp((T-.25)*2.,0.,1.) : T);
+            Foot.Angles=FMath::Lerp(Old.Angles,New.Angles,Across);
+            Foot.Offset=FMath::Lerp(Old.Offset,New.Offset,Across);
+            Foot.Rotation=FQuat::Slerp(Old.Rotation,New.Rotation,Across);
+            Foot.Point=FMath::Lerp(From,To,Across);
+            if (Step)
             {
                 // Raise before crossing the leading edge, lower only after
                 // clearing it. Both ends of the stroke have zero velocity.
                 const double W=FMath::Min(1.,4.*FMath::Min(T,1.-T));
                 const double Blend=W*W*(3.-2.*W);
-                S.Feet[K].Point=FMath::Lerp(From,To,Progress(FMath::Clamp((T-.16)/.68,0.,1.)));
-                S.Feet[K].Point.Z=FMath::Lerp(FMath::Lerp(From.Z,To.Z,T*T*(3.-2.*T)),
-                    FMath::Max(From.Z,To.Z)+StepClearance[K],Blend);
+                Foot.Point.Z=FMath::Lerp(Foot.Point.Z,
+                    FMath::Max(From.Z,To.Z)+FMath::Max(5.,StepClearance[K]),Blend);
             }
+            else Foot.Point.Z+=(5.+Run)*Arc;
+            const double Lift=Foot.Point.Z-FMath::Lerp(From.Z,To.Z,Across);
+            GaitClaws::Curl(Foot.Angles,T,Lift,LidScale,Run);
         }
         for (int I=0;I<4;++I) Support.Point[I]=I==S.Swing ? Start.Feet[I].Point : S.Feet[I].Point;
     }
@@ -421,6 +672,19 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
     GaitDrive::FStride Stride{Entry,Speed,FMath::Max(Travel.Size(),FMath::Min(Remaining,BrakeDistance))};
     const double Exit=Stride.Schedule(Travel.Size(),Supports);
     double Stretch=1.;
+    double Beat=1.;
+    for (int J=1;J<=Last;++J) Beat=FMath::Min(Beat,Supports[J].Seconds*Count);
+    // A small vertical yield at load transfer. Scale it by the shortest
+    // time interval squared, so a fast cadence never multiplies acceleration.
+    if (!LowPass() && !Narrow)
+    {
+        const double Yield=FMath::Min(.95,Beat*Beat*8.);
+        for (int J=1;J<Last;++J)
+        {
+            const double U=double(J)/Count;
+            Supports[J].Rise=-Yield*FMath::Square(FMath::Sin(.5*UE_DOUBLE_PI*U));
+        }
+    }
     if (DesiredDrop!=Start.Drop)
     {
         // Ease by elapsed time, independent of horizontal acceleration.
@@ -476,7 +740,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
             FVector Transfer=FVector::ZeroVector;
             for (int K=0;K<4;++K)
                 Transfer+=(Start.Feet[K].Point-Origin).GetSafeNormal2D()*(Load[K]-.25);
-            const FVector Tilt=(Transfer*.06-Lateral*(.085*Steering)+
+            const FVector Tilt=(Transfer*(.075+.03*Run)-Lateral*(.085*Steering)+
                 Forward*(.024*(Exit-Entry.Size())/100.)).GetClampedToMaxSize(.095)*Envelope;
             const FQuat Lean=FQuat::FindBetweenNormals(FVector::UpVector,(FVector::UpVector+Tilt).GetSafeNormal());
             S.Body.SetRotation((Lean*Start.Body.GetRotation()).GetNormalized());
@@ -507,6 +771,27 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic)
                     }
                 }
                 else if (!Arch(Seed,Shift,Terminal,Up,Limits[I],Blend,.2*Compression+Flex,P)) return false;
+                // A travelling bend starts near the root, catches up with the
+                // eye during flight, and decays before the tripod bears weight.
+                // Zero position and tangent at both ends preserve the mounts.
+                if (S.Swing==K)
+                {
+                    const double Phase=double(J%Count)/Count;
+                    const double Pulse=16.*FMath::Square(Phase*(1.-Phase));
+                    // Short beats allow less change in link angle. Distribute
+                    // the wave by arc length so a compressed link never has
+                    // to turn faster just because it is shorter.
+                    const double Height=FMath::Min(2.4+Run,Beat*14.)*Pulse/Frame.GetScale3D().X;
+                    double Distance[40]={};
+                    for (int L=2;L<=39;++L) Distance[L]=Distance[L-1]+(P[L]-P[L-1]).Size();
+                    if (Distance[39]<=0.) return false;
+                    for (int L=2;L<39;++L)
+                    {
+                        const double U=Distance[L]/Distance[39];
+                        const double Ridge=FMath::Cos(UE_DOUBLE_PI*(U-.15-.7*Phase));
+                        P[L]+=Up*(Height*16.*FMath::Square(U*(1.-U))*(.5+.5*Ridge));
+                    }
+                }
                 double Prior=0;
                 for (int L=1;L<41;++L)
                 {
@@ -540,6 +825,27 @@ bool FPlan::Headroom(FVector Horizon)
     const FVector Up=FVector::UpVector;
     const FVector Nominal=Center(Start)+Up*Start.Drop;
     auto* World=Host->GetWorld();
+    // A low transverse obstacle after a ceiling is a different manoeuvre.
+    // Reserve the approach stance, then solve overhead clearance only up
+    // to that boundary. Never clip the actual body or leg collision tests.
+    FHitResult Face;
+    const FVector Ray=Nominal-Up*93.;
+    const FVector Direction=Horizon.GetSafeNormal();
+    // The shell sweep reaches beyond its centre line by one radius.
+    // Classify even a lip that only the end cap of the low sweep hits.
+    const FVector RayEnd=Ray+Horizon+Direction*(Radius+3.);
+    if (Horizon.Size()>148. && World->LineTraceSingleByChannel(Face,Ray,RayEnd,
+        ECC_Visibility,ContactQuery) && Face.Distance>148. && (Face.ImpactNormal|Direction)<-.999)
+    {
+        FAnchor Top;
+        const FVector Edge=Face.Location+Direction*2.;
+        if (Probe(Edge+Up*55.,Edge,Top) && Top.Component.Get()==Face.GetComponent() &&
+            Top.Normal.Z>.99999 && Top.Point.Z-Edge.Z<=53.)
+        {
+            Horizon=Direction*(Face.Distance-Radius-5.);
+            BrakeDistance=Face.Distance-132.;
+        }
+    }
     const auto Envelope=FCollisionShape::MakeSphere(Radius+3.);
     auto Blocked=[&](double Drop,FHitResult& Hit)
     {
@@ -577,7 +883,7 @@ bool FPlan::Headroom(FVector Horizon)
     if (Distance>125.)
     {
         // Aim for 30 cm/s around 75 cm before the inflated shell hits.
-        BrakeDistance=Distance-75.+30.*30./600.;
+        BrakeDistance=FMath::Min(BrakeDistance,Distance-75.+30.*30./600.);
         return true;
     }
     DesiredDrop=FMath::Max(Start.Drop,double(ClearDrop));
@@ -621,6 +927,10 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
     const int Requested=LowPass() ? 1 : Mode ? Mode : Range>40. ? 3 : 2;
     const double Preferred[]={0.,32.,40.,48.,52.};
     double Max=FMath::Min(Limit,Preferred[Requested]);
+    // Blend out of the tall stationary arch over a shorter first cycle.
+    // Starting with the full running reach can compress an interior bank
+    // before it is aligned, forcing every subsequent stride back to an arch.
+    if (Requested>=3 && Route[0].ExitVelocity.IsNearlyZero()) Max=FMath::Min(Max,32.);
     // Share the last few centimetres over two cycles rather than handing
     // a sub-centimetre remainder back to the slow short-step planner.
     if (Range>Max && Range-Max<12. && Range<2.*Max) Max=Range*.5;
@@ -638,8 +948,11 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
     }
     const auto* World=Host->GetWorld();
     // Shorten the cycle before a narrowing, a tall step or a body obstruction.
-    for (double Length=FMath::Min(Max,Range);Length>=FMath::Min3(12.,Range,Max);Length*=.7)
+    double NextLength=FMath::Min(Max,Range);
+    while (NextLength>=FMath::Min3(12.,Range,Max))
     {
+        const double Length=NextLength;
+        NextLength=Length*.7;
         const auto& Start=Route[0];
         Pace=Requested;
         const FVector Travel=Direction*Length;
@@ -658,15 +971,14 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
             { Safe=false; break; }
             const FVector Look=Direction*FMath::Min(Range,Length+75.);
             if (World->SweepTestByChannel(A.Point+Up*52.,A.Point+Up*52.+Look,FQuat::Identity,
-                ECC_Visibility,FCollisionShape::MakeSphere(6.),ContactQuery))
+                ECC_Visibility,FCollisionShape::MakeSphere(19.),ContactQuery))
             { Safe=false; break; }
             auto& B=Goals[K];
             const FVector To=A.Point+Travel;
             Safe=Probe(To+Up*Lift,To-Up*Lift,B) && B.Normal.Z>.999999 &&
                 FMath::Abs(B.Point.Z-H)<=6.01 && FMath::Abs(B.Point.Z+105.-C.Z-Start.Drop)<=6.01;
             if (!Safe) break;
-            B.Offset=A.Offset;
-            B.Rotation=A.Rotation;
+            if (!Plant(A,B)) { Safe=false; break; }
             if (!Math::WalkingEyeClear(Host.Get(),B.Head(),Eyes[2*K],Ignore())) { Safe=false; break; }
             const double Rise=FMath::Abs(B.Point.Z-H);
             if (Rise>.001 || World->SweepTestByChannel(A.Point+Up*2.,To+Up*2.,FQuat::Identity,
@@ -684,13 +996,22 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
         }
         if (Safe && Cycle(Travel,GaitDrive::Speeds[Pace],true)) { Flow=true; return true; }
         Route.SetNum(1,EAllowShrinking::No);
+        // At full reach a telescoping bank may exceed the section limit.
+        // A slightly shorter cycle keeps the bank aligned; falling back
+        // immediately to the tall arch can throttle every following beat.
+        if (Safe && Pace>=3 && Length>38. && !LowPass() &&
+            !StepClearance[0] && !StepClearance[1] && !StepClearance[2] && !StepClearance[3])
+        {
+            NextLength=38.;
+            continue;
+        }
         if (Safe && Cycle(Travel,GaitDrive::Speeds[Pace],false)) { Flow=true; return true; }
         Route.SetNum(1,EAllowShrinking::No);
     }
     return false;
 }
 
-void FPlan::Forecast(double FrameSeconds)
+void FPlan::Forecast(double FrameSeconds,int Depth)
 {
     auto* Nav=Owner.Get();
     if (!Nav || !Flow || !Target.IsValid()) return;
@@ -702,6 +1023,13 @@ void FPlan::Forecast(double FrameSeconds)
         Previewed=false;
     }
     if (!Target->GetActorTransform().Equals(Intent,.001)) return;
+    if (Ahead && (Ahead->RequestedPace!=IndexOf(Nav,"Pace") ||
+        Ahead->Landings.ContainsByPredicate([&](const FAnchor& A){ return !Current(A); }) ||
+        Algo::AnyOf(Ahead->Goals,[&](const FAnchor& A){ return !Current(A); })))
+    {
+        Ahead.Reset();
+        Previewed=false;
+    }
     if (!Previewed)
     {
         Previewed=true;
@@ -710,7 +1038,7 @@ void FPlan::Forecast(double FrameSeconds)
         if (Waypoints.IsEmpty() && (Available<1. || Intent.GetLocation().Z-End.GetLocation().Z-Route.Last().Drop>12.)) return;
         auto Next=MakeShared<FPlan>();
         Next->Owner=Owner; Next->Target=Target; Next->Host=Host; Next->Intent=Intent;
-        Next->Shell=Shell; Next->Radius=Radius; Next->Excluded=Excluded;
+        Next->Shell=Shell; Next->Radius=Radius; Next->LidScale=LidScale; Next->Excluded=Excluded;
         Next->ContactQuery=ContactQuery; Next->Tubes=Tubes; Next->Eyes=Eyes;
         Next->BoundsQuery=BoundsQuery;
         for (int I=0;I<8;++I)
@@ -735,9 +1063,16 @@ void FPlan::Forecast(double FrameSeconds)
         if (!Waypoints.IsEmpty())
         {
             Next->Waypoints=Waypoints;
-            if (Next->Follow(Scalar(Nav,"MaxStep"),Mode) && Next->Flow) Ahead=Next;
+            if ((Next->Follow(Scalar(Nav,"MaxStep"),Mode) || Next->Reroute(Mode)) && Next->Flow) Ahead=Next;
             return;
         }
+        if (Spread && Limit>20. && (Next->Ramp(Direction,Available,Limit,Mode) ||
+            (!Next->Vault && Next->CrossLedge(Direction,Available))))
+        {
+            Ahead=Next;
+            return;
+        }
+        if (Next->Vault) return;
         const FVector Horizon=Direction*FMath::Min(Available,600.);
         if (!Next->Headroom(Horizon))
         {
@@ -751,14 +1086,21 @@ void FPlan::Forecast(double FrameSeconds)
                  Next->Approach(Direction*20.,Scalar(Nav,"MaxLift"),Mode) && Next->Flow) Ahead=Next;
         return;
     }
-    if (!Ahead || Ahead->Checked+1>=Ahead->Route.Num()) return;
+    if (!Ahead) return;
+    // At most one generation or sweep batch per tick. Only extend a
+    // completely checked prefix. A vault already contains 12-20 steps.
+    if (Ahead->Checked+1>=Ahead->Route.Num())
+    {
+        if (Depth>1 && !Ahead->Vault) Ahead->Forecast(FrameSeconds,Depth-1);
+        return;
+    }
     // Spread the sweeps over the remaining swing frames, instead of
     // spending the full 2 ms on the first few frames of a slow stride.
     // Reserve a frame for handoff; a late preview is simply discarded.
     double RemainingSeconds=-Credit;
     for (int J=Cursor+1;J<Route.Num();++J) RemainingSeconds+=Route[J].Seconds;
     const int Frames=FMath::Max(1,FMath::FloorToInt(RemainingSeconds/FMath::Max(1./60.,FrameSeconds))-1);
-    const int Batch=FMath::DivideAndRoundUp(Ahead->Route.Num()-1-Ahead->Checked,Frames);
+    const int Batch=FMath::DivideAndRoundUp(Ahead->Route.Num()-1-Ahead->Checked,FMath::Max(1,Frames/Depth));
     const int StopAt=Ahead->Checked+Batch;
     const double Until=FPlatformTime::Seconds()+.002;
     while (Ahead->Checked<StopAt && FPlatformTime::Seconds()<Until)
@@ -767,6 +1109,8 @@ void FPlan::Forecast(double FrameSeconds)
         { Ahead.Reset(); break; }
         ++Ahead->Checked;
     }
+    if (Depth==1 && Ahead && Ahead->Checked+1==Ahead->Route.Num())
+        UE_LOG(LogTemp,Verbose,TEXT("Beholder third forecast ready at %s"),*End.GetLocation().ToString());
 }
 
 bool FPlan::Bridge(FVector Direction,double Range,double Limit,int Mode)
@@ -807,8 +1151,7 @@ bool FPlan::Bridge(FVector Direction,double Range,double Limit,int Mode)
                 FAnchor Edge;
                 if (!Probe(B.Point+Up+Direction*2.,B.Point-Up+Direction*2.,Edge) ||
                     !Probe(B.Point+Up-Direction*2.,B.Point-Up-Direction*2.,Edge)) continue;
-                B.Offset=A.Offset;
-                B.Rotation=A.Rotation;
+                if (!Plant(A,B)) { Gap=true; continue; }
                 if (!Math::WalkingEyeClear(Host.Get(),B.Head(),Eyes[2*K],IgnoreList)) continue;
                 Goals[K]=B;
                 Found=true;
@@ -833,11 +1176,21 @@ bool FPlan::Bridge(FVector Direction,double Range,double Limit,int Mode)
     return false;
 }
 
-bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround)
+FVector FPlan::StanceOffset(int K,double HalfSpan) const
+{
+    const auto& Body=Route[0].Body;
+    const FVector Radial=(Roots[2*K]*Body).GetLocation()-Body.GetLocation();
+    return Radial.GetSafeNormal2D()*(FMath::Sqrt(2.)*HalfSpan);
+}
+
+bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVector Rejected)
 {
     const auto& Start=Route[0];
     const FVector Origin=Center(Start),Up=Start.Body.GetRotation().GetAxisZ();
     auto* World=Host->GetWorld();
+    double Width=OnGround ? 80. : 60.;
+    const FVector Z=FVector::UpVector;
+    const double Spread=GaitClaws::Tip(0,0.,LidScale).Z+.5;
     auto Stand=[&](FVector P,FVector N)
     {
         FAnchor Hit;
@@ -846,36 +1199,114 @@ bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround)
         if (!OnGround && N.Z>.9999 && FMath::Abs(P.Z-Hit.Point.Z-105.)>12.) return false;
         FVector U,V;
         N.FindBestAxisVectors(U,V);
-        const double Width=OnGround ? 105. : 60.;
         FSample StanceSample;
         int Contact=0;
         for (const auto& D:{U+V,U-V,V-U,-U-V})
         {
-            const FVector Ray=P+D*Width;
+            const FVector Ray=P+(OnGround ? StanceOffset(Contact,Width) : D*Width);
             if (!Probe(Ray,Ray-N*155.,Hit) || (Hit.Normal|N)<.995 ||
                 (Hit.Point-Ray).Size()<65.) return false;
+            if (OnGround)
+            {
+                if (FMath::Abs(Ray.Z-Hit.Point.Z-105.)>1.) return false;
+                // A ray through the middle can miss a road edge beneath
+                // an outer toe. Reserve the whole footprint on this bank.
+                for (FVector Axis:{U,-U,V,-V})
+                {
+                    FPatch Edge;
+                    const FVector Toe=Hit.Point+Axis*Spread;
+                    if (!Probe(Toe+Z*2.,Toe-Z*2.,Edge) || Edge.Normal.Z<.999 ||
+                        FMath::Abs(Edge.Point.Z-Toe.Z)>1.) return false;
+                }
+            }
             StanceSample.Feet[Contact++]=Hit;
         }
         return Balance(StanceSample,P,-1);
     };
     auto Cross=[&](FVector A,FVector B)
     {
+        if (OnGround && A.Equals(Origin,.01) && ((B-A).GetSafeNormal()|Rejected)>.99) return false;
         if (World->SweepTestByChannel(A,B,FQuat::Identity,ECC_Visibility,
             FCollisionShape::MakeSphere(Radius+2.),ContactQuery)) return false;
         if (OnGround) for (int K=0;K<4;++K)
         {
-            const FVector Offset=Start.Feet[K].Head()-Origin;
-            for (double Ratio:{.5,1.})
-                if (World->SweepTestByChannel(A+Offset*Ratio,B+Offset*Ratio,FQuat::Identity,
-                    ECC_Visibility,FCollisionShape::MakeSphere(Eyes[2*K]+2.),ContactQuery)) return false;
+            // Keep a turning margin at the outside of each raised tripod.
+            // The exact animated chains are checked after selecting a route.
+            const double Pad=Spread+12.;
+            const FVector Offset=StanceOffset(K,Width);
+            const FVector Raised=Offset-Z*(105.-Pad-2.);
+            const FVector Mid=Offset*.65-Z*50.;
+            if (World->SweepTestByChannel(A+Raised,B+Raised,FQuat::Identity,ECC_Visibility,
+                    FCollisionShape::MakeSphere(Pad),ContactQuery) ||
+                World->SweepTestByChannel(A+Mid,B+Mid,FQuat::Identity,ECC_Visibility,
+                    FCollisionShape::MakeSphere(Eyes[2*K]+2.),ContactQuery)) return false;
         }
         return true;
     };
     Waypoints.Reset();
-    if (!SearchFaces({Origin,Up},Destination,FinalNormal,OnGround,Stand,Cross,Waypoints)) return false;
+    if (!SearchFaces({Origin,Up},Destination,FinalNormal,OnGround,Stand,Cross,Waypoints))
+    {
+        if (!OnGround) return false;
+        Width=64.;
+        if (!SearchFaces({Origin,Up},Destination,FinalNormal,true,Stand,Cross,Waypoints)) return false;
+    }
+    if (OnGround) for (auto& W:Waypoints) W.HalfSpan=Width;
     UE_LOG(LogTemp,Display,TEXT("Beholder route: %d waypoints from %s to %s"),Waypoints.Num(),
         *Origin.ToString(),*Destination.ToString());
     return true;
+}
+
+// The footprint belongs to the body sockets, not to the direction of a
+// particular edge. Turning a corner must not expand a previously tucked leg.
+bool FPlan::DetourStep(FVector Move,double HalfSpan,int Speed)
+{
+    const auto& S=Route[0];
+    const FVector Up=FVector::UpVector;
+    const auto IgnoreList=Ignore();
+    const double Spread=GaitClaws::Tip(0,0.,LidScale).Z+.5;
+    const FVector Raised=Up*(Spread+2.);
+    for (int K=0;K<4;++K)
+    {
+        const auto& A=S.Feet[K];
+        const FVector Offset=StanceOffset(K,HalfSpan)-(A.Point-Center(S));
+        const FVector To=A.Point+Move+FVector(Offset.X,Offset.Y,0.).GetClampedToMaxSize(20.);
+        auto& B=Goals[K];
+        if (!Probe(To+Up*3.,To-Up*3.,B) || B.Normal.Z<.99999 ||
+            FMath::Abs(B.Point.Z-A.Point.Z)>.01 || !Plant(A,B) ||
+            !Math::WalkingEyeClear(Host.Get(),B.Head(),Eyes[2*K],IgnoreList) ||
+            Host->GetWorld()->SweepTestByChannel(A.Point+Raised,B.Point+Raised,FQuat::Identity,
+                ECC_Visibility,FCollisionShape::MakeSphere(Spread),ContactQuery)) return false;
+        StepClearance[K]=0.;
+    }
+    Narrow=true;
+    Pace=Speed ? Speed : 1;
+    RequestedPace=Speed;
+    Remaining=RouteRemaining;
+    if (Cycle(Move,FMath::Min(55.,GaitDrive::Speeds[Pace]),false))
+    {
+        Flow=true;
+        return true;
+    }
+    Route.SetNum(1,EAllowShrinking::No);
+    return false;
+}
+
+// Reject the failed first direction and search from the last four-foot
+// stance to the same local exit. Never redirect a partly executed swing.
+bool FPlan::Reroute(int Speed)
+{
+    if (RetriedEdge || Waypoints.IsEmpty() || !Waypoints.Last().HalfSpan || Cursor || Route[0].Swing>=0) return false;
+    RetriedEdge=true;
+    const FVector Exit=Waypoints[0].Point;
+    const FVector Blocked=(Waypoints.Last().Point-Center(Route[0])).GetSafeNormal2D();
+    Route.SetNum(1,EAllowShrinking::No);
+    Checked=0;
+    Flow=false;
+    Previewed=false;
+    Ahead.Reset();
+    if (!FindRoute(Exit,FVector::UpVector,true,Blocked)) return false;
+    UE_LOG(LogTemp,Display,TEXT("Beholder detour replanned at %s"),*Center(Route[0]).ToString());
+    return Follow(Scalar(Owner.Get(),"MaxStep"),Speed);
 }
 
 bool FPlan::Follow(double Step,int Speed)
@@ -897,6 +1328,14 @@ bool FPlan::Follow(double Step,int Speed)
                 const FVector Segment=Waypoints[I-1].Point-Waypoints[I].Point;
                 if ((Segment.GetSafeNormal()|Dir)<.99) { RouteRemaining+=10.; break; }
                 RouteRemaining+=Segment.Size();
+            }
+            if (W.HalfSpan>0.)
+            {
+                const double Length=FMath::Min3(D.Size2D(),Limit,40.);
+                // Open out over the last two cells, if the far bank allows.
+                if (Waypoints.Num()<=2 && DetourStep(Dir*Length,105.,Speed)) return true;
+                if (DetourStep(Dir*Length,W.HalfSpan,Speed)) return true;
+                return Length>Step && DetourStep(Dir*Step,W.HalfSpan,Speed);
             }
             if (Cruise(Dir,D.Size2D(),Limit,Speed)) return true;
             return Approach(Dir*FMath::Min(Step,D.Size2D()),Scalar(Owner.Get(),"MaxLift"),Speed);
@@ -930,17 +1369,21 @@ bool FPlan::Ground(FVector Move,double Lift)
         double Best=BIG_NUMBER;
         // Look through four successive placements of this foot. Prefer the
         // least lateral change that still leaves a reachable next foothold.
-        for (int J=0; J<=8; ++J)
+        // Reserve a lane for the outer toe as well as the eye. A support
+        // centre alone can fit beside a wall while one toe hits its edge.
+        for (int J=0; J<=10; ++J)
         {
             const FVector Wanted=Rest-Side*(Sign*J*8.);
             const FVector XY=A.Point+Move+((Wanted-A.Point-Move)*FVector(1,1,0)).GetClampedToMaxSize(22.);
             FAnchor Hit;
             if (!Probe(XY+Up*Lift,XY-Up*Lift,Hit) || Hit.Normal.Z<.99 ||
                 FMath::Abs(Hit.Point.Z-A.Point.Z)>Lift-2.) continue;
-            Hit.Offset=A.Offset;
-            Hit.Rotation=A.Rotation;
+            if (!Plant(A,Hit)) continue;
             if (!Math::WalkingEyeClear(Host.Get(),Hit.Head(),Eyes[2*K],IgnoreList)) continue;
-            const auto Size=FCollisionShape::MakeSphere(Eyes[2*K]+1.);
+            const auto Spread=FCollisionShape::MakeSphere(GaitClaws::Tip(0,0.,LidScale).Z+.5);
+            const FVector Raised=Up*(Spread.GetSphereRadius()+2.);
+            if (World->SweepTestByChannel(A.Point+Raised,Hit.Point+Raised,FQuat::Identity,ECC_Visibility,Spread,Q)) continue;
+            const auto Size=FCollisionShape::MakeSphere(Eyes[2*K]+.1);
             const FVector Raise=Up*FMath::Min(6.,Lift);
             if (World->SweepTestByChannel(A.Head()+Raise,Hit.Head()+Raise,FQuat::Identity,ECC_Visibility,Size,Q) ||
                 World->SweepTestByChannel(A.Point+Raise,Hit.Point+Raise,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(1.),Q)) continue;
@@ -953,8 +1396,7 @@ bool FPlan::Ground(FVector Move,double Lift)
                 const FVector Future=Previous+Move+((Wanted+Move*H-Previous-Move)*FVector(1,1,0)).GetClampedToMaxSize(22.);
                 FAnchor Next;
                 if (!Probe(Future+Up*Lift,Future-Up*Lift,Next) || Next.Normal.Z<.99 ||
-                    World->SweepTestByChannel(Previous+Up*5.,Future+Up*5.,FQuat::Identity,ECC_Visibility,
-                        FCollisionShape::MakeSphere(4.),Q) ||
+                    World->SweepTestByChannel(Previous+Raised,Future+Raised,FQuat::Identity,ECC_Visibility,Spread,Q) ||
                     World->SweepTestByChannel(Previous-Hit.Offset,Future-Hit.Offset,FQuat::Identity,ECC_Visibility,Size,Q))
                     Score+=64./H;
                 Previous=Future;
@@ -995,6 +1437,146 @@ bool FPlan::Approach(FVector Move,double Lift,int Speed)
     return true;
 }
 
+// A ramp rising out of the road can end in free space. Measure the
+// inclined face, the lip and the lower bank before loading the incline.
+bool FPlan::Ramp(FVector Direction,double Range,double Limit,int Mode)
+{
+    const auto& Start=Route[0];
+    const FVector Up=FVector::UpVector,Side=Up^Direction;
+    if (LowPass() || Range<300. || !Direction.IsUnit() || FMath::Abs(Direction.Z)>.001 ||
+        Start.Body.GetRotation().GetAxisZ().Z<.99999) return false;
+    const FVector Origin=Center(Start);
+    const double Floor=Start.Feet[0].Point.Z;
+    if (FMath::Abs(Origin.Z-Floor-105.)>.1) return false;
+    const FVector Ray(Origin.X,Origin.Y,Floor+12.);
+    FPatch Face;
+    if (!Probe(Ray,Ray+Direction*FMath::Min(650.,Range),Face) ||
+        Face.Normal.Z<.89 || Face.Normal.Z>.995 || FMath::Abs(Face.Normal|Side)>.01) return false;
+    const double Grade=-(Face.Normal|Direction)/Face.Normal.Z;
+    if (Grade<=0.) return false;
+    const double Approach=((Face.Point-Ray)|Direction)-12./Grade;
+    if (Approach<126.) return false;
+    int Feet[2][2]={{-1,-1},{-1,-1}};
+    for (int K=0;K<4;++K)
+    {
+        const auto& A=Start.Feet[K];
+        const double X=(A.Point-Origin)|Direction,Y=(A.Point-Origin)|Side;
+        if (A.Normal.Z<.99999 || FMath::Abs(A.Point.Z-Floor)>.1 ||
+            FMath::Abs(FMath::Abs(X)-105.)>8. || FMath::Abs(FMath::Abs(Y)-105.)>8.) return false;
+        int& Slot=Feet[X>0.][Y>0.];
+        if (Slot!=-1) return false;
+        Slot=K;
+    }
+    const FVector Base=Ray-Up*12.+Direction*Approach;
+    if (Approach>155.)
+    {
+        // Leave room for the front tripods on the flat side of the seam.
+        const double Runway=Approach-140.;
+        if (Host->GetWorld()->SweepTestByChannel(Origin,Origin+Direction*Runway,FQuat::Identity,
+            ECC_Visibility,FCollisionShape::MakeSphere(Radius+3.),ContactQuery)) return false;
+        return Cruise(Direction,Runway,Limit,Mode);
+    }
+    auto Incline=[&](double X)
+    {
+        const FVector P=Base+Direction*X+Up*(Grade*X);
+        FPatch Hit;
+        return Probe(P+Up*4.,P-Up*4.,Hit) && Hit.Component==Face.Component &&
+            (Hit.Normal|Face.Normal)>.99999 && P.Equals(Hit.Point,.08);
+    };
+    if (!Incline(2.)) return false;
+    double Lo=2.;
+    while (Lo<650. && Incline(Lo+16.)) Lo+=16.;
+    double Hi=Lo+16.;
+    for (int J=0;J<12;++J)
+    {
+        const double Mid=(Lo+Hi)*.5;
+        if (Incline(Mid)) Lo=Mid;
+        else Hi=Mid;
+    }
+    const double Run=Lo,Height=Grade*Run;
+    if (Run<230. || Run>650. || Height>140. || Range<Approach+Run+150.) return false;
+    UE_LOG(LogTemp,Display,TEXT("Beholder ramp run %.2f rise %.2f grade %.4f at %s"),Run,Height,Grade,*Base.ToString());
+    const FTransform Initial=Start.Body;
+    const int Intervals=FMath::CeilToInt((Run-64.)/82.);
+    const double Pitch=FMath::Atan(Grade);
+    // The two rows leapfrog their old positions, never each other.
+    // Keep the seam and the lip outside all three points of each foot.
+    TArray<double> Rows={-145.,-64.};
+    for (int I=0;I<=Intervals;++I) Rows.Add(32.+(Run-64.)*I/Intervals);
+    struct FPlacement { int Foot; int Mate; int Across; int Third; };
+    TArray<FPlacement> Order;
+    TArray<FAnchor> Targets;
+    int First=Feet[0][0]==Start.LastLanding ? 1 : 0;
+    auto Pair=[&](int Front,double X)
+    {
+        const bool Slope=X>0. && X<Run;
+        for (int Pass=0;Pass<2;++Pass)
+        {
+            const int Lane=First^Pass,K=Feet[Front][Lane];
+            const FVector P=Base+Direction*X+Side*(Lane ? 105. : -105.)+Up*(Slope ? X*Grade : 0.);
+            FAnchor Hit;
+            if (!Probe(P+Up*4.,P-Up*4.,Hit) || !Hit.Point.Equals(P,.08) ||
+                (Slope ? Hit.Component!=Face.Component || (Hit.Normal|Face.Normal)<.99999 : Hit.Normal.Z<.99999) ||
+                !Plant(Start.Feet[K],Hit) || !Math::WalkingEyeClear(Host.Get(),Hit.Head(),Eyes[2*K],Ignore())) return false;
+            Order.Add({K,Feet[Front][1-Lane],Feet[1-Front][Lane],Feet[1-Front][1-Lane]});
+            Targets.Add(Hit);
+        }
+        First^=1;
+        return true;
+    };
+    for (int I=2;I<Rows.Num();++I)
+        if (!Pair(0,Rows[I-2]) || !Pair(1,Rows[I])) return false;
+    // Brace the rear feet near the crest, lower the front pair onto
+    // the road, then move the body beyond the lip before the rear pair.
+    if (!Pair(0,Run-96.) || !Pair(1,Run+76.) || !Pair(0,Run-32.) ||
+        !Pair(1,Run+160.) || !Pair(0,Run+45.) || !Pair(1,Run+255.)) return false;
+    Vault=OnRamp=true;
+    RequestedPace=Mode;
+    Landings=MoveTemp(Targets);
+    constexpr int ShiftCount=32,SwingCount=72;
+    Route.Reserve(1+ShiftCount+(ShiftCount+SwingCount)*Order.Num());
+    for (int J=0;J<Order.Num();++J)
+    {
+        const auto& A=Route.Last();
+        const auto& Step=Order[J];
+        const int K=Step.Foot;
+        FVector Load=A.Feet[Step.Mate].Point*.5+A.Feet[Step.Across].Point*.43+A.Feet[Step.Third].Point*.07;
+        const double X=(Load-Base)|Direction,D=X-Run;
+        const double Enter=Smooth((X+105.)/210.);
+        const double Crest=Smooth((D+140.)/130.);
+        const double Down=Smooth((D-25.)/125.);
+        const double Tilt=Pitch*Enter*(1.-Crest)-.18*Crest*(1.-Down);
+        const double Rise=FMath::Lerp(FMath::Max(0.,X)*Grade,Height*.73,Crest)*(1.-Down);
+        Load.Z=Origin.Z+Rise;
+        FTransform Shift=Initial;
+        Shift.SetRotation((FQuat(Side,-Tilt)*Initial.GetRotation()).GetNormalized());
+        Shift.AddToTranslation(Load-(Shell*Shift).GetLocation());
+        Goals[K]=Landings[J];
+        const FVector Delta=Goals[K].Head()-A.Feet[K].Head();
+        const double Transfer=(Load-Center(A)).Size();
+        const bool OverEdge=((A.Feet[K].Point-Base)|Direction)<Run && ((Goals[K].Point-Base)|Direction)>Run;
+        CrossHeight=OverEdge ? Height-(A.Feet[K].Point.Z-Floor)+6. : 0.;
+        const double Travel=Delta.Size2D()+FMath::Abs(Delta.Z)+16.+2.*CrossHeight;
+        // At a row change, the two support triangles share the same
+        // diagonal. Hold the actual pose instead of subdividing sub-mm
+        // tripod centring noise below SceneComponent's movement threshold.
+        // AddPhase still checks the next triangle at that exact pose.
+        if ((Transfer>.1 && !AddPhase(-1,Shift,ShiftCount,FMath::Max(.45,Transfer/55.))) ||
+            !AddPhase(K,Shift,SwingCount,FMath::Max(.7,Travel/95.)))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Ramp placement %d refused at %d, load %s"),J,Route.Num(),*Load.ToString());
+            return false;
+        }
+    }
+    End=Initial;
+    End.AddToTranslation(Direction*(Approach+Run+150.));
+    if (!AddPhase(-1,End,ShiftCount,.75)) return false;
+    Flow=Narrow=true;
+    Pace=1;
+    UE_LOG(LogTemp,Display,TEXT("Beholder ramp ready: %d landings, %d samples"),Landings.Num(),Route.Num());
+    return true;
+}
+
 // Cross a finite flat-topped ledge, in a local frame based on the travel
 // direction. The vertical faces locate the lips; they never carry a load.
 bool FPlan::CrossLedge(FVector Direction,double Range)
@@ -1026,7 +1608,8 @@ bool FPlan::CrossLedge(FVector Direction,double Range)
     if (!World->LineTraceSingleByChannel(Far,Near.Location+Direction*165.,Near.Location,ECC_Visibility,ContactQuery) ||
         Far.bStartPenetrating || Far.GetComponent()!=Near.GetComponent() || (Far.ImpactNormal|Direction)<.999) return false;
     const double Depth=(Far.Location-Near.Location)|Direction;
-    if (Depth<80. || Depth>150. || Range<Near.Distance+Depth+132.) return false;
+    const bool Hurdle=Depth>=4. && Depth<=42.;
+    if ((!Hurdle && Depth<80.) || Depth>150. || Range<Near.Distance+Depth+132.) return false;
     FAnchor Top;
     const FVector Middle=Lip+Direction*(Depth*.5);
     if (!Probe(Middle+Up*75.,Middle,Top) || Top.Component.Get()!=Near.GetComponent() ||
@@ -1038,18 +1621,27 @@ bool FPlan::CrossLedge(FVector Direction,double Range)
     // the deck, then reverse the sequence to extend it on the far side.
     const double Inset=FMath::Min(24.,Depth*.23);
     struct FStation { int Front; double X,Elevation,BodyRise; };
-    const FStation Stations[]={
+    const FStation Deck[]={
         {1,Inset,Height,.20}, {0,-155.,0.,.60}, {1,Depth-Inset,Height,1.},
         {0,-75.,0.,1.}, {0,Inset,Height,1.},
         {1,Depth+75.,0.,1.}, {1,Depth+155.,0.,1.}, {0,Depth-Inset,Height,1.},
         {1,Depth+237.,0.,.60}, {0,Depth+27.,0.,.20}
     };
+    // Do not load a narrow top. Bring the rear pair forward before
+    // crossing with the front feet, straddle, then extend on the far bank.
+    const FStation Over[]={
+        {0,-124.,0.,.32}, {1,Depth+64.,0.,.87},
+        {0,-64.,0.,1.}, {1,Depth+124.,0.,1.},
+        {0,Depth+27.,0.,.87}, {1,Depth+237.,0.,.32}
+    };
+    const TConstArrayView<FStation> Stations=Hurdle ? MakeConstArrayView(Over) : MakeConstArrayView(Deck);
     const auto IgnoreList=Ignore();
     TArray<int> Order;
     TArray<FAnchor> Patches;
-    int FirstLane=0;
+    int FirstLane=0,Previous=Start.LastLanding;
     for (const auto& Station:Stations)
     {
+        if (Feet[Station.Front][FirstLane]==Previous) FirstLane^=1;
         for (int Pass=0;Pass<2;++Pass)
         {
             const int Lane=FirstLane^Pass;
@@ -1066,16 +1658,17 @@ bool FPlan::CrossLedge(FVector Direction,double Range)
                 if (!Probe(Edge+Up,Edge-Up,Rim) || Rim.Component!=Hit.Component ||
                     Rim.Normal.Z<.99999 || !Edge.Equals(Rim.Point,.08)) return false;
             }
-            Hit.Offset=Start.Feet[K].Offset;
-            Hit.Rotation=Start.Feet[K].Rotation;
+            if (!Plant(Start.Feet[K],Hit)) return false;
             if (!Math::WalkingEyeClear(Host.Get(),Hit.Head(),Eyes[2*K],IgnoreList)) return false;
             Order.Add(Lane);
             Patches.Add(Hit);
+            Previous=K;
         }
         // Keep the load on the same side across station boundaries.
         FirstLane=1-FirstLane;
     }
     Vault=true;
+    RequestedPace=IndexOf(Owner.Get(),"Pace");
     Landings=MoveTemp(Patches);
     constexpr int TransferCount=32,SwingCount=72;
     Route.Reserve(1+TransferCount+(SwingCount+TransferCount)*Landings.Num());
@@ -1097,7 +1690,8 @@ bool FPlan::CrossLedge(FVector Direction,double Range)
         Shift.AddToTranslation(Load-Origin);
         Goals[K]=Landings[Index];
         const FVector Delta=Goals[K].Head()-A.Feet[K].Head();
-        const double Reach=Delta.Size2D()+FMath::Abs(Delta.Z)+16.;
+        CrossHeight=Hurdle && ((A.Feet[K].Point-Lip)|Direction)<0. && Station.X>Depth ? Height+8. : 0.;
+        const double Reach=Delta.Size2D()+FMath::Abs(Delta.Z)+16.+2.*CrossHeight;
         const double Transfer=(Load-Center(A)).Size();
         if ((Transfer>.001 && !AddPhase(-1,Shift,TransferCount,FMath::Max(.32,Transfer/65.))) ||
             !AddPhase(K,Shift,SwingCount,FMath::Max(.55,Reach/110.)))
@@ -1185,9 +1779,7 @@ bool FPlan::Surface(FTransform Destination,double Step)
             FAnchor Hit;
             if (!Probe(Ray,Ray-Normal*155.,Hit) || (Hit.Normal|Normal)<.995 ||
                 (Hit.Point-Ray).Size()<65.) continue;
-            const FQuat Rotate=FQuat::FindBetweenNormals(A.Normal,Hit.Normal);
-            Hit.Offset=Rotate.RotateVector(A.Offset);
-            Hit.Rotation=(Rotate*A.Rotation).GetNormalized();
+            if (!Plant(A,Hit,16.)) continue;
             if (!Math::WalkingEyeClear(Host.Get(),Hit.Head(),Eyes[2*K],Ignore())) continue;
             Goals[K]=Hit;
             Found=true;
@@ -1201,6 +1793,7 @@ bool FPlan::Surface(FTransform Destination,double Step)
 bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Duration)
 {
     const int Base=Route.Num()-1;
+    if (Foot>=0 && Foot==Route[Base].LastLanding) return false;
     const FTransform Origin=Route[Base].Body;
     // SceneComponent ignores a translation below its equality tolerance.
     // For a short settling shift choose a cubic ease with larger first and
@@ -1216,6 +1809,9 @@ bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Dur
         if (Foot>=0) S.Body=Origin;
         else S.Body.Blend(Origin,Destination,W);
         S.Swing=J==Count ? -1 : Foot;
+        S.LastLanding=J==Count && Foot>=0 ? Foot : A.LastLanding;
+        S.OpenBeforeLoad=Foot>=0 && J==FMath::CeilToInt(.85*Count);
+        S.MidSwing=Foot>=0 && J==Count/2;
         for (int K=0; K<4; ++K)
         {
             S.Feet[K]=A.Feet[K];
@@ -1229,22 +1825,57 @@ bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Dur
                     // Withdraw along the old normal, insert along the new one.
                     // Keep both ends of a corner transfer outside the solid.
                     const double Arc=16.*T*T*(1.-T)*(1.-T);
-                    const FVector N=FMath::Lerp(P.Normal,B.Normal,W).GetSafeNormal();
-                    if (Vault)
+                    const auto& Old=A.Feet[K];
+                    const FVector N=FMath::Lerp(Old.Normal,B.Normal,W).GetSafeNormal();
+                    P.Tripod=false;
+                    P.Offset=FVector::ZeroVector;
+                    P.Grip=0.;
+                    P.Normal=N;
+                    double PoseBlend=W;
+                    if (Opening)
                     {
-                        const FVector From=P.Head(),To=B.Head();
-                        const double Apex=FMath::Max(From.Z,To.Z)+8.;
+                        // Unload and withdraw before turning the end link.
+                        // Finish spreading before the vertical descent.
+                        PoseBlend=Progress(FMath::Clamp((T-.25)*2.,0.,1.));
+                        const double Rise=Progress(FMath::Min(T*4.,1.));
+                        const double Fall=Progress(FMath::Max(0.,T*4.-3.));
+                        const FVector From=Old.Head(),To=B.Head();
+                        const double Apex=FMath::Max(From.Z,To.Z)+13.;
+                        P.Point=FMath::Lerp(From,To,PoseBlend);
+                        P.Point.Z=From.Z+(Apex-From.Z)*Rise-(Apex-To.Z)*Fall;
+                    }
+                    else if (Vault)
+                    {
+                        const FVector From=Old.Head(),To=B.Head();
+                        const double Apex=FMath::Max(From.Z,To.Z)+8.+CrossHeight;
                         const double Length=Apex-From.Z+(To-From).Size2D()+Apex-To.Z;
                         const double Lift=(Apex-From.Z)/Length,Lower=(Apex-To.Z)/Length;
                         auto Ease=[](double X){ return Progress(FMath::Clamp(X,0.,1.)); };
-                        P.Point=FMath::Lerp(From,To,Ease((T-Lift)/(1.-Lift-Lower)));
+                        const double Across=Ease((T-Lift)/(1.-Lift-Lower));
+                        if (OnRamp) PoseBlend=Across;
+                        P.Point=FMath::Lerp(From,To,Across);
                         P.Point.Z=From.Z+(Apex-From.Z)*Ease(T/Lift)-(Apex-To.Z)*Ease((T-1.+Lower)/Lower);
                     }
-                    else P.Point=FMath::Lerp(P.Head(),B.Head(),W)+N*(Arc*(Corner ? 18. : 6.));
-                    P.Offset=FVector::ZeroVector;
-                    P.Grip=0;
-                    P.Normal=N;
-                    P.Rotation=FQuat::Slerp(P.Rotation,B.Rotation,W);
+                    else if (Old.Grip>0. || B.Grip>0.)
+                    {
+                        // Extract and insert along the normal. While any part
+                        // is embedded neither the spread nor the roll changes.
+                        PoseBlend=Progress(FMath::Clamp((T-.15)/.7,0.,1.));
+                        const double Lift=Progress(FMath::Clamp(FMath::Min(T,1.-T)/.15,0.,1.));
+                        const FVector Axis=FMath::Lerp(Old.Normal,B.Normal,PoseBlend).GetSafeNormal();
+                        P.Point=FMath::Lerp(Old.Head(),B.Head(),PoseBlend)+Axis*(2.*Lift+Arc*(Corner ? 18. : 6.));
+                        P.Normal=Axis;
+                        P.Grip=T<.15 ? Old.Grip : T>.85 ? B.Grip : 0.;
+                        P.Offset=P.Grip>0. ? -Axis*.8 : FVector::ZeroVector;
+                    }
+                    else P.Point=FMath::Lerp(Old.Head(),B.Head(),W)+N*(Arc*(Corner ? 18. : 6.));
+                    P.Rotation=FQuat::Slerp(P.Rotation,B.Rotation,PoseBlend);
+                    const double Spread=(Opening || Old.Grip>0. || B.Grip>0.) ? PoseBlend : Smooth((T-.1)/.65);
+                    P.Angles=FMath::Lerp(P.Angles,B.Angles,Spread);
+                    if (Vault)
+                        GaitClaws::Curl(P.Angles,T,P.Point.Z-FMath::Max(Old.Head().Z,B.Head().Z),LidScale,0.);
+                    else if (!Opening && Old.Grip==0. && B.Grip==0.)
+                        GaitClaws::Curl(P.Angles,T,6.*Arc,LidScale,0.);
                 }
             }
         }
@@ -1264,7 +1895,7 @@ bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Dur
             const FVector Terminal=S.Last[I].GetAxisZ()*(Seed[40]-Seed[39]).Size();
             const FVector Shift=Seed.Last()-Frame.InverseTransformPosition(P.Head());
             const FVector Up=Frame.InverseTransformVectorNoScale(S.Body.GetRotation().GetAxisZ());
-            if (!Arch(Seed,Shift,Terminal,Up,Limits[I],Vault && Base>0 ? 1. : W,0,S.Points[I])) return false;
+            if (!Arch(Seed,Shift,Terminal,Up,Limits[I],(Vault || Opening) && Base>0 ? 1. : W,0,S.Points[I])) return false;
         }
     }
     if (Vault && Foot<0)
@@ -1305,7 +1936,7 @@ bool FPlan::Build(double Seconds)
         int Foot=-1;
         for (int K=0; K<4; ++K)
         {
-            if (Used[K]) continue;
+            if (Used[K] || K==A.LastLanding) continue;
             FVector Total=FVector::ZeroVector;
             for (int L=0; L<4; ++L) if (L!=K) Total+=A.Feet[L].Point;
             const FVector Desired=(Shell*Next).GetLocation();
@@ -1338,10 +1969,54 @@ bool FPlan::Build(double Seconds)
     return AddPhase(-1,End,32,Seconds);
 }
 
+bool FPlan::SpreadClaws()
+{
+    End=Route[0].Body;
+    for (int K=0;K<4;++K)
+    {
+        const auto& A=Route[0].Feet[K];
+        Goals[K]=A;
+        if (!Plant(A,Goals[K],20.)) return false;
+    }
+    Opening=Flow=Narrow=true;
+    Pace=1;
+    Route.Reserve(545);
+    return Build(.45);
+}
+
+bool FPlan::ClawsClear(const FAnchor& A,const FAnchor& B) const
+{
+    using namespace GaitClaws;
+    const FVector From=A.Head(),To=B.Head();
+    auto* World=Host->GetWorld();
+    const auto Limit=FCollisionShape::MakeSphere(LidRadius*LidScale+Clearance);
+    if (World->OverlapBlockingTestByChannel(To,FQuat::Identity,ECC_Visibility,Limit,ContactQuery)) return false;
+    const bool Still=From.Equals(To,.00001) && A.Angles==B.Angles && A.Rotation.Equals(B.Rotation,.000001);
+    if (!Still && World->SweepTestByChannel(From,To,FQuat::Identity,ECC_Visibility,Limit,ContactQuery)) return false;
+    for (int I=0;I<3;++I)
+    {
+        const FVector P=From+A.Rotation.RotateVector(Tip(I,A.Angles[I],LidScale));
+        const FVector Q=To+B.Rotation.RotateVector(Tip(I,B.Angles[I],LidScale));
+        // The last 8 mm may enter only the intended pierced patch.
+        const FVector U=P+A.Normal*(A.Grip>0. ? .81 : .01);
+        const FVector V=Q+B.Normal*(B.Grip>0. ? .81 : .01);
+        if ((!Still && World->LineTraceTestByChannel(U,V,ECC_Visibility,ContactQuery)) ||
+            World->LineTraceTestByChannel(To,V,ECC_Visibility,ContactQuery)) return false;
+    }
+    return true;
+}
+
 bool FPlan::Clear(const FSample& A,const FSample& B) const
 {
+    if (B.Swing>=0 && B.Swing==A.LastLanding) return false;
     auto* Driver=Drivers[0].Get();
     if (!Driver) return false;
+    for (int K=0;K<4;++K)
+        if (!ClawsClear(A.Feet[K],B.Feet[K]))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Claw sweep refused slot %d at %s"),2*K,*B.Feet[K].Head().ToString());
+            return false;
+        }
     const auto IgnoreList=Ignore();
     TArray<UPrimitiveComponent*> Hits;
     if (UKismetSystemLibrary::SphereOverlapComponents(Driver,(Center(A)+Center(B))*.5,
@@ -1388,7 +2063,11 @@ bool FPlan::Clear(const FSample& A,const FSample& B) const
             if (J>=2)
             {
                 const auto U=(P[J-1]-P[J-2]).GetSafeNormal(),V=(P[J]-P[J-1]).GetSafeNormal();
-                if (!U.IsZero() && !V.IsZero() && FMath::RadiansToDegrees(FMath::Acos(U|V))>Bends[I]) return false;
+                if (!U.IsZero() && !V.IsZero() && FMath::RadiansToDegrees(FMath::Acos(U|V))>Bends[I])
+                {
+                    UE_LOG(LogTemp,Warning,TEXT("Surface bend refused slot %d at link %d"),I,J);
+                    return false;
+                }
             }
             From.Add(FrameA.TransformPosition(A.Points[I][J]));
             To.Add(FrameB.TransformPosition(P[J]));
@@ -1424,7 +2103,7 @@ bool FPlan::Clear(const FSample& A,const FSample& B) const
 bool FPlan::Replant(int Lost)
 {
     const auto& Held=Route[Cursor];
-    if (Held.Swing>=0 || !Held.Acceleration.IsNearlyZero()) return false;
+    if (Held.Swing>=0 || Held.LastLanding==Lost || !Held.Acceleration.IsNearlyZero()) return false;
     FSample Base=Held;
     Base.Swing=Lost;
     Base.ExitVelocity=FVector::ZeroVector;
@@ -1438,6 +2117,7 @@ bool FPlan::Replant(int Lost)
     Repair.Route.Add(Base);
     Repair.Host=Host;
     Repair.Shell=Shell;
+    Repair.LidScale=LidScale;
     for (int I=0;I<8;++I)
     {
         Repair.Roots[I]=Roots[I];
@@ -1450,8 +2130,7 @@ bool FPlan::Replant(int Lost)
         auto& Patch=Repair.Goals[Lost];
         if (!Probe(P+Old.Normal*4.,P-Old.Normal*4.,Patch) ||
             !Patch.Normal.Equals(Old.Normal,1.e-5) || Patch.Grip<Old.Grip) continue;
-        Patch.Offset=Old.Offset;
-        Patch.Rotation=Old.Rotation;
+        if (!Plant(Old,Patch)) continue;
         if (!Math::WalkingEyeClear(Host.Get(),Patch.Head(),Eyes[2*Lost],IgnoreList)) continue;
         Repair.Route.SetNum(1,EAllowShrinking::No);
         if (!Repair.AddPhase(Lost,Base.Body,96,1.)) continue;
@@ -1512,8 +2191,8 @@ bool FPlan::RedirectLanding()
         FAnchor Patch;
         if (!Probe(P+Goal.Normal*3.,P-Goal.Normal*3.,Patch) ||
             !Patch.Normal.Equals(Goal.Normal,1.e-5) || Patch.Grip<Goal.Grip) continue;
-        Patch.Offset=Goal.Offset;
-        Patch.Rotation=Goal.Rotation;
+        if (!Plant(Goal,Patch) || !Patch.Angles.Equals(Goal.Angles,.001) ||
+            !Patch.Rotation.Equals(Goal.Rotation,.00001)) continue;
         if (!Math::WalkingEyeClear(Host.Get(),Patch.Head(),Eyes[2*K],IgnoreList)) continue;
         TArray<FSample> Revised=Route;
         bool Valid=true;
@@ -1553,6 +2232,24 @@ bool FPlan::RedirectLanding()
     return false;
 }
 
+static bool PublishClaws(AActor* Driver,const FVector& Angles)
+{
+    UFunction* Fn=Driver->FindFunction("PublishLeg7Lid");
+    auto* Input=Fn ? FindFProperty<FStructProperty>(Fn,"Angles") : nullptr;
+    auto* Goal=Field<FStructProperty>(Driver,"Leg7ZLidGoal");
+    auto* Captured=Field<FStructProperty>(Driver,"WalkAngles");
+    if (!Input || Input->Struct!=TBaseStructure<FVector>::Get() || !Goal || !Captured ||
+        Goal->Struct!=Input->Struct || Captured->Struct!=Input->Struct) return false;
+    FStructOnScope Args(Fn);
+    *Input->ContainerPtrToValuePtr<FVector>(Args.GetStructMemory())=Angles;
+    Driver->ProcessEvent(Fn,Args.GetStructMemory());
+    const auto* Applied=ValueOf<FVector>(Driver,"Leg7ZLidCurrent");
+    if (!Applied || !Applied->Equals(Angles,1.e-6)) return false;
+    *Goal->ContainerPtrToValuePtr<FVector>(Driver)=Angles;
+    *Captured->ContainerPtrToValuePtr<FVector>(Driver)=Angles;
+    return true;
+}
+
 bool FPlan::Live(AActor* Body,bool CheckContacts) const
 {
     const auto& S=Route[Cursor];
@@ -1576,7 +2273,11 @@ bool FPlan::Live(AActor* Body,bool CheckContacts) const
             !Query(D,"WalkCommandCurrent")) return false;
         if (I%2) continue;
         const auto& A=S.Feet[I/2];
-        if (CheckContacts && ((I/2!=S.Swing && !Current(A)) || !Current(Goals[I/2]))) return false;
+        const auto* Applied=ValueOf<FVector>(D,"Leg7ZLidCurrent");
+        if (!Applied || !Applied->Equals(A.Angles,.00001)) return false;
+        if (Deploying && (!Markers[I/2].IsValid() ||
+            !Markers[I/2]->GetActorTransform().Equals(MarkerFrames[I/2],.001))) return false;
+        if (CheckContacts && ((!Deploying && I/2!=S.Swing && !Current(A)) || !Current(Goals[I/2]))) return false;
         auto* Head=ObjectField<USceneComponent>(Leg,"HeadMount");
         if (!Head || !Head->GetComponentLocation().Equals(A.Head(),.001) ||
             !Head->GetComponentQuat().Equals(A.Rotation,.00001)) return false;
@@ -1602,6 +2303,14 @@ bool FPlan::Commit(AActor* Body,int Next)
         if (!Math::VerifyGaitSections(Drivers[I].Get(),false)) Ok=false;
     if (Ok) Ok=Apply(Body,B.Body,B.Points,B.Last);
     if (!Ok) UE_LOG(LogTemp,Warning,TEXT("Surface pose refused"));
+    int Changed=-1;
+    for (int K=0;Ok && K<4;++K)
+    {
+        if (B.Feet[K].Angles==Route[Cursor].Feet[K].Angles) continue;
+        Changed=K;
+        Ok=PublishClaws(Drivers[2*K].Get(),B.Feet[K].Angles);
+        if (!Ok) UE_LOG(LogTemp,Warning,TEXT("Claw publication refused slot %d"),2*K);
+    }
     for (int I=0; Ok && I<8; ++I)
     {
         auto* Leg=Legs[I].Get();
@@ -1625,6 +2334,10 @@ bool FPlan::Commit(AActor* Body,int Next)
     }
     if (!Ok)
     {
+        for (int K=0;K<=Changed;++K)
+            if (B.Feet[K].Angles!=Route[Cursor].Feet[K].Angles &&
+                !PublishClaws(Drivers[2*K].Get(),Route[Cursor].Feet[K].Angles))
+                UE_LOG(LogTemp,Error,TEXT("Claw rollback refused slot %d"),2*K);
         if (!Query(Body,"RestoreBodyShiftState")) UE_LOG(LogTemp,Error,TEXT("Surface gait rollback refused"));
         return false;
     }
@@ -1635,7 +2348,7 @@ bool FPlan::Commit(AActor* Body,int Next)
     }
     SetFlag(Body,"BodyShiftSaved",false);
     Cursor=Next;
-    return Stance(Body);
+    return (Deploying && Cursor+1<Route.Num()) || Stance(Body);
 }
 
 bool FPlan::Stance(AActor* Body)
@@ -1646,13 +2359,17 @@ bool FPlan::Stance(AActor* Body)
     if (!P || !CastField<FDoubleProperty>(P->Inner) || !Shape) return false;
     auto& Shares=*P->ContainerPtrToValuePtr<TArray<double>>(Body);
     Shares.Init(0.,8);
-    bool Valid=Body->GetActorTransform().Equals(S.Body,.00001);
+    bool Valid=(!Deploying || S.Feet[0].Tripod) && Body->GetActorTransform().Equals(S.Body,.00001);
     for (int K=0; K<4; ++K)
     {
-        if (K==S.Swing) continue;
+        if (K==S.Swing || !Valid) continue;
         auto* Head=ObjectField<USceneComponent>(Legs[2*K].Get(),"HeadMount");
-        if (!Head || !Head->GetComponentLocation().Equals(S.Feet[K].Head(),.001) ||
-            !Current(S.Feet[K])) Valid=false;
+        const auto& A=S.Feet[K];
+        const auto* Angles=ValueOf<FVector>(Drivers[2*K].Get(),"Leg7ZLidCurrent");
+        if (!Head || !Head->GetComponentLocation().Equals(A.Head(),.001) ||
+            !Head->GetComponentQuat().Equals(A.Rotation,.00001) ||
+            !Angles || !Angles->Equals(A.Angles,.00001) ||
+            !Current(A) || !ClawsClear(A,A)) Valid=false;
     }
     Reactions.Reset();
     Valid=Valid && Balance(S,Shape->GetComponentLocation(),S.Swing,&Reactions);
@@ -1709,6 +2426,27 @@ FVector UBeholderGaitMathLibrary::DriveAcceleration(AActor* Body)
     return Plan ? Plan->Route[Plan->Cursor].Acceleration : FVector::ZeroVector;
 }
 
+void UBeholderGaitMathLibrary::ClawContacts(AActor* Body,TArray<int32>& Slots,TArray<FVector>& Points,
+    TArray<FVector>& Normals,TArray<FVector>& Forces)
+{
+    Slots.Reset(); Points.Reset(); Normals.Reset(); Forces.Reset();
+    if (!IsInGameThread() || !IsValid(Body)) return;
+    const auto Plan=GaitSurface::Plans.FindRef(Body);
+    if (!Plan || Plan->Reactions.Num()!=4) return;
+    const auto& S=Plan->Route[Plan->Cursor];
+    for (int K=0;K<4;++K)
+    {
+        if (K==S.Swing || !S.Feet[K].Tripod) continue;
+        for (const auto& Patch:S.Feet[K].Claws)
+        {
+            Slots.Add(K*2);
+            Points.Add(Patch.Point);
+            Normals.Add(Patch.Normal);
+            Forces.Add(Plan->Reactions[K]/3.);
+        }
+    }
+}
+
 void UBeholderGaitMathLibrary::SurfaceContacts(AActor* Body,TArray<FVector>& Contacts,
     TArray<FVector>& Normals,TArray<FVector>& Reactions,int32& MovingSlot,int32& Cursor)
 {
@@ -1731,6 +2469,77 @@ void UBeholderGaitMathLibrary::EndSurfaceGait(AActor* Navigator)
         if (It.Value->Owner.Get()==Navigator) It.Value->Stop(It.Key.Get(),-1);
 }
 
+int32 UBeholderGaitMathLibrary::AdvanceGaitDeployment(AActor* Controller,AActor* Body,const TArray<AActor*>& Goals)
+{
+    using namespace GaitSurface;
+    if (!IsInGameThread() || !IsValid(Body) || !IsValid(Controller) ||
+        !Body->GetWorld() || !Body->GetWorld()->IsGameWorld() || Controller->GetWorld()!=Body->GetWorld() ||
+        ObjectField<AActor>(Controller,"DemoHost")!=Body || Goals.Num()!=4) return -1;
+    const double Now=Body->GetWorld()->GetTimeSeconds();
+    auto Plan=Plans.FindRef(Body);
+    if (!Plan)
+    {
+        if (Flag(Body,"BodyShiftSaved") || Flag(Body,"StanceValid") || Flag(Body,"GaitActive") ||
+            Flag(Body,"WalkActive") || Flag(Body,"BalanceActive") || Flag(Body,"NudgeActive")) return -1;
+        Plan=MakeShared<FPlan>();
+        auto& P=*Plan;
+        P.Owner=P.Target=Controller;
+        P.Intent=Controller->GetActorTransform();
+        P.Deploying=true;
+        if (!P.Init(Body,nullptr) || !P.Deploy(Goals))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Deployment refused at sample %d"),P.Route.Num());
+            return -1;
+        }
+        P.Serial=IndexOf(Body,"GaitCommandSerial")+1;
+        SetIndex(Body,"GaitCommandSerial",P.Serial);
+        SetIndex(Body,"GaitResult",1);
+        SetFlag(Body,"GaitActive",true);
+        P.Running=true;
+        Plans.Add(Body,Plan);
+        for (auto D:P.Drivers)
+        {
+            SetFlag(D.Get(),"ClockOwned",true);
+            if (!Invoke(D.Get(),"CaptureWalkCommand")) { P.Stop(Body,-1); return -1; }
+        }
+    }
+    auto& P=*Plan;
+    if (!P.Deploying || P.Owner.Get()!=Controller || !P.Running) return -1;
+    auto Reject=[&]()
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Deployment guard refused: checked %d cursor %d"),P.Checked,P.Cursor);
+        P.Stop(Body,-4);
+        return -1;
+    };
+    for (int K=0;K<4;++K) if (P.Markers[K].Get()!=Goals[K]) return Reject();
+    if (!P.Live(Body)) return Reject();
+    if (P.LastTime==Now) return 0;
+    const double Dt=Now-P.LastTime;
+    P.LastTime=Now;
+    if (P.Checked+1<P.Route.Num())
+    {
+        const double Until=FPlatformTime::Seconds()+.004;
+        do
+        {
+            if (!P.Clear(P.Route[P.Checked],P.Route[P.Checked+1])) return Reject();
+            ++P.Checked;
+        } while (P.Checked+1<P.Route.Num() && FPlatformTime::Seconds()<Until);
+        return 0;
+    }
+    P.Credit=FMath::Min(.35,P.Credit+Dt);
+    int Next=P.Cursor;
+    while (Next+1<P.Route.Num() && P.Credit>=P.Route[Next+1].Seconds)
+    {
+        P.Credit-=P.Route[++Next].Seconds;
+        if (P.Route[Next].OpenBeforeLoad) break;
+    }
+    if (Next>P.Cursor && !P.Commit(Body,Next)) return Reject();
+    if (P.Cursor+1<P.Route.Num()) return 0;
+    P.Stop(Body,2);
+    P.Deploying=false;
+    return 1;
+}
+
 int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Body,AActor* Goal)
 {
     using namespace GaitSurface;
@@ -1745,9 +2554,9 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
     {
         if (Old->Owner.Get()!=Navigator || Old->Target.Get()!=Goal) return -1;
         auto& P=*Old;
-        if (P.Flow && P.LastTime==Time) return 1;
+        if (P.LastTime==Time) return 1;
         GaitMeter::FSample Timer(GaitMeter::Surface);
-        if (!P.Live(Body) && (P.Vault || !P.Live(Body,false) || !P.RedirectLanding() || !P.Live(Body)))
+        if (!P.Live(Body) && (P.Vault || P.Opening || !P.Live(Body,false) || !P.RedirectLanding() || !P.Live(Body)))
         { P.Stop(Body,-1); return -1; }
         if (P.Checked+1<P.Route.Num())
         {
@@ -1756,9 +2565,13 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             {
                 if (!P.Clear(P.Route[P.Checked],P.Route[P.Checked+1]))
                 {
+                    if (P.Reroute(IndexOf(Navigator,"Pace")))
+                    {
+                        P.LastTime=Time;
+                        return 1;
+                    }
                     UE_LOG(LogTemp,Warning,TEXT("Surface preflight refused at %d"),P.Checked+1);
                     P.Stop(Body,-4);
-                    if (P.Flow && !P.Narrow && !P.LowPass()) { Plans.Remove(Body); return 0; }
                     return -1;
                 }
                 ++P.Checked;
@@ -1771,14 +2584,18 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         P.Credit=FMath::Min(.35,P.Credit+FMath::Max(0.,Dt));
         if (P.Flow)
         {
-            if (!P.Vault) P.Forecast(Dt);
+            if (!P.Opening) P.Forecast(Dt);
             int Next=P.Cursor;
             const int Cap=Dt>.1 ? (P.Route.Num()-1)/8 : 16;
             while (Next+1<P.Route.Num() && P.Credit>=P.Route[Next+1].Seconds && Next-P.Cursor<Cap)
             {
-                if (P.Vault && Next>P.Cursor && P.Route[Next].Swing<0 && P.Route[Next+1].Swing>=0) break;
+                if ((P.Vault || P.Opening) && Next>P.Cursor && P.Route[Next].Swing<0 && P.Route[Next+1].Swing>=0) break;
                 P.Credit-=P.Route[++Next].Seconds;
-                if (P.Route[Next].Swing<0 && (!P.Vault || P.Route[Next-1].Swing>=0)) break;
+                // The rig consumes a published angle on its next evaluation.
+                // Never coalesce the last in-air spread into the loaded pose.
+                if (P.Route[Next].OpenBeforeLoad) break;
+                if (Dt>.1 && P.Route[Next].MidSwing) break;
+                if (P.Route[Next].Swing<0 && ((!P.Vault && !P.Opening) || P.Route[Next-1].Swing>=0)) break;
             }
             if (Next>P.Cursor && !P.Commit(Body,Next))
             {
@@ -1806,7 +2623,7 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 }
             }
             P.Stop(Body,2);
-            return 2;
+            return P.Opening ? 1 : 2;
         }
         for (int J=0; J<(Dt>.1 ? 16 : 2) && P.Cursor+1<P.Route.Num(); ++J)
         {
@@ -1819,6 +2636,7 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 P.Stop(Body,-4);
                 return -1;
             }
+            if (P.Route[P.Cursor].OpenBeforeLoad) break;
         }
         if (P.Cursor+1<P.Route.Num()) return 1;
         P.Stop(Body,2);
@@ -1853,13 +2671,29 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
     P.Intent=Goal->GetActorTransform();
     bool Routed=false;
     const auto* Previous=Old ? &Old->Route[0] : nullptr;
+    bool OpenNeeded=!Previous;
+    if (Previous)
+        for (const auto& Foot:Previous->Feet) OpenNeeded|=!Foot.Tripod;
+    if (OpenNeeded)
+    {
+        if (!P.Init(Body,Previous) || !P.SpreadClaws())
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Three-claw setup refused at %d"),P.Route.Num());
+            return -1;
+        }
+        Routed=true;
+    }
     if (Old && !Old->Waypoints.IsEmpty() && Old->Target.Get()==Goal &&
         Old->Intent.Equals(P.Intent,.001) && IndexOf(Navigator,"CompletedSegments")>0)
     {
         if (!P.Init(Body,Previous)) return -1;
         P.Waypoints=Old->Waypoints;
         Routed=P.Follow(Step,Speed);
-        if (!Routed && !P.Waypoints.IsEmpty()) return -1;
+        if (!Routed && !P.Waypoints.IsEmpty())
+        {
+            if (!P.Reroute(Speed)) return -1;
+            Routed=true;
+        }
     }
     const bool Invert=Manual && (Body->GetActorUpVector()|Goal->GetActorUpVector())<-.01;
     const bool Distant=(Goal->GetActorLocation()-Body->GetActorLocation()).Size()>Step*2.;
@@ -1922,7 +2756,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             if (P.Route.IsEmpty() && !P.Init(Body,Previous)) return -1;
             const FVector Dir=Delta.GetSafeNormal();
             const FVector From=P.Center(P.Route[0]),Horizon=Dir*FMath::Clamp(Range,0.,600.);
-            if (TravelLimit>20. && P.CrossLedge(Dir,Range)) Routed=true;
+            if (TravelLimit>20. && (P.Ramp(Dir,Range,TravelLimit,Speed) ||
+                (!P.Vault && P.CrossLedge(Dir,Range)))) Routed=true;
             else if (P.Vault) return -1;
             const bool Fits=Routed || P.Headroom(Horizon);
             if (Routed) Explicit=true;
@@ -1931,10 +2766,17 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 if (!Fits || P.DesiredDrop>=CurrentDrop) return P.Stance(Body) ? 3 : -1;
                 if (!P.AdjustHeight()) return -1;
             }
-            else if (!Fits && TravelLimit>20. && !P.LowPass() &&
-                (P.FindRoute(From+Horizon,FVector::UpVector,true) || P.FindRoute(From+Horizon,FVector::UpVector,false)))
+            else if (!Fits && TravelLimit>20. && !P.LowPass())
             {
-                if (!P.Follow(Step,Speed)) return -1;
+                // The nominal local exit can itself be inside a wall.
+                // Try a point beyond it, but never turn a failed bypass
+                // into a straight stride or a search for a gap in the floor.
+                const FVector Exit=From+Horizon;
+                const FVector Beyond=From+Dir*FMath::Min(Range,800.);
+                if (!P.FindRoute(Exit,FVector::UpVector,true) &&
+                    (Beyond.Equals(Exit,.01) || !P.FindRoute(Beyond,FVector::UpVector,true)) &&
+                    !P.FindRoute(Exit,FVector::UpVector,false)) return -1;
+                if (!P.Follow(Step,Speed) && !P.Reroute(Speed)) return -1;
                 Routed=true;
             }
             else if (P.LowPass())
@@ -1944,10 +2786,9 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             else if (TravelLimit>20. && (Needed || !P.Cruise(Dir,Range,TravelLimit,Speed)))
                 P.Bridge(Dir,Range,TravelLimit,Speed);
         }
-        if (!Routed && !P.Flow && (!Needed || Range<=Scalar(Navigator,"Acceptance")))
+        if (!Routed && !P.Flow && Range<=Scalar(Navigator,"Acceptance"))
         {
-            Plans.Remove(Body);
-            return 0;
+            return Old && Old->Stance(Body) ? 3 : -1;
         }
     }
     if (P.Route.IsEmpty() && !P.Init(Body,Old ? &Old->Route[0] : nullptr))
@@ -1959,7 +2800,6 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         (Auto ? P.SelectFace(Step) : Explicit ? P.Surface(P.Intent,Step) : P.Approach(Move,Lift,Speed));
     if (!Found)
     {
-        if (!Explicit && (!Old || Old->Flow)) { Plans.Remove(Body); return 0; }
         UE_LOG(LogTemp,Warning,TEXT("No reachable surface placement"));
         return -1;
     }

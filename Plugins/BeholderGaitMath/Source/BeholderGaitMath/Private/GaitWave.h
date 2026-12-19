@@ -36,7 +36,11 @@ struct FWave
 
     bool Fit(const TArray<FVector>& Seed,FVector Delta,double Blend,double Limit,TArray<FVector>& Out) const
     {
-        const double Extension=.84*(Delta|Axis);
+        // The outward bank starts longer. Share more of an outward
+        // reach across all 38 links instead of saturating that bank
+        // and switching the entire limb to an arch on the next stride.
+        const double Reach=Delta|Axis;
+        const double Extension=(Reach>0. ? .55 : .84)*Reach;
         const FVector Drift=(Delta-Axis*Extension)/Count;
         Out[0]=Seed[0];
         Out[1]=Seed[1];
