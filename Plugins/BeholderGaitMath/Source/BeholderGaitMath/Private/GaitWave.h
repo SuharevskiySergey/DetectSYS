@@ -4,33 +4,40 @@
 
 namespace GaitDrive
 {
-// Interior links form two opposing banks. The sinusoid vanishes at the
-// end frames; its sum and its inner product with the vertical bow are zero.
-// Scaling the banks inversely therefore moves the eye along the requested
-// axis without changing the height or rotating the whole chain.
+// Interior links form two opposing banks. Extend the bow in proportion
+// to each link, so compression does not force the shortest links to turn
+// sharply. Correct the net displacement along all three axes in Fit.
 struct FWave
 {
     static constexpr int Count=38;
-    FVector Base[Count],Residual[Count],Axis;
+    FVector Base[Count],Residual[Count],Axis,Response;
     double Gain[Count];
 
-    bool Prepare(const TArray<FVector>& Seed,FVector Forward,FVector Up,double Scale)
+    bool Prepare(const TArray<FVector>& Seed,FVector Forward,FVector Up,double Scale,double Rise)
     {
         if (Seed.Num()!=41 || Seed[0]==Seed[1] || !(Scale>0.)) return false;
         const FVector Span=Seed[39]-Seed[1];
         Axis=(Span|Forward)>0. ? Forward : -Forward;
         const double Amplitude=1.72/Scale;
         double Norm=0.;
+        Response=FVector::ZeroVector;
+        auto Bow=[Rise,Scale](int Index)
+        {
+            const double T=double(Index)/Count;
+            return (Rise/Scale)*16.*T*T*(1.-T)*(1.-T);
+        };
         for (int J=0;J<Count;++J)
         {
             const double U=2.*UE_DOUBLE_PI*(J+.5)/Count;
             const double Wave=FMath::Tanh(3.*FMath::Sin(U));
             Norm+=Wave*Wave;
             Gain[J]=Wave;
-            Base[J]=Span/Count+Axis*(Amplitude*Wave)+Up*(.4/Scale*FMath::Cos(U));
+            Base[J]=Span/Count+Axis*(Amplitude*Wave)+Up*(.4/Scale*FMath::Cos(U)+Bow(J+1)-Bow(J));
+            Response+=Base[J]*Wave;
             Residual[J]=Seed[J+2]-Seed[J+1]-Base[J];
         }
         for (double& W:Gain) W/=Norm*Amplitude;
+        Response/=Norm*Amplitude;
         return true;
     }
 
@@ -41,7 +48,7 @@ struct FWave
         // and switching the entire limb to an arch on the next stride.
         const double Reach=Delta|Axis;
         const double Extension=(Reach>0. ? .55 : .84)*Reach;
-        const FVector Drift=(Delta-Axis*Extension)/Count;
+        const FVector Drift=(Delta-Response*Extension)/Count;
         Out[0]=Seed[0];
         Out[1]=Seed[1];
         for (int J=0;J<Count;++J)

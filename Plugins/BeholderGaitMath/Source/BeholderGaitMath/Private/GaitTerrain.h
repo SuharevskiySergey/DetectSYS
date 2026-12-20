@@ -4,6 +4,34 @@
 
 namespace GaitTerrain
 {
+// Intersect a lateral interval with the support polygon at a fixed
+// forward coordinate. Reserving the same positive fraction at every
+// foot shrinks the hull toward its centroid. Scan every chord so neither
+// the winding order nor the diagonal of a four-foot stance is assumed.
+inline bool SupportBand(TConstArrayView<FVector2D> Feet,double X,double Reserve,double& Lo,double& Hi)
+{
+    FVector2D Bias(0.,0.);
+    for (const auto& P:Feet) Bias+=P*Reserve;
+    const double Scale=1.-Feet.Num()*Reserve;
+    if (Scale<=0.) return false;
+    const double At=(X-Bias.X)/Scale;
+    double Min=BIG_NUMBER,Max=-BIG_NUMBER;
+    for (int I=0;I<Feet.Num();++I)
+    for (int J=I+1;J<Feet.Num();++J)
+    {
+        const auto A=Feet[I],B=Feet[J];
+        if (FMath::Abs(B.X-A.X)<.0001) continue;
+        const double T=(At-A.X)/(B.X-A.X);
+        if (T<0. || T>1.) continue;
+        const double Y=Bias.Y+Scale*FMath::Lerp(A.Y,B.Y,T);
+        Min=FMath::Min(Min,Y);
+        Max=FMath::Max(Max,Y);
+    }
+    Lo=FMath::Max(Lo,Min);
+    Hi=FMath::Min(Hi,Max);
+    return Lo<=Hi;
+}
+
 // A station is a longitudinal coordinate, not a height shared by the feet.
 // The two lanes and the two sockets in each lane are tested independently.
 struct FStation
@@ -84,6 +112,9 @@ struct FKnot
     FVector Velocity=FVector::ZeroVector;
     double PitchRate=0.;
     int Count=0;
+    double Roll=0.;
+    FVector4d Shares=FVector4d(.25,.25,.25,.25);
+    double Yaw=0.,LowerAt=0.;
 
     void Join(const FKnot& A,const FKnot& B)
     {

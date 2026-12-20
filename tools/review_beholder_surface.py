@@ -1,7 +1,9 @@
 """Check claw landmarks, forces and moments from a surface-gait PIE receipt."""
 import argparse
+import itertools
 import json
 import math
+import statistics
 from pathlib import Path
 
 
@@ -90,6 +92,32 @@ def check_bypass(rows, trial):
                 minWallTipGapCm=min_gap, minWallShellGapCm=min(map(cube_clearance, wall)))
 
 
+def bypass_motion(rows):
+    """Measure complete cycle chords in the isolated 680 cm wall fixture."""
+    starts = [next(group) for _, group in itertools.groupby(rows, key=lambda s: s["seg"])]
+    headings, straight, exit_speeds = [], [], []
+    x = rows[0]["box"][0][0]
+    for a, b in zip(starts, starts[1:]):
+        dx, dy = (b["pos"][i]-a["pos"][i] for i in range(2))
+        distance = math.hypot(dx, dy)
+        if distance < 1.:
+            continue
+        speed = distance / (b["t"]-a["t"])
+        headings.append(math.atan2(dy, dx))
+        if abs(dx) < .1 or (abs(dy) < .1 and abs(a["pos"][1]-180.) > 300.):
+            straight.append(speed)
+        # Last bend back towards the original line, before the local exit.
+        if a["pos"][0] > x+120. and b["pos"][0] <= rows[0]["pos"][0]+600.1:
+            exit_speeds.append(speed)
+    changes = [abs(math.degrees(math.remainder(b-a, math.tau)))
+               for a, b in zip(headings, headings[1:])]
+    if not changes or not straight or not exit_speeds:
+        raise ValueError("Incomplete wall turn or run-out")
+    return dict(bypassSeconds=rows[-1]["t"]-rows[0]["t"],
+                maxHeadingChangeDeg=max(changes), straightMedianCmSec=statistics.median(straight),
+                exitCycleSpeedsCmSec=exit_speeds)
+
+
 def swing_motion(rows):
     """Use elapsed game time; unchanged samples count even if the cursor stalled."""
     elapsed = still = travel = backwards = longest = hold = 0.
@@ -126,12 +154,18 @@ def check_synchronization(rows):
         if max(s["cur"] for s in group) < 500:
             continue
         motion = swing_motion(group)
+        first = next(s for s in group if s["cur"] > 0)
+        motion["entryWaitSec"] = first["t"]-group[0]["t"]
         if motion["stationaryPct"] > 25. or motion["travelCm"] < 25. or motion["reverseXCm"] > .01:
             raise ValueError(f"Body motion during terrain swing: {motion}")
         crossings.append(motion)
     if not crossings:
         raise ValueError("No multi-step terrain crossing observed")
     return crossings
+
+
+def stance_pitch(s):
+    return math.degrees(math.atan2(-s["up"][0], s["up"][2]))
 
 
 def check_ramp(rows):
@@ -145,9 +179,7 @@ def check_ramp(rows):
     ascent = descent = all_on_face = recovered = False
     owners = set()
     pitch = math.degrees(math.acos(normal[2]))
-    peak = max(math.degrees(math.atan2(-s["up"][0], s["up"][2])) for s in slope)
-    if not pitch-2. < peak < pitch+2.:
-        raise ValueError("Body did not follow the incline")
+    on_face = []
     for s in slope:
         ground = []
         count = 0
@@ -165,11 +197,50 @@ def check_ramp(rows):
             ascent |= max(ground) < center[0]
             descent |= min(ground) > lip[0]
         all_on_face |= count == 12
+        if count == 12:
+            on_face.append(stance_pitch(s))
         recovered |= len(ground) == 12 and min(ground) > lip[0] and s["up"][2] > .99999
     if not (ascent and descent and all_on_face and recovered and owners == {0, 2, 4, 6}):
         raise ValueError("Incomplete ramp crossing")
-    return dict(rampHeightCm=lip[2]-1310., peakPitchDeg=peak,
+    # Touchdown now includes compression toward alternating sockets. Test
+    # the central pitch on the actual incline, not the most inclined frame.
+    if not pitch-2. < statistics.median(on_face) < pitch+2.:
+        raise ValueError("Body did not follow the incline")
+    return dict(rampHeightCm=lip[2]-1310., peakPitchDeg=max(on_face), medianPitchDeg=statistics.median(on_face),
                 minRampShellGapCm=min(map(cube_clearance, slope)))
+
+
+def check_islands(rows, islands):
+    """Check actual loaded tips against the individual finite support faces."""
+    used, lengths, previous = set(), [], {}
+    offsets, lean, stagger = [], [], []
+    for s in rows:
+        for slot, point, normal, _ in s["claws"]:
+            if not 3420. < point[0] < 3770.:
+                continue
+            matches = [i for i, box in enumerate(islands)
+                       if math.dist(normal, box[3]) < .001 and box_distance(point, box) < .01]
+            if len(matches) != 1:
+                raise ValueError(f"Unsupported tip in gap: {slot}, {point}")
+            used.add(matches[0])
+        if len(s["claws"]) != 12:
+            continue
+        for k, point in enumerate(s["contacts"]):
+            old = previous.get(k)
+            if old and math.dist(old, point) > .01 and 3420. < point[0] < 3770.:
+                lengths.append(math.dist(point[:2], old[:2]))
+                offsets.append(abs(abs(point[1]-180.)-105.))
+            previous[k] = point
+        if 3420. < s["pos"][0] < 3770.:
+            lean.append(abs(s["up"][1]))
+            stagger.append(abs(s["pos"][1]-180.))
+    if (len(used) < 6 or len(lengths) < 8 or max(lengths)-min(lengths) < 10.
+            or max(offsets) < 6. or max(lean) < .01 or max(stagger) < 3.
+            or not all(p[0] > 3770. for p in rows[-1]["contacts"])):
+        raise ValueError("Missing independent placements, load transfer or level exit")
+    return dict(supportsUsed=len(used), strideRangeCm=[min(lengths), max(lengths)],
+                maxPlacementOffsetCm=max(offsets), maxSideShiftCm=max(stagger),
+                maxRollDeg=math.degrees(math.asin(max(lean))))
 
 
 def check_joined_slopes(rows, plates):
@@ -179,13 +250,13 @@ def check_joined_slopes(rows, plates):
     normals = [[v if x[2] > 0 else -v for v in x] for _, x, *_ in plates]
     full, mixed = set(), set()
     gap = math.inf
-    peak = 0.
+    on_face = []
     for s in rows:
-        if "sphere" not in s or s["pos"][0] < plates[0][0][0]-400:
+        if ("sphere" not in s or s["pos"][0] < plates[0][0][0]-400 or
+                s["pos"][0] > plates[-1][0][0]+50*plates[-1][4][1]+350):
             continue
         center, radius = s["sphere"]
         gap = min(gap, *(box_distance(center, box)-radius for box in plates))
-        peak = max(peak, math.degrees(math.atan2(-s["up"][0], s["up"][2])))
         if len(s["claws"]) != 12:
             continue
         contacts = []
@@ -199,6 +270,8 @@ def check_joined_slopes(rows, plates):
                 raise ValueError(f"Unidentified plate contact {p}")
             contacts.append(hits[0])
         patches = frozenset(contacts)
+        if patches == {0}:
+            on_face.append(stance_pitch(s))
         if len(patches) == 1 or all(contacts.count(i) == 6 for i in patches):
             full.add(patches)
         if all(contacts.count(i) % 3 == 0 for i in patches):
@@ -209,12 +282,112 @@ def check_joined_slopes(rows, plates):
     for required in ((-1, 0), (0, 1, 2), (1, 2, 3, 4), (3, 4, -1)):
         if frozenset(required) not in mixed:
             raise ValueError(f"Missing transfer {required}")
-    if not (0. < gap < math.inf and 18. < peak < 22. and
+    if not (0. < gap < math.inf and 18. < statistics.median(on_face) < 22. and
             any(s["pos"][0] > plates[-1][0][0]+50*plates[-1][4][1]+100 and
                 s["up"][2] > .99999 and len(s["claws"]) == 12 and
                 all(abs(c[1][2]-1310.) < .01 for c in s["claws"]) for s in rows)):
         raise ValueError("Missing clearance, tilt or level recovery")
-    return dict(minJoinedShellGapCm=gap, peakPitchDeg=peak, mixedTransfers=4)
+    return dict(minJoinedShellGapCm=gap, peakPitchDeg=max(on_face),
+                medianPitchDeg=statistics.median(on_face), mixedTransfers=4)
+
+
+def check_grade(rows, boxes, descent, contours=(), flat_beam=False, crowns=()):
+    """Match loaded claw landmarks to the deck and each finite rail independently."""
+    if len(boxes) != 4:
+        raise ValueError("Expected an ascent, deck and two rails")
+    gap = margin = math.inf
+    full, mixed = set(), set()
+    uphill, downhill = [], []
+    deck_widths = []
+    spans, angle_spreads = [], []
+    used = set()
+    if contours and len(contours) != 3:
+        raise ValueError("Expected a single support and a pair")
+    for s in rows:
+        x = s["pos"][0]
+        if x < boxes[0][0][0] - boxes[0][4][2]*50 - 140:
+            continue
+        center, radius = s["sphere"]
+        gap = min(gap, *(box_distance(center, box)-radius for box in (*boxes, *contours)))
+        for origin, *_, scale in crowns:
+            gap = min(gap, math.dist(origin, center)-50.*max(scale)-radius)
+        faces = []
+        for slot, p, n, _ in s["claws"]:
+            if abs(p[2]-1310.) < .01:
+                faces.append(-1)
+                continue
+            matches = [i for i, box in enumerate(boxes)
+                       if box_distance(p, box) < .01 and
+                       any(abs(sum(a*b for a, b in zip(n, axis))) > .99999 for axis in box[1:4])]
+            for j, beam in enumerate(contours):
+                if flat_beam and j == 0:
+                    if box_distance(p, beam) < .01 and n[2] > .99999:
+                        matches.append(4)
+                    continue
+                # Finite elliptical barrel. Mesh facets are chords of the
+                # ideal ellipse, so allow the sagitta but reject end caps.
+                delta = [a-b for a, b in zip(p, beam[0])]
+                u, v, w = [sum(a*b for a, b in zip(delta, axis))/(50.*scale)
+                           for axis, scale in zip(beam[1:4], beam[4])]
+                if abs(w) < 1. and .99 < math.hypot(u, v) < 1.0001 and n[2] >= .85:
+                    matches.append(4+j)
+            for j, (origin, *_, scale) in enumerate(crowns):
+                # A triangulated sphere is an inscribed polyhedron. Test
+                # both the radial distance and the measured face normal.
+                r = 50.*scale[0]
+                delta = [a-b for a, b in zip(p, origin)]
+                if (.98*r < math.hypot(*delta) < r+.01 and
+                        sum(a*b for a, b in zip(delta, n)) > .97*r):
+                    matches.append(7+j)
+                    used.add(j)
+            if len(matches) != 1:
+                raise ValueError(f"Unknown grade contact {slot} at {p}")
+            i = matches[0]
+            if i in (2, 3):
+                margin = min(margin, 50.*boxes[i][4][0]-abs(p[1]-boxes[i][0][1]))
+            if i >= 4:
+                angles = s["angles"][slot//2]
+                angle_spreads.append(max(angles)-min(angles))
+            faces.append(i)
+        if len(faces) != 12:
+            continue
+        state = frozenset(faces)
+        if state == {0}:
+            uphill.append(stance_pitch(s))
+        if state == {2, 3}:
+            downhill.append(stance_pitch(s))
+        mixed.add(state)
+        if len(state) == 1 or all(faces.count(i) == 6 for i in state):
+            full.add(state)
+        if state == {1}:
+            y = [c[1][1] for c in s["claws"]]
+            deck_widths.append(max(y)-min(y))
+        if state == {4}:
+            y = [c[1][1] for c in s["claws"]]
+            spans.append(max(y)-min(y))
+    if not (0 < gap < math.inf and {0} in full and deck_widths and {0, 1} in mixed and
+            max(deck_widths) < 240. and 18. < statistics.median(uphill) < 22.):
+        raise ValueError("Missing uphill transfer, clearance, or compact deck stance")
+    result = dict(gradeGapCm=gap, ascentDeg=statistics.median(uphill), deckWidthCm=max(deck_widths))
+    if descent:
+        if contours:
+            if crowns:
+                if not (len(used) >= 4 and any(max(s) >= 7 and min(s) in (5, 6) for s in mixed)
+                        and any(max(s) >= 7 and min(s) in (2, 3) for s in mixed)):
+                    raise ValueError("Missing transfers onto or off the scattered supports")
+                result["crownsUsed"] = len(used)
+            if not (spans and {1, 4} in mixed and {4, 5, 6} in mixed and {5, 6} in full and
+                    (crowns or {2, 3, 5, 6} in mixed) and max(angle_spreads) > .1):
+                raise ValueError("Missing single, double or independent curved footholds")
+            result.update(singleSpanCm=max(spans), digitSpreadDeg=max(angle_spreads))
+        if not ({2, 3} in full and (contours or {1, 2, 3} in mixed) and {-1, 2, 3} in mixed and
+                0. < margin < math.inf and -12. < statistics.median(downhill) < -8. and
+                any(s["pos"][0] > boxes[-1][0][0]+50*boxes[-1][4][1]+120 and
+                    s["up"][2] > .99999 and len(s["claws"]) == 12 and
+                    all(abs(c[1][2]-1310.) < .01 for c in s["claws"]) for s in rows)):
+            raise ValueError("Missing deck-to-rail or rail-to-road transition")
+        result.update(railEdgeCm=margin, descentDeg=-statistics.median(downhill))
+    return result
 
 
 def check_hurdle(samples):
@@ -244,7 +417,33 @@ def check_hurdle(samples):
     return minimum
 
 
-def check_tripods(sample, planted):
+def claw_landmark(vertices, target):
+    """Closest point on the measured tetrahedron, including edge regions."""
+    def sub(a, b):
+        return [x-y for x, y in zip(a, b, strict=True)]
+
+    def dot(a, b):
+        return sum(x*y for x, y in zip(a, b, strict=True))
+
+    if len(vertices) != 4:
+        raise ValueError("Expected four calibrated vertices")
+    candidates = list(vertices)
+    for a, b in itertools.combinations(vertices, 2):
+        u = sub(b, a)
+        t = min(1., max(0., dot(sub(target, a), u)/dot(u, u)))
+        candidates.append([x+t*y for x, y in zip(a, u)])
+    for a, b, c in itertools.combinations(vertices, 3):
+        u, v, w = sub(b, a), sub(c, a), sub(target, a)
+        uu, uv, vv = dot(u, u), dot(u, v), dot(v, v)
+        det = uu*vv-uv*uv
+        s = (vv*dot(w, u)-uv*dot(w, v))/det
+        t = (uu*dot(w, v)-uv*dot(w, u))/det
+        if min(s, t, 1.-s-t) >= 0.:
+            candidates.append([x+s*y+t*z for x, y, z in zip(a, u, v)])
+    return min(candidates, key=lambda p: math.dist(target, p))
+
+
+def check_tripods(sample, planted, centroids=None):
     """Compare all actual mesh-bone landmarks with individually probed patches."""
     claws = sample["claws"]
     seen = set()
@@ -258,13 +457,26 @@ def check_tripods(sample, planted):
             raise ValueError("Invalid claw owner")
         seen.add(slot)
         k = slot//2
-        tips = sample["digits"][k]
+        apices = sample["digits"][k]
+        tips = list(apices)
+        if "hulls" in sample and str(slot) in sample["hulls"]:
+            hulls = sample["hulls"][str(slot)]
+            if len(hulls) != 3:
+                raise ValueError("Missing claw hull")
+            for i, vertices in enumerate(hulls):
+                if min(math.dist(tips[i], p) for p in vertices) > .001:
+                    raise ValueError("Unexpected calibrated claw bone")
+                if group[i][2][2] >= .85:
+                    tips[i] = claw_landmark(vertices, group[i][1])
+            if centroids is not None:
+                centroids[k] = [sum(row)/3 for row in zip(*tips)]
         center = sample["heads"][k]
         if len(tips) != 3 or min(math.dist(tips[j], tips[j-1]) for j in range(3)) < 1.:
             raise ValueError("Collapsed tripod")
-        if slot in planted and any(math.dist(a, b) > .01 for a, b in zip(planted[slot], tips, strict=True)):
+        landmarks = [*apices, *tips, center]
+        if slot in planted and any(math.dist(a, b) > .01 for a, b in zip(planted[slot], landmarks, strict=True)):
             raise ValueError(f"Loaded tripod slid at {sample['t']}")
-        planted[slot] = tips
+        planted[slot] = landmarks
         # A small block below one tip need not extend underneath the eye.
         # Only infer a plane gap from coplanar tripods; the independent
         # sphere overlap covers finite patches and nearby geometry.
@@ -358,8 +570,9 @@ def review_samples(receipt):
             continue
         if not sample["stance"] or len(sample["forces"]) != 4 or sample["slot"] not in (-1, 0, 2, 4, 6):
             raise ValueError("Invalid support set")
+        centroids = list(sample["tips"])
         if "claws" in sample:
-            error, gap = check_tripods(sample, planted)
+            error, gap = check_tripods(sample, planted, centroids)
             overlap_frames += int("lidOverlap" in sample)
             max_error = max(error, max_error)
             min_plane_gap = min(gap, min_plane_gap)
@@ -370,7 +583,7 @@ def review_samples(receipt):
         force = [0., 0., -1.]
         moment = [0., 0., 0.]
         for i, (p, tip, normal, reaction) in enumerate(zip(
-                sample["contacts"], sample["tips"], sample["normals"], sample["forces"], strict=True)):
+                sample["contacts"], centroids, sample["normals"], sample["forces"], strict=True)):
             if i*2 == sample["slot"]:
                 moving.add(i*2)
                 if any(reaction):
@@ -430,14 +643,22 @@ def review_samples(receipt):
             result["checkpointErrorsCm"] = errors
         if receipt.get("checkSynchronization"):
             result["terrainMotion"] = check_synchronization(receipt["samples"])
+        if "islands" in receipt:
+            result.update(check_islands(receipt["samples"], receipt["islands"]))
         # The isolated post-tick observer samples every swing. A throttled
         # editor polled over RPC can miss a toe crossing the narrow box.
         if receipt.get("trial") in ("placed", "thin"):
             result["minHurdleTipGapCm"] = check_hurdle(receipt["samples"])
         trial = receipt.get("trial")
-        if trial in ("side", "mirror", "change") or (trial in ("placed", "main")
-                                                    and receipt["samples"][-1]["pos"][0] >= 6850.):
+        if "grade" in receipt:
+            result.update(check_grade(receipt["samples"], receipt["grade"], trial not in ("crest", "high"),
+                                       receipt.get("contours", ()), trial == "flatbeam", receipt.get("crowns", ())))
+        fixed_wall = trial in ("side", "mirror", "slowpass", "midpass", "runpass", "fastpass")
+        if fixed_wall or trial == "change" or (trial in ("placed", "main")
+                                               and receipt["samples"][-1]["pos"][0] >= 6850.):
             result.update(check_bypass(receipt["samples"], trial))
+        if fixed_wall:
+            result.update(bypass_motion(receipt["samples"]))
         if "plates" in receipt:
             result.update(check_joined_slopes(receipt["samples"], receipt["plates"]))
         elif trial in ("ramp", "gentle") or (trial in ("placed", "main")

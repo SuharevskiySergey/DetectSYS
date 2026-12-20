@@ -7,8 +7,11 @@ class UWorld;
 
 namespace GaitSurface
 {
+// Peak sum of adjacent section turns, in degrees. Both poses have 41 points.
+double PeakTurn(TConstArrayView<FVector> Before,TConstArrayView<FVector> After);
+
 bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector Up,
-    double Limit, double Blend, double Swing, TArray<FVector>& Pose);
+    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended=false);
 
 // Called only inside CaptureBodyShiftState / RestoreBodyShiftState.
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);

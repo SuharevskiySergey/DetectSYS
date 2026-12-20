@@ -25,7 +25,8 @@ struct FStride
 };
 
 // Inverted pendulum preview with prescribed vertical motion, in cm and seconds.
-bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Supports,TArray<FVector>& Centers);
+bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Supports,TArray<FVector>& Centers,
+    FVector Outgoing=FVector::ZeroVector);
 inline FVector Acceleration(FVector A,FVector B,FVector C,double Before,double After)
 {
     return 2.*((C-B)/After-(B-A)/Before)/(Before+After);

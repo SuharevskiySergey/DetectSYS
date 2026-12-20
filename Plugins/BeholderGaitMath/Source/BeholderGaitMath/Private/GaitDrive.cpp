@@ -63,7 +63,8 @@ double FStride::Schedule(double Length,TArray<FSupport>& Supports) const
     return Speed;
 }
 
-bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Supports,TArray<FVector>& Centers)
+bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Supports,TArray<FVector>& Centers,
+    FVector Outgoing)
 {
     const int Last=Supports.Num()-1;
     if (Last<4 || Travel.Z!=0) return false;
@@ -77,10 +78,12 @@ bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Su
     // the upcoming support changes backwards into the current swing.
     const FVector Dir=Travel.GetSafeNormal();
     const FVector Tangent=FVector::VectorPlaneProject(Incoming.GetSafeNormal(),Dir)*Travel.Size();
+    const FVector ExitTangent=FVector::VectorPlaneProject(Outgoing,Dir)*Travel.Size();
     auto Reference=[&](int J)
     {
         const double T=double(J)/Last;
-        return Origin+Travel*T+Tangent*(T*(1.-T)*(1.-T))+FVector::UpVector*Supports[J].Rise;
+        return Origin+Travel*T+Tangent*(T*(1.-T)*(1.-T))-ExitTangent*(T*T*(1.-T))+
+            FVector::UpVector*Supports[J].Rise;
     };
     for (int J=1;J<Last;++J)
     {
@@ -88,11 +91,12 @@ bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Su
         const double A=S.Seconds,B=Supports[J+1].Seconds;
         const double H=Origin.Z+S.Rise-S.Point[0].Z;
         if (H<1. || !(A>0. && B>0.)) return false;
-        const FVector Acc=Acceleration(Reference(J-1),Reference(J),Reference(J+1),A,B);
+        const FVector Here=Reference(J);
+        const FVector Acc=Acceleration(Reference(J-1),Here,Reference(J+1),A,B);
         const double G=980.+Acc.Z;
         if (!(G>0.)) return false;
-        const FVector Desired=Reference(J)-FVector(Acc.X,Acc.Y,0.).GetClampedToMaxSize(300.)*(H/G);
-        if (S.Swing<0) S.Pressure=Reference(J);
+        const FVector Desired=Here-FVector(Acc.X,Acc.Y,0.).GetClampedToMaxSize(300.)*(H/G);
+        if (S.Swing<0) S.Pressure=Here;
         else if (!Project(S,Desired)) return false;
         const double L=2.*H/(G*A*(A+B)),R=2.*H/(G*B*(A+B));
         const double Inv=1./(1.+L+R-L*Upper[J-1]);

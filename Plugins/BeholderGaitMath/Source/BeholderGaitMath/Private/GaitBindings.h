@@ -18,15 +18,32 @@ T* ObjectField(UObject* Object, FName Name)
     return IsValid(Value) ? Cast<T>(Value) : nullptr;
 }
 
+// Array descriptor for one synchronous pass. Read the live array and
+// object references on each access; never retain this across ticks.
+struct FActorRefs
+{
+    UObject* Owner;
+    FArrayProperty* Property;
+    FObjectPropertyBase* Inner;
+    int32 Count;
+
+    FActorRefs(UObject* Object, FName Name, int32 Expected)
+        : Owner(Object), Property(Field<FArrayProperty>(Object, Name)),
+          Inner(Property ? CastField<FObjectPropertyBase>(Property->Inner) : nullptr), Count(Expected) {}
+
+    AActor* operator[](int32 Index) const
+    {
+        if (!Inner || !IsValid(Owner) || Index < 0 || Index >= Count) return nullptr;
+        FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
+        if (Array.Num() != Count) return nullptr;
+        auto* Item = Inner->GetObjectPropertyValue(Array.GetRawPtr(Index));
+        return IsValid(Item) ? Cast<AActor>(Item) : nullptr;
+    }
+};
+
 inline AActor* ActorAt(UObject* Object, FName Name, int32 Count, int32 Index)
 {
-    auto* P = Field<FArrayProperty>(Object, Name);
-    auto* Inner = P ? CastField<FObjectPropertyBase>(P->Inner) : nullptr;
-    if (!Inner || Index < 0 || Index >= Count) return nullptr;
-    FScriptArrayHelper Array(P, P->ContainerPtrToValuePtr<void>(Object));
-    if (Array.Num() != Count) return nullptr;
-    auto* Item = Inner->GetObjectPropertyValue(Array.GetRawPtr(Index));
-    return IsValid(Item) ? Cast<AActor>(Item) : nullptr;
+    return FActorRefs(Object, Name, Count)[Index];
 }
 
 inline bool Flag(UObject* Object, FName Name)

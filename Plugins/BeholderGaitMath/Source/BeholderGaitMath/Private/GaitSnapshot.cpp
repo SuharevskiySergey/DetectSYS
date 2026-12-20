@@ -64,10 +64,11 @@ bool UBeholderGaitMathLibrary::VerifyGaitSections(AActor* Driver, bool Applied)
     if (!MeshRef || !SensorRef || !Active || !Geometry.Holds<FTransform>() || !SensorGeometry.Holds<FTransform>() ||
         !Meshes.Read(0) || !Sensors.Read(0) || !Enabled.Read(0) || !Geometry.Read(0) || !SensorGeometry.Read(0)) return false;
     FSectionFields Fields;
+    const FActorRefs Captured(Driver,"ShiftSections",40),Current(Leg,"Sections",40);
     for (int I=0; I<40; ++I)
     {
-        auto* Part=ActorAt(Driver,"ShiftSections",40,I);
-        if (!Fields.Resolve(Part) || Part!=ActorAt(Leg,"Sections",40,I)) return false;
+        auto* Part=Captured[I];
+        if (!Fields.Resolve(Part) || Part!=Current[I]) return false;
         auto* Mesh=Fields.Mesh(Part);
         auto* Sensor=Fields.Sensor(Part);
         if (!Mesh || !Sensor || Mesh!=MeshRef->GetObjectPropertyValue(Meshes.Read(I)) ||
@@ -113,9 +114,10 @@ bool UBeholderGaitMathLibrary::CaptureGaitSections(AActor* Driver)
     // The caller clears ShiftSaved before capture and publishes it only on success.
     AActor* Seen[40];
     FSectionFields Fields;
+    const FActorRefs Current(Leg,"Sections",40);
     for (int32 I=0; I<40; ++I)
     {
-        auto* Part = ActorAt(Leg,"Sections",40,I);
+        auto* Part = Current[I];
         if (!Fields.Resolve(Part) || !Fields.Initialized->GetPropertyValue_InContainer(Part) ||
             !Part->IsA(SectionRef->PropertyClass)) return false;
         for (int32 J=0; J<I; ++J) if (Seen[J]==Part) return false;

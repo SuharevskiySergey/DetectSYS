@@ -34,6 +34,7 @@ struct FTraffic
     TMap<TWeakObjectPtr<UPrimitiveComponent>,FSeen> History;
     TArray<FObstacle> Moving;
     double Stamp=-1.;
+    double FrameSeconds=0.;
     uint32 Revision=0;
     void Observe(UWorld* World,FVector Center,const FCollisionQueryParams& Params);
 };

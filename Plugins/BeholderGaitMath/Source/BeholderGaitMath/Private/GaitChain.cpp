@@ -24,20 +24,25 @@ bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width)
 
     const FVector Axis = UKismetMathLibrary::Normal(P[Points - 1] - P[0]);
     bool Ordered = true;
+    double Length[Points - 1];
     for (int I = 1; I < Points; ++I)
-        if (((P[I] - P[I - 1]) | Axis) < 0) Ordered = false;
+    {
+        const FVector Link = P[I] - P[I - 1];
+        Length[I - 1] = Link.Size();
+        if ((Link | Axis) < 0) Ordered = false;
+    }
 
     for (int I = 0; I < Points - 2; ++I)
     {
         const FVector A = P[I], B = P[I + 1];
-        if (FVector::Distance(A, B) <= 1e-5) continue;
+        if (Length[I] <= 1e-5) continue;
         double Arc = 0;
         for (int J = I + 2; J < Points - 1; ++J)
         {
             const FVector C = P[J], D = P[J + 1];
             if (Ordered && ((C - B) | Axis) > Width + 0.0001) break;
-            Arc += FVector::Distance(P[J - 1], C);
-            if (FVector::Distance(B, C) >= Width + 50.001 || FVector::Distance(C, D) <= 1e-5) continue;
+            Arc += Length[J - 1];
+            if (Length[J] <= 1e-5 || FVector::Distance(B, C) >= Width + 50.001) continue;
             FVector X, Y;
             FMath::SegmentDistToSegmentSafe(A, B, C, D, X, Y);
             if (FVector::Distance(X, Y) < Width - 0.0001 &&
@@ -98,7 +103,7 @@ void UBeholderGaitMathLibrary::FitWalkingArch(const TArray<FVector>& Seed, const
 }
 
 bool GaitSurface::Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector Up,
-    double Limit, double Blend, double Swing, TArray<FVector>& Pose)
+    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended)
 {
     constexpr int Tip = Points-2;
     if (Seed.Num()!=Points || Shift.ContainsNaN() || Terminal.ContainsNaN() || Up.ContainsNaN() ||
@@ -129,6 +134,43 @@ bool GaitSurface::Arch(const TArray<FVector>& Seed, FVector Shift, FVector Termi
     Pose=Seed;
     Pose[Tip]=B;
     Pose.Last()=Seed.Last()-Shift;
+    if (Extended)
+    {
+        // Share the available length across links even near full reach.
+        // An equal-parameter cubic otherwise exhausts the middle links
+        // first and leaves excess slack on either side of the bend.
+        constexpr int N=128;
+        FVector Curve[N+1];
+        double Arc[N+1]={};
+        const double Slack=FMath::Clamp((Limit*Count-Span)/(.46*Span),0.,1.);
+        const double Tangent=.095+.75*Slack;
+        const double Fold=FMath::Clamp((.51-Span/(Limit*Count))/.28,0.,1.);
+        // When the eye folds under its own socket, turn outwards before
+        // doubling back. A tiny scaled arch can kink at the socket.
+        // A short but straight reach does not need a return loop. Avoid
+        // overshooting the eye and coming back through the previous links.
+        const double Straight=FMath::Clamp(((Start|Axis)/Span-.72)/.2,0.,1.);
+        const FVector ReachBow=FMath::Lerp(Bow*Height,
+            (Start/Span-End/Span*.55).GetSafeNormal()*FMath::Lerp(5.*Limit,.23*Span,Straight),Fold);
+        Curve[0]=A;
+        for (int I=1;I<=N;++I)
+        {
+            const double T=double(I)/N,U=1.-T;
+            Curve[I]=A+(B-A)*(T*T*(3.-2.*T))+(Start*U-End*T)*(T*U*Tangent)+
+                ReachBow*(16.*T*T*U*U*Slack);
+            Arc[I]=Arc[I-1]+(Curve[I]-Curve[I-1]).Size();
+        }
+        int Index=1;
+        for (int I=First+1;I<Tip;++I)
+        {
+            const double T=double(I-First)/Count,At=Arc[N]*T;
+            while (Index<N && Arc[Index]<At) ++Index;
+            const FVector Guide=FMath::Lerp(Curve[Index-1],Curve[Index],
+                (At-Arc[Index-1])/FMath::Max(UE_SMALL_NUMBER,Arc[Index]-Arc[Index-1]));
+            Pose[I]=FMath::Lerp(Seed[I]-Shift*(T*T*(3.-2.*T)),Guide,Blend);
+        }
+    }
+    else
     for (int I=First+1; I<Tip; ++I)
     {
         const double T=double(I-First)/Count, S=1.-T, H=T*T*(3.-2.*T);
@@ -154,6 +196,22 @@ bool GaitSurface::Arch(const TArray<FVector>& Seed, FVector Shift, FVector Termi
     return true;
 }
 
+double GaitSurface::PeakTurn(TConstArrayView<FVector> Before,TConstArrayView<FVector> After)
+{
+    check(Before.Num()==Points && After.Num()==Points);
+    double Peak=0.,Previous=0.;
+    for (int I=1;I<Points;++I)
+    {
+        const FVector A=Before[I]-Before[I-1],B=After[I]-After[I-1];
+        const double Product=A.Size()*B.Size();
+        if (Product<=0.) continue;
+        const double Angle=UKismetMathLibrary::DegAcos(FMath::Clamp((A|B)/Product,-1.,1.));
+        Peak=FMath::Max(Peak,Previous+Angle);
+        Previous=Angle;
+    }
+    return Peak;
+}
+
 void UBeholderGaitMathLibrary::EvaluateGaitSlice(const TArray<FVector>& Route, const TArray<FVector>& Pose,
     double Diameter, bool& Safe, double& Turn, TArray<FVector>& Pair)
 {
@@ -168,15 +226,6 @@ void UBeholderGaitMathLibrary::EvaluateGaitSlice(const TArray<FVector>& Route, c
     for (const FVector& P : Pair)
         if (P.ContainsNaN() || P.GetAbsMax() > 1e8) return;
 
-    double Previous = 0;
-    for (int I = 1; I < Points; ++I)
-    {
-        const FVector A = Pair[I] - Pair[I - 1], B = Pair[I + Points] - Pair[I + Points - 1];
-        const double Product = A.Size() * B.Size();
-        if (Product <= 0) continue;
-        const double Angle = UKismetMathLibrary::DegAcos(FMath::Clamp((A | B) / Product, -1., 1.));
-        Turn = FMath::Max(Turn, Previous + Angle);
-        Previous = Angle;
-    }
+    Turn = GaitSurface::PeakTurn(MakeConstArrayView(Pair.GetData(),Points),Pose);
     Safe = ClearSample(Pair, 0, Diameter) && ClearSample(Pair, 0.5, Diameter) && ClearSample(Pair, 1, Diameter);
 }

@@ -12,7 +12,108 @@ struct FWaypoint
     // Ground detour: retain the stance used to admit the corridor.
     // Zero for face transfers and routes without a prescribed footprint.
     double HalfSpan=0.;
+    // Tangent and curvature at the end of a ground stride. A straight
+    // has zero curvature, an unsmoothed corner requires a full stop.
+    FVector Tangent=FVector::ZeroVector;
+    double Curvature=0.;
+    double TargetSpan=0.;
 };
+
+// The search grid establishes clearance, not cadence. Replace collinear
+// cells with runs and trim adjacent runs by the same tangent distance.
+// Admit only arcs whose sampled footprints AND swept chords fit.
+template<class CanStand,class CanCross>
+void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
+    CanStand Stand,CanCross Cross)
+{
+    const FVector Up=FVector::UpVector;
+    TArray<FVector> Corners={Origin};
+    for (int I=Path.Num()-1;I>=0;--I)
+    {
+        const FVector P=Path[I].Point;
+        if (Corners.Num()>1 && ((P-Corners.Last()).GetSafeNormal()|
+            (Corners.Last()-Corners.Last(1)).GetSafeNormal())>.99999) Corners.Pop();
+        Corners.Add(P);
+    }
+    if (Corners.Num()<2) return;
+    // Where space permits, return to the travel line *before* the local
+    // exit. This leaves a straight for acceleration instead of a final kink.
+    const FVector Forward=(Corners.Last()-Origin).GetSafeNormal2D();
+    if (Corners.Num()>=5 && !Forward.IsZero())
+    {
+        const int N=Corners.Num();
+        const int Top=(Corners.Last()-Corners.Last(1)).Size()<75. ? N-3 : N-2;
+        const FVector A=Corners[Top-1],B=Corners[Top];
+        if (((B-A).GetSafeNormal()|Forward)>.99)
+        {
+            for (double Lead:{144.,112.,80.})
+            {
+                const FVector Return=Corners.Last()-Forward*Lead;
+                const FVector Turn=B-Forward*((B-Return)|Forward);
+                if (((Turn-A)|Forward)<80. || !Cross(A,Turn) || !Cross(Turn,Return) ||
+                    !Cross(Return,Corners.Last()) || !Stand(Turn,Up) || !Stand(Return,Up)) continue;
+                const FVector End=Corners.Last();
+                Corners.SetNum(Top);
+                Corners.Add(Turn);
+                Corners.Add(Return);
+                Corners.Add(End);
+                break;
+            }
+        }
+    }
+    TArray<FWaypoint> Curve;
+    FVector Here=Origin;
+    auto Append=[&](const FWaypoint& W)
+    {
+        if (!Cross(Here,W.Point) || !Stand(W.Point,Up)) return false;
+        Curve.Add(W);
+        Here=W.Point;
+        return true;
+    };
+    auto Run=[&](FVector To,FVector Tangent,double Curvature)
+    {
+        const FVector From=Here;
+        const double Length=(To-From).Size();
+        const int Count=FMath::CeilToInt(Length/48.);
+        for (int J=1;J<=Count;++J)
+            if (!Append({FMath::Lerp(From,To,double(J)/Count),Up,Width,Tangent,J==Count ? Curvature : 0.}))
+                return false;
+        return true;
+    };
+    for (int I=1;I+1<Corners.Num();++I)
+    {
+        const FVector P=Corners[I],A=P-Corners[I-1],B=Corners[I+1]-P;
+        const FVector In=A.GetSafeNormal(),Out=B.GetSafeNormal();
+        const double Angle=FMath::Acos(In|Out);
+        const FVector Axis=(In^Out).GetSafeNormal();
+        const double Trim=FMath::Min3(134.,A.Size()*(I==1 ? .75 : .46),
+            B.Size()*(I+2==Corners.Num() ? .72 : .46));
+        bool Rounded=false;
+        if (!Axis.IsZero() && Angle>.01 && Angle<2.95)
+        for (double Cut=Trim;Cut>=17.;Cut*=.73)
+        {
+            const double Radius=Cut/FMath::Tan(Angle*.5);
+            const FVector Start=P-In*Cut,Radial=(In^Axis)*Radius;
+            const int Count=FMath::Max(FMath::CeilToInt(Angle/.55),FMath::CeilToInt(Angle*Radius/42.));
+            const int Saved=Curve.Num();
+            const FVector Original=Here;
+            bool Fits=Run(Start,In,1./Radius);
+            for (int J=1;Fits && J<=Count;++J)
+            {
+                const FQuat Q(Axis,Angle*J/Count);
+                const FVector Point=J==Count ? P+Out*Cut : Start-Radial+Q.RotateVector(Radial);
+                Fits=Append({Point,Up,Width,Q.RotateVector(In),1./Radius});
+            }
+            if (Fits) { Rounded=true; break; }
+            Curve.SetNum(Saved,EAllowShrinking::No);
+            Here=Original;
+        }
+        if (!Rounded && !Run(P,Out,BIG_NUMBER)) return;
+    }
+    if (!Run(Corners.Last(),(Corners.Last()-Here).GetSafeNormal(),0.)) return;
+    Path.Reset();
+    for (int I=Curve.Num()-1;I>=0;--I) Path.Add(Curve[I]);
+}
 
 template<class CanStand,class CanCross>
 bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool GroundOnly,

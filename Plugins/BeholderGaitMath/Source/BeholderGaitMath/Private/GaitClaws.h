@@ -4,21 +4,35 @@
 
 namespace GaitClaws
 {
+inline FQuat Orbit(int I,double Degrees)
+{
+    static const FVector Axis[]={
+        {.50179313371,-.86498765943,-2.5552354e-8},
+        {-.99999992311,.00039215448,-2.0015829e-8},
+        {.49931056189,.86642308532,3.9200855e-8}};
+    return FQuat(Axis[I],FMath::DegreesToRadians(Degrees));
+}
+
 // BP_Lapa5_Head, in HeadMount space. The small transverse offsets of
 // the actual tetrahedron tips matter: equal angles do not give equal depths.
-inline FVector Tip(int I,double Degrees,double Scale)
+inline FVector Vertex(int I,int J,double Degrees,double Scale)
 {
     static const FVector Closed[]={
         {.054568918,.099432050,76.581801432},
         {.001023552,.006716370,76.581788043},
         {.023405356,.100352683,76.581793833}};
-    static const FVector Axis[]={
-        {.50179313371,-.86498765943,-2.5552354e-8},
-        {-.99999992311,.00039215448,-2.0015829e-8},
-        {.49931056189,.86642308532,3.9200855e-8}};
+    // Remaining HeadMount-space vertices of the three rigid tetrahedra,
+    // in rim, left, right order (tools/fixtures/lapa5_claw_vertices.json).
+    static const FVector Base[3][3]={
+        {{.000634,.000372,27.},{-18.969080,11.099977,27.000292},{-.014879,-21.573149,27.000293}},
+        {{0.,-.000728,27.},{18.751850,11.232912,27.000269},{-19.025961,11.247726,27.000340}},
+        {{-.000636,.000371,27.},{.001272,-21.572221,27.000289},{18.883473,11.192907,27.000288}}};
     const FVector Pivot(0.,.000004025,0.);
-    return (Pivot+FQuat(Axis[I],FMath::DegreesToRadians(Degrees)).RotateVector(Closed[I]-Pivot))*Scale;
+    const FVector P=J ? Base[I][J-1] : Closed[I];
+    return (Pivot+Orbit(I,Degrees).RotateVector(P-Pivot))*Scale;
 }
+
+inline FVector Tip(int I,double Degrees,double Scale) { return Vertex(I,0,Degrees,Scale); }
 
 // On the outward branch the radial reach grows as axial depth decreases.
 // Invert the actual orbit, not a nominal cone shared by the three bones.

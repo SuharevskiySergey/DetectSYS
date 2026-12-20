@@ -32,6 +32,10 @@ void FTraffic::Observe(UWorld* World,FVector Center,const FCollisionQueryParams&
 {
     const double Now=World->GetTimeSeconds();
     if (Stamp==Now) return;
+    const double DtFrame=Now-Stamp;
+    if (Stamp>=0. && DtFrame>0. && DtFrame<.6)
+        FrameSeconds=FrameSeconds>0. ? FMath::Lerp(FrameSeconds,DtFrame,DtFrame/(DtFrame+.15)) : DtFrame;
+    else FrameSeconds=World->GetDeltaSeconds();
     Stamp=Now;
     TArray<FOverlapResult> Hits;
     World->OverlapMultiByObjectType(Hits,Center,FQuat::Identity,FCollisionObjectQueryParams::AllObjects,

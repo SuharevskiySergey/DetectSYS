@@ -101,10 +101,11 @@ struct FLimbChange
         if (!Old || Old->Num()!=41) return false;
         Points = Next;
         FSectionFields Fields;
+        const FActorRefs Sections(Leg,"Sections",40);
         Changes.Reserve(40);
         for (int32 I=0; I<40; ++I)
         {
-            auto* Section = ActorAt(Leg,"Sections",40,I);
+            auto* Section = Sections[I];
             if (!Fields.Resolve(Section) || !Fields.Initialized->GetPropertyValue_InContainer(Section)) return false;
             const double Limit=Fields.Limit->GetPropertyValue_InContainer(Section);
             const double Width=Fields.Width->GetPropertyValue_InContainer(Section);
@@ -541,15 +542,20 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
     const double Width = Scalar(Leg,"RuntimeDiameter");
     if (!Skin || !Root || !Points || Points->Num()!=41 || !(Width>0) || !FMath::IsFinite(Width)) return false;
     TArray<FVector> Centers;
+    Centers.Reserve(Points->Num());
     for (const FVector& P : *Points)
     {
         if (P.ContainsNaN()) return false;
         if (Centers.IsEmpty() || (P-Centers.Last()).Size()>1.e-6) Centers.Add(P);
     }
     Skin->SetWorldTransform(Root->GetComponentTransform(),false,nullptr,ETeleportType::TeleportPhysics);
+    const FActorRefs Sections(Leg,"Sections",40);
+    FSectionFields Fields;
     for (int32 I=0; I<40; ++I)
     {
-        auto* Cylinder = ObjectField<USceneComponent>(ActorAt(Leg,"Sections",40,I),"Cylinder");
+        auto* Part=Sections[I];
+        if (!Fields.Resolve(Part)) return false;
+        auto* Cylinder=Fields.Mesh(Part);
         if (!Cylinder) return false;
         Cylinder->SetHiddenInGame(true,false);
     }
@@ -594,6 +600,7 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
     else
     {
         TArray<int32> Indices;
+        Indices.Reserve(96*(Centers.Num()-1));
         for (int32 I=0; I<Centers.Num()-1; ++I)
         for (int32 J=0; J<16; ++J)
         {

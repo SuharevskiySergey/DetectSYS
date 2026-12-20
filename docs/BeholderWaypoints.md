@@ -8,6 +8,516 @@ particular terminal face use `BeholderSurface` and point the target's
 local +Z away from the supporting material. A wall or ceiling still needs
 `BeholderPierce=<strength>` on its collision component.
 
+## Scattered supports and local timing (v34, UE 5.9)
+
+When the two tracks end and no new cross-section fits, `Traverse` can
+switch to `Scattered`. The scan runs in the travel frame. It groups
+ray hits by component, probes compact high points and long strips, and
+looks for a level exit with room to resume the normal stance. Bounds
+seed the probes; the planner does not look up actor labels or waypoints
+on the obstacle course. Each proposed foot has its own fitted head,
+three measured claw patches and a socket-relative reach check.
+
+`GaitScatter::Search` retains up to 192 states per layer, for at most
+112 transfers. A state records the four occupied sites, the last foot
+and the body pose. `Corridor` intersects the three-foot support region
+with the quadrangles before and after landing. It includes the old and
+new eye positions in the reach estimate. A long downward transfer can
+turn a forward socket toward the landing, crouch, then raise the shell
+for an eye passing underneath. Extra forward travel during a swing is
+limited by the measured support interval and the neighbouring steps.
+On this route `Arch` resamples the curve by arc length, reducing bow
+near full extension and turning outwards in a tight fold. The socket,
+terminal link, 41 points and individual link limits still apply.
+
+For contoured contacts each of the three calibrated tetrahedra is swept
+as a convex shape. The contact is projected onto the moving claw, then
+probed on the actual support component. The angle correction uses that
+material point's orbital displacement. A separate refinement rotates the
+whole head toward the measured contact plane if it reduces the spread of
+the three angles. This preserves the three radial planes. The verifier can
+reconstruct a non-apex contact from all four bone-local vertices.
+
+`Retiming` limits the local clock by the peak turn of adjacent links.
+Backward and forward passes spread braking and acceleration. A failed
+load or acceleration check reduces the rate on both sides of that sample;
+the planner then recomputes accelerations and checks loads again. The
+result still goes through lean preflight and live sweeps. A search hit
+alone never authorizes a step.
+
+The scatter scan is bounded to 23.5 m forward and 2.4 m on each side.
+It targets stationary supports with a visible upper surface and a level
+exit. It can miss small patches, disconnected regions of one component
+or a route requiring backtracking. The beam search is not exhaustive.
+
+### Fixed-step comparison
+
+Two isolated `-NullRHI -UseFixedTimeStep -FPS=8` runs on the same
+saved course, including the same 18 spheres, gave the following elapsed
+game seconds between the first observations at each X coordinate:
+
+| Window (cm) | v33c | v34k | Speed ratio |
+| --- | ---: | ---: | ---: |
+| 3200–11095 | 808.125 | 476.500 | 1.70 |
+| 6850–8100 | 155.500 | 80.750 | 1.93 |
+| 8580–9730 | 141.625 | 70.250 | 2.02 |
+| 10275–11090 | 153.875 | 64.625 | 2.38 |
+| 11095–13140 | stopped | 135.750 | — |
+| 3200–13660 | stopped | 629.000 | — |
+
+`Baseline34_placed_f0d88d00cc104a0eba5b4606084d3121` reproduced the
+v33c refusal at X=11098.51. `Crown34_placed_8f8498377ba4425ea78e02d94ff060ff`
+reached X=13660.11 with the command still active. At the last cylinder
+stance the largest within-foot difference between claw angles fell from
+13.19° to 0.24°. Across the scattered section this start used 13 sphere
+components and 41 transfers; the approach starting at X=8310 used 14 and
+42. The 8 Hz timing trace can skip the instant a toe crosses the thin
+hurdle, so the denser trace below checks contact coverage. These measurements are
+travel times, not rendered FPS.
+
+`Dense34_placed_a874284ad33745039db9776edb2c2d11` at fixed 20 Hz
+captured all 12 tips above the hurdle (minimum observed gap 5.63 cm).
+The order of all 768 swings and the last body position matched the 8 Hz
+run. The independent review checked 109,842 loaded claw observations in
+10,563 samples. Minimum observed rail margin was 3.87 cm, the local
+coplanar lid gap 2.10 mm and maximum contact error 0.00284 cm. The
+scattered section reached 237.37 cm between socket and head. Total
+elapsed time at 20 Hz was 528.10 game seconds; publication barriers at
+low tick rates affect elapsed time, so use the matched 8 Hz runs for
+the speed comparison.
+
+The focused comparison starts at X=8310 in PIE. The normal and shifted
+variants reached X=13660.11 in 243 transfers. In the shifted run, 13
+spheres moved by (+3, +9 or −6, +2) cm before planning and 10 of the
+moved spheres received contacts. In a separate
+loss test, disabling a loaded sphere during the swing of foot 4 produced
+result −4 at X=11414.46. The body pose, lower heads and 328 chain points
+held at the injection sample. The stance was invalidated.
+
+Separate isolated PIE instrumentation called the same convex sweep against
+a transient sphere. All 27 combinations (three claws × 26°, 54°, 71° ×
+apex, edge midpoint, face centroid) struck the expected component within
+0.000008 cm of the intended material point. This tests the rigid feature
+query. The 8 Hz course trace did not require a non-apex contact.
+
+### Timing a moving crossing
+
+The v34i `rush` fixture exposed a mismatch between planned link time and
+published poses. At X=3492 the body could wait clear of the crossing, but
+its front feet were already in the lane at X≈3597. The obstacle caught up
+and the command failed. A cycle must publish at least three poses per foot
+(curl, spread and touchdown), so the planner now checks a second arrival
+estimate using twelve measured frame intervals per cycle. `FTraffic`
+tracks this interval once per world observation. Before moving from a
+safe stance into one that cannot wait, `TimedCruise` checks the actual
+stride length and duration, allowing 80 ms for dispatch. The
+nominal check still applies; the slower estimate cannot turn a detected
+collision into permission to move. This is a local prediction, not a
+guarantee against a sudden reversal or an arbitrary frame stall. Scaling
+the entire travel clock a second time double-counted joint limits already
+included in the entry speed in v34j. It made the automatic runner miss
+the tested gap. The new estimate instead caps the sustained cruise speed.
+
+v34k passed the 15 crossing scenarios at fixed 80 Hz. With the same
+obstacle starting 520 cm ahead, the automatic gait accelerated and crossed
+1.41 s before the obstacle centre (`window`); manual pace 3 slowed and
+crossed 1.55 s after it (`manual`). Minimum sampled claw gaps were 47.11
+and 58.60 cm. At fixed 45 Hz the `rush` case slowed and crossed 1.71 s
+after the obstacle, with a minimum sampled claw gap of 84.48 cm.
+
+### Installed check (v34k)
+
+The UE 5.9 editor loaded the same DLL as the isolated tests. The archive
+`Saved/Crown34_a874284ad33745039db9776edb2c2d11` contains the source
+hashes, comparison, drivers, logs and reviews. The build passed 512 arch
+transitions, six load checks, 61 isolated scenarios, eight paired lean
+runs and the 30 Hz fast run. At walking pace the lean continued after
+24 of 24 sampled touchdowns.
+
+`Crown34_main_6beca7193aa54be9a8f757082c7e0b32` moved the start only in
+PIE. The main editor matched all 243 swings of the X=8310 reference,
+including 42 from paired cylinders through the spheres and rails to the
+road. It used 14 spheres and reached X=13660.11. The observer checked
+15,483 loaded claw positions, with a maximum error of 0.00242 cm.
+X=11095–13140 took 161.33 game seconds in this editor run. The observer
+stopped the active command at the test boundary, before the distant goal.
+PIE ended with no dirty packages. No level or Blueprint save was needed.
+
+## Shared work in the surface gait (v33c, UE 5.9)
+
+`Live` checks the command, pose and supports before advancing. `SupportsCurrent`
+probes the landing list and reuses a result for a goal or planted foot only
+when its actual contact patches match. A landing index alone is insufficient:
+it can refer to a different grade window. A new dispatch, a redirected route,
+a handoff or another commit after a pose publication requires fresh checks.
+`CommitChecked` sweeps the intervening transitions, then `Stance` checks the
+applied supports and loads. The preflight never substitutes for either.
+
+`FSweepBatch` owns temporary arrays and the last successful claw pose per
+foot for a synchronous sweep loop. Only a stationary claw with identical
+geometry can skip repeated rays. Movement, normal or penetration changes
+require new tests. The shell uses the plan's prebuilt object filter and
+ignored actors. Section array descriptors are resolved once per limb pass;
+the actor references are still read from the live arrays.
+
+The terrain profile now computes the grade height and pitch together.
+`PeakTurn` supplies the adjacent-section angular budget in the planner and
+the sweep. The body keeps its load, steering and slope orientation. During
+an overlap, `Recover` stages the incoming tilt and `Incline` composes it
+with the weighted new swing about the shell centre before compensating the
+four chains once. Before accepting the outgoing amplitude, preflight also
+checks the fallback with no tilt from the next foot: the residual alone can
+exceed the turn budget. The checked prefix stops before the overlap until
+the combined pose passes. The stationary four-foot return remains separate.
+
+Coalescing keeps the middle of a swing if the last published pose missed
+the curl interval (25–50% of travel). This matters even below 100 ms per
+update: a short beat can otherwise jump from a loaded tripod directly to
+the pre-landing spread. Unused time stays in the motion credit. At low
+frame rates there must be enough updates for curl, spread and touchdown.
+
+`Saved/Opt33_4f27d9552d6e47669d41380cbefb3e72/` contains the results,
+comparison, CSVs and drivers. In one standalone NullRHI fixed-60 Hz run per
+build, over X=3200–7300, the same 467 swings took 29.745 → 23.949 s of
+accumulated `surface_ms` (−19.5%; 9964 → 9968 active updates). Mean
+2.985 → 2.403 ms, p95 4.333 → 3.180 ms. This measures work in the gait
+timer, not rendered frame rate or travel time.
+
+The isolated build passed 512 arch transitions and six load cases. The
+61 PIE cases include the four pace checks at 60 Hz and 15 traffic cases.
+The placed course matched all 808 v32e swings to X=13662.48, with 93,879
+loaded tip checks and 2.10 mm minimum sampled local clearance. Eight more
+100 Hz paired runs checked lean (24/24 walking overshoots, five across
+cycles). The fast case at 60 Hz and an extra run at 30 Hz each recorded
+curl on 44/44 swings. v33a had rejected the initial residual turn at pose
+28; v33b had skipped the curl on slot 4 in a variable-rate run. Only v33c
+was installed. The main editor reopened without starting Play.
+
+## Touchdown and recovery (v32e, UE 5.9)
+
+`beholder.SwingLeanDegrees 4` now sets the additional **touchdown**
+angle for a full-duration swing. `beholder.SwingLeanSeconds 0.6` sets
+that duration. The same smooth duration factor as v31a applies, and
+zero degrees disables the effect. `SwingWeight` uses cubic segments
+through 0%, 65%, 90% and 100% at 0%, 50%, 80% and 100% of the swing.
+`Recover` continues to 105% at one fifth of the recovery interval
+(4.2° at the defaults, capped at 5°), then eases back to the base pose.
+This is a prescribed angular response about the shell centre.
+
+Recovery lasts up to half the swing duration, capped at 0.30 s and
+limited by available transfer time plus half the next swing. The
+incoming tilt fades as the next one takes over. At a cycle boundary
+`CarryLanding` starts the next plan at the exact accepted touchdown.
+If no checked continuation is available, a separately checked return
+uses 5–15 stationary transitions on four feet. A safety stop still
+holds the accepted pose. The ordinary swing retries at half, quarter
+and zero additional lean if required. Overlaps are swept again with
+the next swing, and execution rechecks every intervening transition.
+
+Forecast work accounts for these extra sweeps. A late traffic update
+can use up to 10 ms of additional preflight at handoff. If stopping
+would expose a rear tripod to crossing traffic, the planner can check
+a forward exit stride at nominal and delayed start times and require a
+safe stopping point. The body is checked against the plan and sockets
+against that measured body; this avoids multiplying a tiny rotation
+residual by the socket offset. The slope reviewer uses median pitch
+with all 12 tips on the corresponding face or pair of rails, since
+touchdown now deliberately includes extra pitch and roll.
+
+`Saved/Settle32_4b9d9500b7074b0aa4bad299b22cd671/`: 512 arch
+transitions, six load cases, 61 isolated PIE scenarios and eight paired
+100 Hz runs passed. The placed copy matched v31a's 808 swings through
+X=13662.48, with 93,891 loaded tip checks and a minimum measured local
+lid gap of 2.10 mm. In the paired runs 3 of 171 recorded swings needed
+reduced amplitude. At walking pace all 24 contacts showed continued
+lean after landing, including five cycle boundaries. The final stop
+measured 2.168° → 2.277° → 0° with 12 tips loaded. Short peaks may fall
+between frames. The installed editor closed during the focused PIE
+before the observer exported its data; no main-editor pass claimed.
+
+## Time-dependent swing lean (v31a, UE 5.9, superseded by v32e)
+
+`beholder.SwingLeanDegrees 4` sets the maximum **additional** angle
+(0 disables it, capped at 5°). `beholder.SwingLeanSeconds 0.6` sets the
+swing time for full amplitude. Values are sampled when preflight starts
+a new swing, so already planned steps retain their original settings.
+For duration D and elapsed time t, K = clamp(D / fullSeconds, 0, 1).
+The extra angle is `degrees * K² * (3 - 2K) * sin²(π t / D)`. D sums
+the final planned intervals through touchdown, including mechanical
+slowdowns. Editor stalls or waits for traffic do not increase it.
+
+`FPlan::PreflightNext` stages one swing in the existing incremental
+preflight, including ahead plans. `Incline` rotates about the shell
+centre toward the unloaded socket in the current body frame. It blends
+the inverse motion along each lower chain by arc length, retaining the
+socket attachment and world head poses. The touchdown pose is the
+original plan's. No additional lean is applied during deployment or
+opening. If a trial violates a limit or sweep, retry the whole swing at
+half, then quarter amplitude, then check the original motion. No time
+is added to the planned step. Commit still rechecks all transitions.
+The slope reviewer measures terrain alignment with 12 loaded tips.
+
+`Saved/Lean31_6c2a89f3330c4edb9e11b15d45598950/` records 512 arch
+transitions, six load cases and 61 passing isolated PIE scenarios.
+The placed run matched the previous 808-swing order through X=13662.48.
+Eight additional fixed-tick PIE runs paired 0° and 4° in each mode.
+`leanComparison.json` and `leanPeaks.txt` record 172 planned swings,
+including one half-amplitude retry. Median sampled extra peaks were
+1.668°, 0.292°, 0.084° and 0.082° in pace order. These are measurements
+on the short straight fixtures, not fixed amplitudes for each mode.
+
+Installed `Lean31_main_cd6076f2c1964905b4025f19e8496128` followed the
+same 266 swings from the PIE-only start X=8700 through X=13662.48.
+26,949 loaded digit checks; minimum local lid gap 2.10 mm. Matching
+2,515 observations to v30g by position, slot and cursor gave a 4.00°
+extra peak on the single cylinder, less than 0.00001° difference in
+four-foot stance and less than 0.00001 cm head position difference.
+
+## Narrow and curved supports (v30g, UE 5.9)
+
+`FPlan::Traverse` can also start from a level approach when independent
+foothold planning fails before committing a route. If the cross-section
+has no conventional deck or paired flat tracks, it searches for two
+usable lanes on the sampled collision surface. Both front and rear feet
+must fit on their respective lanes. The planner uses no actor labels or
+cylinder parameters. It looks 70 cm past the detected edge and traces
+back to account for staggered ends. It can narrow the stance on the
+outgoing deck before the first foot leaves it.
+
+`FitGround` tries successive eye heights. For a curved landing,
+`FitClaws` corrects the angle on each spherical orbit against that tip's
+local tangent, tracing again after each correction. The three actual
+hits define the foot centroid. The swing reserves clearance over the
+intervening terrain for the curled claws. A socket-side bias keeps the
+arch from flipping as the foot moves under its socket.
+
+`GaitTerrain::SupportBand` intersects the lateral ranges for three
+loaded feet and the adjacent four-foot stance at each transfer.
+`Distribute` projects along effective gravity, reserves pressure for the
+least favourable normal of each tripod and distributes the remainder
+over feasible triangles. `Balance` checks net force, moment, minimum
+pressure and friction (0.65) including each digit. Full pose preflight
+and live contact checks still apply.
+
+This is a bounded search, not arbitrary mesh traversal. The additional
+lane search uses centres 32–210 cm apart, centre normal Z ≥ 0.92,
+height mismatch ≤ 7 cm and similar longitudinal slopes. It ranks one
+pair per cross-section. A viable route may be missed on a tight turn,
+rapidly varying profile or if a different candidate was needed.
+
+### Verification
+
+`Saved/Field30_0852b3d7d6aa44818c97a3e11c474ea0/` contains the build
+log, source hashes, drivers, `results.json` and `observations.json`.
+512 arch transitions, six load cases and 61 isolated PIE scenarios passed.
+
+* The copied level from the normal start reached X=13662.48 with 808
+  observed swings without consecutive repeats. The independent reviewer
+  checks the finite barrel surfaces, all-12 and mixed support states,
+  then the rail and road landings. The placed run used NullRHI at a
+  fixed 125 ms game tick.
+* The crossing also passed with a 98 cm round beam, a wider ellipse,
+  lateral offsets and an 88 cm flat beam. A separate level approach
+  crossed a single round beam without a ramp. An 18 cm beam produced
+  a refusal on the deck with 12 loaded tips. Removing the single support
+  or one of the pair in motion triggered the loss guards.
+* Installed `Field30_main_b52b6ee2039d4a8493d76736b955d41b` used the
+  PIE-only (8700, 90) start described below. Its 266 swings matched the
+  suffix of the copied run through X=13662.48. Across 26,769 loaded tip
+  checks the minimum sampled local lid gap was 2.10 mm. Maximum lateral
+  tip span changed from 210.49 cm on the deck to 65.86 cm on the single
+  cylinder. The largest angle difference within a loaded tripod on
+  curved supports was 13.21°. Minimum rail edge margin was 3.70 cm.
+* X=10500–11800 took 258 game seconds (about 5 cm/s). X advanced at
+  every observation there, with a median tick of 0.333 s in the
+  background editor. This does not establish uninterrupted rendered
+  motion, target cruise speed or completion of the distant goal.
+
+## Long grades and narrow decks (v29c, UE 5.9)
+
+`FPlan::Traverse` handles a sustained longitudinal slope. It traces a
+bounded distance from the current stance, following the measured plane
+instead of casting down from a ceiling fixed at the road elevation. At
+a break it samples the cross-section ahead for a continuous deck or two
+separate tracks. Their centres and widths determine the lateral shift
+and stance. A narrow track may need a smaller triangle: the eye moves
+up along the contact normal and `FitClaws` solves the same three
+spherical orbits again. A centre hit alone never qualifies a foot.
+
+Each planning window ends with four feet on one grade. The next uses
+the actual terminal pose, including pitch and the last foot to land.
+The longitudinal axis stays horizontal. This lets height accumulate
+over successive windows, including on a descent. Each window requires
+the normal load, chain, sweep and live contact checks before execution.
+An unsupported exit can still leave the creature holding a stance on
+the slope. The planner does not promise a route beyond its lookahead.
+
+The extended path is selected when the ascent is still on the same
+grade 400 cm beyond the first sample. Cross-sections are sampled every
+2 cm out to 440 cm on each side. The ordinary deck candidate needs a
+sampled width of at least 186 cm. Paired strips need at least 22 cm
+each, 124–216 cm between centres, similar slopes and at most 4 cm of
+height difference. These are candidate filters, not guarantees of fit.
+The upper limit on the length of an individual search is 26 m. On a
+long climb the next search starts early enough to approach an offset
+deck. A new window is not a new deployment.
+
+### Verification
+
+`Saved/Rise29_ec80586061b34157b49e017ee7cac1a5/` records the final
+build, scripts, hashes, observations and 52 isolated scenarios. Native
+checks passed 512 arch transitions and six load cases. The first build
+missed a rear approach station; the second reached the deck but the
+closing claws would strike the lip. The final path spaces the approach
+relative to the seam and reserves the curled tip reach over the lip.
+
+* On the copied level the normal approach reached the old stop at
+  X=8906.52, crossed `bp+Pawn12–15` and continued through X=12702.48.
+  There were 760 observed swings without a consecutive repeat and
+  73,296 loaded tip checks. The new route and grade cases used a fixed
+  125 ms game tick in NullRHI. These are not rendered speed tests.
+* The mirrored approach and a longer 20° ascent to a deck 1007.28 cm
+  above the road passed. The tall test ends on the deck. Removing the
+  deck or a rail during traversal held the body, heads, angles and all
+  328 points. Without the deck from the start the walker held on the
+  slope with 12 contacts.
+* Installed `Rise29_main_3ede15c952d34242b84f8704e0565755` used a
+  PIE-only start at (8700, 90), translating the host and four deployment
+  markers before deployment. It continued to X=12702.48 with 218
+  observed swings, 18,450 loaded tip checks and a minimum sampled local
+  lid gap of 2.10 mm. Pitch reached +20° and −10°. The tip span on the
+  250 cm deck was 210.49 cm; the smallest measured lateral margin on
+  either 26.56 cm rail was 3.74 cm. No stationary samples were observed
+  across the crest (X=9820–10300). The installed run was focused on
+  the new section; the earlier full approach was tested on the copy.
+  An earlier observer used an obsolete `bp+Pawn7` transform and exited
+  before recording any samples.
+
+## Detour speed verification (v28f, UE 5.9)
+
+See [Going around a wall](#going-around-a-wall-v21-search-v28-steering)
+for the steering, footprint and speed rules. The same isolated wall
+fixtures were run on both binaries. Times include the approach and exit
+over 680 cm of net progress; speeds are medians of straight cycle chords
+divided by elapsed game time, not the requested pace.
+
+| Automatic route | v27a time | v28f time | v27a straight | v28f straight |
+| --- | ---: | ---: | ---: | ---: |
+| Side | 44.46 s | 10.59 s | 30.0 cm/s | 181.3 cm/s |
+| Mirror | 44.48 s | 11.28 s | 30.0 cm/s | 184.8 cm/s |
+
+The largest change between consecutive cycle headings dropped from 90°
+to 30°. In both directions the stance was already narrower than 220 cm
+about 155 cm before the wall. It stayed at 194.49 cm across the wall and
+recovered to 244.49 cm. The moving-wall case rerouted and the sealed
+passage stopped at the start. The four requested modes gave straight
+medians of 30.0, 99.9, 184.0 and 189.5 cm/s on the short side fixture.
+The fastest setting did not sustain 350 cm/s.
+
+The isolated placed level took 44.28 → 11.14 s in the X=6120–6720
+observation window. Between the exact detour endpoints X=6125.72 and
+6725.72 the change was 43.33 → 9.93 s. The final three cycles averaged
+89.6, 120.9 and 173.8 cm/s respectively. The installed editor in the
+background had a median tick of 333 ms, versus ~18 ms in the isolated
+window. Its window time was 131.33 → 120.33 s. The gait retains visible
+swing and open-before-load poses even at this low tick rate. The faster
+measurement is from NullRHI, not a rendered frame-rate benchmark.
+
+`Saved/Bend28_83c02a5be2394bfba913206202d04712/` records 50 final
+isolated cases including the four manual passes and 15 traffic cases.
+Native checks passed 512 arch transitions and six load cases. Installed
+`Bend28_main_ef47b110761c4188b2125484f45d1c81` matched all 550 swings
+through X=8852.27, with no consecutive repeat, 24,261 loaded tip checks,
+minimum observed wall clearances of 22.69 cm (tips) and 72.40 cm (shell)
+and a minimum local lid gap of 2.10 mm.
+
+## Independent footholds (v27a, UE 5.9)
+
+The ordinary navigation request detects missing ground under either leading
+lane before a horizontal ray can see a wall. `FPlan::Footholds` samples a
+6 cm grid up to 54 cm either side of each track. Each candidate needs a
+three-tip fit and eye clearance. Extra material beyond the toes improves
+its score. `GaitFootholds.h` selects a path per socket including the exit,
+then interleaves the paths with a bounded search (96 states per layer).
+Foot indices in that search are travel-relative; the solver maps back to
+the original socket IDs, including the previous landing across commands.
+
+`Synchronize` uses the actual three remaining contacts for each transfer.
+It anticipates lift-off with a lateral shift, pitch and roll, and feeds
+the planned load shares, reach and phase speed into the arch. Dynamic
+reaction, section and collision checks still gate execution. On level
+cruise the bend responds to smoothed reactions and reach at the chosen
+pace. The four pace fixtures measured median chord distances of
+29.59/29.38/28.99/28.87 cm respectively.
+
+The rolling forecast now looks up to four cycles ahead. It budgets the
+outstanding sweeps over the available approach time and slows the final
+approach to a climb. The whole crossing must pass before starting it.
+The time from the first sample of each terrain segment to its first
+advancing cursor on the isolated placed level was 15/17/21 ms, compared
+with 486/102/5407 ms on v26b. All three advanced on the next observation
+in the main editor (~333 ms between samples). Route generation is still
+synchronous. These timings measure entry waits, not rendered frame times
+or a guarantee of continuous motion under every workload.
+
+### Readiness and limits
+
+| Isolated 350 cm gap fixture | Patches used | Horizontal steps onto patches | Max lateral correction |
+| --- | ---: | ---: | ---: |
+| Staggered stones | 7/8 | 85.9–103.6 cm | 12 cm |
+| Broken, including recessed supports | 8/8 | 78–96 cm | 18 cm |
+| 44 cm wide ledges | 7/8 | 99.0–132.1 cm | 24 cm |
+| Opposing pitches and rolls | 7/8 | 78.9–102.7 cm | 12 cm |
+
+All four reached the level exit. `tools/review_beholder_surface.py`
+checks measured loaded tips against each finite patch, transfer motion,
+reaction balance and step order. No stationary intervals were observed
+during these swings. Removing a planned stone held the pose; an empty
+gap stopped on the near bank. These are temporary PIE fixtures. The
+first fixture driver had an early vector-helper and injection setup
+error. The original wide broken layout reached the goal but did not
+force lateral correction; shifting one patch by 33 cm exercised that
+requirement in the final fixture.
+
+This is a local search for broken ground from an aligned level stance
+with a level run-out. It scans up to 960 cm from the edge, accepts
+surface normals with Z ≥ 0.9, and limits candidate links to 150 cm in
+3D and 58 cm of height change. Continuous terraces and connected
+inclines retain their station planner. A missing valid path can stop
+navigation. The search is bounded and does not guarantee every feasible
+crossing will be found.
+
+`Saved/Free27_1f58c6ada7ae4f178e4866433cf0af4e/` contains the isolated
+drivers, logs, hashes, `results.json` and `observations.json`. 42 final
+isolated cases passed, including 15 traffic cases, along with 512 native
+arch transitions and six load cases. Installed
+`Free27_main_217d2672ce394db29b5a23cf86c4e320` matched all 562 swings
+through X=8852.27, with 25,605 loaded tip observations and a minimum
+sampled local lid gap of 2.10 mm. The far goal remains beyond this check.
+
+## Straight-line leg bow (v26b, UE 5.9)
+
+`FPlan::Cycle` requests a 14 cm upward bow for the telescopic straight
+cruise profile. `FWave` distributes the quartic rise over the 38 interior
+links before contraction, then compensates for their full vector response
+to preserve the eye endpoint. The incoming shape blends out over a cycle.
+The extra bow is omitted for crouching, narrow stances, waypoint turns,
+step clearance and heading changes with a direction dot product ≤0.995.
+Applying the same rise after contraction in v26a slowed the fast modes.
+
+The median distance from point 20 to the line through points 1 and 39
+on the four flat pace fixtures rose from 21.86–22.31 to 28.79–29.50 cm.
+Elapsed game times differed by less than 3% per fixture. These short
+tests include starting and braking. Baseline v25d `1c588c0418314be9928d9b36f8943e0e`;
+v26b `17052d1452a24f79b30f97a7f0d188e1`, `fd746f3cceb1455e81452336f7c432d7`
+and placed `54a45750a7d5467190a6c4b6e397de5f`: 25 isolated PIE passes,
+512 arch transitions and six load cases. With permission the four
+shortened and repositioned plates (8–11) were saved before staging.
+Installed `Bow26_main_6f0eccd9df86421f840420330da6f974` reached X=8852.27
+and matched all 558 swings in order. The sampled straight sections measured
+28.93 cm in the main editor. Scripts and results:
+`Saved/Bow26_54a45750a7d5467190a6c4b6e397de5f/`.
+
 ## Connected inclines (v25d, UE 5.9)
 
 At X=6871.27 the earlier demo stopped with navigator result −4. The
@@ -198,7 +708,7 @@ are admission bounds, not guarantees of passage. The target must leave
 room to finish the descent. This does not solve arbitrary terrain or
 a second ramp attached at the top.
 
-## Going around a wall (v21)
+## Going around a wall (v21 search, v28 steering)
 
 The regular long-step navigator can take a ground detour when a wall
 blocks the body and neither a crossing nor a crouch fits. It looks for
@@ -216,15 +726,34 @@ penalty discourages alternating between grid axes on the return path.
 The chosen width travels with the waypoints. Turning does not rotate the
 footprint independently of the body.
 
-Each ground cycle advances at most 40 cm and corrects each foot toward
-its new offset by at most 20 cm in addition to travel. The last two
-waypoints try to restore the wide stance. Actual tip probes, the usual
-chain, collision and load checks, and the last-landing guard still apply.
+The 40 cm cells now describe the free corridor, not the cadence.
+`RoundGroundPath` joins collinear cells, trims the adjacent runs at
+corners and tries tangent arcs of decreasing radius. Each chord needs
+clearance for the compact footprint, and its endpoint needs support.
+If a corner cannot be rounded, the speed plan brakes there. On an open
+exit the route rejoins the original line early to leave room to accelerate.
+`Preview` blends the entry and exit tangents into its reference curve
+before solving for body positions and support pressure.
+
+The ground planner also sweeps the 105 cm footprint. It narrows the
+stance before the first tight edge, stays compact through the last one,
+then opens out on the clear stretch. Each foot can correct its offset by
+at most 20 cm in addition to travel. Actual tip probes, chain, collision
+and load checks, and the last-landing guard still apply.
 If the next edge cannot be prepared, the planner can reject its first
 direction and run one new search from the supported stance to the same
 exit. A failed live swing does not trigger a mid-air change of route.
-This detour gait requires locally level ground and caps requested speed
-at 55 cm/s. The bounded search can miss feasible paths.
+Ground detours and approach corrections now use the selected pace
+(automatic cruise target 200 cm/s). Each bend adds a speed bound
+`sqrt(210 * radius_cm)` to the braking envelope using the remaining
+path length and 300 cm/s² deceleration. The terminal bound includes
+aligned travel beyond the local exit up to the commanded stopping range.
+The next open-road cycle can be previewed before the final touchdown.
+If link rotation stretches a telescopic cycle, the planner can compare
+it with a conventional arch. The target speed is not guaranteed: turns,
+stance changes, joint limits, safe landings and frame time still matter.
+This detour gait requires locally level ground. The bounded search can
+miss feasible paths.
 
 ## Rolling footholds and consecutive obstacles (v20)
 
