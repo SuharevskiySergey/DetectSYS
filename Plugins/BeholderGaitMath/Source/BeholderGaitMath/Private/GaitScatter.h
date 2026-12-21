@@ -10,6 +10,7 @@ struct FSite
 {
     FVector P,Head[4];
     int Anchor[4]={-1,-1,-1,-1};
+    double Risk[4]={};
 };
 
 struct FTransfer
@@ -91,14 +92,14 @@ inline double Corridor(const FSite* const Feet[4],const FSite& To,int K,double F
 // Each move advances one cursor through measured patches. A patch can
 // be reused after a different foot leaves it, but never double-booked.
 inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],double Reach,
-    TArray<FTransfer>& Path)
+    TArray<FTransfer>& Path,double SwingSpeed)
 {
     struct FNode
     {
         int Index[4]={0,1,2,3};
         int Parent=-1;
         FTransfer Move;
-        double Cost=0.,Score=0.;
+        double Cost=0.,Score=0.,Seconds=0.;
     };
     TArray<FNode> Nodes;
     Nodes.AddDefaulted();
@@ -106,7 +107,9 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
     int Begin=0;
     const int End=Sites.Num()-4;
     if (End<5 || End>240) return false;
-    for (int Depth=0;Depth<112;++Depth)
+    int Winner=-1,FinishDepth=111,Options=0;
+    double Best=BIG_NUMBER;
+    for (int Depth=0;Depth<=FinishDepth;++Depth)
     {
         TArray<FNode> Layer;
         TMap<uint64,int> Seen;
@@ -122,9 +125,16 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
             }
             if (Done)
             {
-                for (int I=J;I>0;I=Nodes[I].Parent) Path.Insert(Nodes[I].Move,0);
-                return true;
+                // Arriving in fewer swings can require longer reaches and
+                // a larger weight shift. Compare complete alternatives in
+                // seconds, charging for tight support bands and extension.
+                ++Options;
+                const double Cost=Prev.Seconds+.12*Prev.Cost;
+                if (Cost<Best) { Best=Cost; Winner=J; }
+                FinishDepth=FMath::Min(FinishDepth,Depth+2);
+                continue;
             }
+            if (Depth==FinishDepth || Prev.Seconds+.12*Prev.Cost>=Best) continue;
             for (int K=0;K<4;++K)
             {
                 if (K==Prev.Move.Foot || Prev.Index[K]>=End) continue;
@@ -148,13 +158,26 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
                     const double Effort=Corridor(Feet,To,K,Prev.Move.Center.X,Roots,Reach,Next.Move);
                     if (Effort==BIG_NUMBER) continue;
                     const FVector Shift=Next.Move.Center-Prev.Move.Center;
-                    Next.Cost+=1.5+Effort+FMath::Square((Span-156.)/117.)+
+                    const double Transfer=Shift.Size();
+                    // Compare the three feet that would actually carry
+                    // the swing. A marginal digit matters most on the
+                    // heavily loaded side of the support triangle.
+                    const int A=K^1,B=K^2,C=K^3;
+                    const FVector2D U(Feet[B]->P-Feet[A]->P),V(Feet[C]->P-Feet[A]->P);
+                    const FVector2D W(Next.Move.Center-Feet[A]->P);
+                    const double Det=U^V;
+                    if (FMath::Abs(Det)<.01) continue;
+                    const double WB=(W^V)/Det,WC=(U^W)/Det,WA=1.-WB-WC;
+                    const double Risk=WA*Feet[A]->Risk[A]+WB*Feet[B]->Risk[B]+WC*Feet[C]->Risk[C];
+                    Next.Seconds+=(D.Size2D()+FMath::Abs(D.Z)+38.)/SwingSpeed+
+                        FMath::Max3(.38,Transfer/65.,FMath::Sqrt(Transfer/32.));
+                    Next.Cost+=1.5+Effort+.45*Risk+.15*To.Risk[K]+FMath::Square((Span-156.)/117.)+
                         FMath::Square(Across.X/140.)+FMath::Square((FMath::Abs(Across.Y)-155.)/115.)+
-                        FMath::Square(D.Y/92.)+D.Size()/125.+Shift.Size()/85.;
+                        FMath::Square(D.Y/92.)+D.Size()/125.+Transfer/85.;
                     uint64 Key=K;
                     double Progress=0.;
                     for (int M:Next.Index) { Key=(Key<<8)|M; Progress+=Sites[M].P.X; }
-                    Next.Score=Next.Cost-.066*Progress;
+                    Next.Score=Next.Cost+.6*Next.Seconds-.071*Progress;
                     if (int* Existing=Seen.Find(Key))
                     {
                         if (Next.Score<Layer[*Existing].Score) Layer[*Existing]=Next;
@@ -165,6 +188,7 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
         }
         if (Layer.IsEmpty())
         {
+            if (Winner>=0) break;
             UE_LOG(LogTemp,Warning,TEXT("Scatter exhausted depth %d after %s"),Depth,*Nodes[Begin].Move.Center.ToString());
             return false;
         }
@@ -172,6 +196,11 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
         Begin=Nodes.Num();
         Nodes.Append(Layer.GetData(),FMath::Min(192,Layer.Num()));
     }
-    return false;
+    if (Winner<0) return false;
+    Path.Reset();
+    for (int I=Winner;I>0;I=Nodes[I].Parent) Path.Insert(Nodes[I].Move,0);
+    UE_LOG(LogTemp,Display,TEXT("Scatter compared %d finishes, nominal %.2fs penalty %.2f"),
+        Options,Nodes[Winner].Seconds,.12*Nodes[Winner].Cost);
+    return true;
 }
 }

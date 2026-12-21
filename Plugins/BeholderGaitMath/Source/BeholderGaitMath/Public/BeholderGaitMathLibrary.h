@@ -13,13 +13,18 @@ class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
-    /** Initial extension from the sockets: -1 refused, 0 deploying, 1 planted. */
+    /** Auto-plant from the current sockets: -1 refused, 0 deploying, 1 planted.
+     *  Goals is retained for existing Blueprint pins; world markers are ignored. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static int32 AdvanceGaitDeployment(AActor* Controller, AActor* Body, const TArray<AActor*>& Goals);
 
     /** Navigator phase 0: -1 refused, 0 ordinary navigation, 1 working, 2 segment, 3 at goal. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static int32 AdvanceSurfaceGait(AActor* Navigator, AActor* Body, AActor* Goal);
+
+    /** Velocity impulse (world cm/s). False if there is no safe recovery window. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool PushGaitBody(AActor* Body, FVector DeltaVelocity);
 
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static void EndSurfaceGait(AActor* Navigator);
@@ -32,7 +37,11 @@ public:
     static void SurfaceContacts(AActor* Body, TArray<FVector>& Contacts, TArray<FVector>& Normals,
         TArray<FVector>& Reactions, int32& MovingSlot, int32& Cursor);
 
-    /** Three loaded surface points per planted lower limb, in claw order. */
+    /** Driver slots moving together in the current beat; empty in stance. */
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static TArray<int32> SwingSlots(AActor* Body);
+
+    /** Three loaded surface points per planted limb, in claw order. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static void ClawContacts(AActor* Body, TArray<int32>& Slots, TArray<FVector>& Points,
         TArray<FVector>& Normals, TArray<FVector>& Forces);

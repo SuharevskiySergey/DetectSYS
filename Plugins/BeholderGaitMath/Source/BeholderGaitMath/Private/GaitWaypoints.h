@@ -117,7 +117,7 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
 
 template<class CanStand,class CanCross>
 bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool GroundOnly,
-    CanStand Stand,CanCross Cross,TArray<FWaypoint>& Path)
+    CanStand Stand,CanCross Cross,TArray<FWaypoint>& Path,TConstArrayView<FVector> Faces={})
 {
     constexpr double Cell=40.;
     const FVector Axes[]={FVector::UpVector,FVector::ForwardVector,-FVector::ForwardVector,
@@ -172,6 +172,20 @@ bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool Ground
                 Visit(A.Point+Axis*Cell,A.Normal,Cell);
             if (!GroundOnly && (Axis|A.Normal)>-.01 && (Axis|A.Normal)<.999)
                 Visit(A.Point,Axis,65.);
+        }
+        if (!GroundOnly)
+        {
+            for (const FVector& N:Faces)
+                if ((N|A.Normal)>-.01 && (N|A.Normal)<.999) Visit(A.Point,N,65.);
+            // A rotated wall may have no horizontal tangent in the
+            // cardinal lattice. Follow its own tangent basis instead.
+            if (A.Normal.GetAbsMax()<.999)
+            {
+                FVector U,V;
+                A.Normal.FindBestAxisVectors(U,V);
+                for (const FVector& Axis:{U,-U,V,-V})
+                    Visit(A.Point+Axis*Cell,A.Normal,Cell);
+            }
         }
         if (!GroundOnly && !FinishNormal.IsZero() &&
             (FinishNormal|A.Normal)>-.01 && (FinishNormal|A.Normal)<.999)

@@ -14,6 +14,10 @@ struct FSectionArray
 {
     FArrayProperty* Property;
     UObject* Owner;
+    // Reflection and array bounds are established on the first access.
+    // No Blueprint call or resize of this array occurs inside either loop.
+    mutable uint8* Data=nullptr;
+    mutable int32 Stride=0;
 
     FSectionArray(UObject* InOwner, FName Name)
         : Property(Field<FArrayProperty>(InOwner, Name)), Owner(InOwner) {}
@@ -31,16 +35,27 @@ struct FSectionArray
 
     void* Slot(int32 Index) const
     {
-        FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
-        if (!Index) Array.Resize(40);
-        return Array.GetRawPtr(Index);
+        if (!Index)
+        {
+            FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
+            Array.Resize(40);
+            Data=Array.GetRawPtr(0);
+            Stride=Property->Inner->GetSize();
+        }
+        return Data+Index*Stride;
     }
 
     const void* Read(int32 Index) const
     {
         if (!Property) return nullptr;
-        FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
-        return Array.Num()==40 ? Array.GetRawPtr(Index) : nullptr;
+        if (!Data)
+        {
+            FScriptArrayHelper Array(Property, Property->ContainerPtrToValuePtr<void>(Owner));
+            if (Array.Num()!=40) return nullptr;
+            Data=Array.GetRawPtr(0);
+            Stride=Property->Inner->GetSize();
+        }
+        return Data+Index*Stride;
     }
 };
 

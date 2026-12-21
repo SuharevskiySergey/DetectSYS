@@ -23,24 +23,28 @@ bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width)
         P[I] = UKismetMathLibrary::VLerp(Pair[I], Pair[I + Points], Alpha);
 
     const FVector Axis = UKismetMathLibrary::Normal(P[Points - 1] - P[0]);
-    bool Ordered = true;
+    // A folded terminal link need not disqualify the whole projected
+    // broad phase. Bound every later segment by its lowest endpoint.
+    double Suffix[Points];
+    Suffix[Points-1] = (P[Points-1]-P[0]) | Axis;
     double Length[Points - 1];
-    for (int I = 1; I < Points; ++I)
+    for (int I = Points - 1; I > 0; --I)
     {
         const FVector Link = P[I] - P[I - 1];
         Length[I - 1] = Link.Size();
-        if ((Link | Axis) < 0) Ordered = false;
+        Suffix[I-1] = FMath::Min(Suffix[I], (P[I-1]-P[0]) | Axis);
     }
 
     for (int I = 0; I < Points - 2; ++I)
     {
         const FVector A = P[I], B = P[I + 1];
         if (Length[I] <= 1e-5) continue;
+        const double Far = FMath::Max((A-P[0]) | Axis, (B-P[0]) | Axis);
         double Arc = 0;
         for (int J = I + 2; J < Points - 1; ++J)
         {
             const FVector C = P[J], D = P[J + 1];
-            if (Ordered && ((C - B) | Axis) > Width + 0.0001) break;
+            if (Suffix[J] - Far > Width + 0.0001) break;
             Arc += Length[J - 1];
             if (Length[J] <= 1e-5 || FVector::Distance(B, C) >= Width + 50.001) continue;
             FVector X, Y;

@@ -5,6 +5,9 @@
 #include "BeholderEyeControl.generated.h"
 
 class UPointLightComponent;
+class UProceduralMeshComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UStaticMesh;
 
 UENUM(BlueprintType)
@@ -55,6 +58,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
     void SetAntimagic(bool Open, FVector Origin, FVector Direction);
 
+    /** Body-local faces: +X, -X, +Y, -Y, +Z, -Z. Opening is a fraction of full travel. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
+    bool SetMainEye(int32 Face, double Opening = 1.0);
+
+    UPROPERTY(BlueprintReadOnly, Transient, Category="Eyes") int32 MainEyeFace = -1;
+    UPROPERTY(BlueprintReadOnly, Transient, Category="Eyes") double MainEyeOpening = 0.;
+    UPROPERTY(BlueprintReadOnly, Transient, Category="Eyes") int32 RequestedFace = -1;
+    UPROPERTY(BlueprintReadOnly, Transient, Category="Eyes") double RequestedOpening = 0.;
+
     UFUNCTION(BlueprintPure, Category="Beholder|Eyes")
     int32 ChargingCount() const;
 
@@ -63,6 +75,7 @@ public:
 
     bool OwnsLid(AActor* Driver) const;
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Tick) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
     struct FWatch
@@ -78,6 +91,19 @@ private:
     FWatch Watches[8];
     UPROPERTY(Transient) TArray<FBeholderEyeState> Eyes;
     UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> MainEyeMesh;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Globe;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SocketSkin;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInterface> OriginalSkin;
+    FRandomStream GazeRandom;
+    FVector2D GazeFrom=FVector2D::ZeroVector, GazeTo=FVector2D::ZeroVector;
+    double GazeTime=0., GazeDuration=0., Fixation=.55;
+    void PlaceMainEye(int32 Face);
+    void LookAround(double Dt);
+    double ClosedAt = -1.;
+    void AdvanceMainEye(double Now, double Dt);
+    bool MainEyeCone(FVector& Origin, FVector& Axis) const;
+    bool ExternalCone = false;
     bool ConeOpen = false;
     FVector ConeOrigin = FVector::ZeroVector, ConeAxis = FVector::ZeroVector;
     bool Blocked(FVector Start, FVector End) const;

@@ -16,4 +16,9 @@ bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector 
 // Called only inside CaptureBodyShiftState / RestoreBodyShiftState.
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);
 void ForgetWorld(UWorld* World);
+FString Status(AActor* Body,AActor* Navigator);
+int32 DeployStand(AActor* Controller,AActor* Body);
+void ForgetStand(AActor* Body);
+bool ResolveLoads(FVector Center,const TArray<FVector>& Contacts,const TArray<FVector>& Normals,
+    const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions);
 }

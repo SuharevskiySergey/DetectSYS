@@ -200,6 +200,7 @@ int32 UBeholderEyeControl::ChargingCount() const
 
 void UBeholderEyeControl::SetAntimagic(bool Open, FVector Origin, FVector Direction)
 {
+    ExternalCone=true;
     ConeOpen=Open;
     ConeOrigin=Origin;
     ConeAxis=Direction.GetSafeNormal();
@@ -207,11 +208,12 @@ void UBeholderEyeControl::SetAntimagic(bool Open, FVector Origin, FVector Direct
 
 bool UBeholderEyeControl::Blocked(FVector Start, FVector End) const
 {
-    if (!ConeOpen) return false;
-    if (!ConeAxis.IsNormalized() || ConeOrigin.ContainsNaN()) return true;
+    FVector Origin=ConeOrigin,Axis=ConeAxis;
+    if (ExternalCone ? !ConeOpen : !MainEyeCone(Origin,Axis)) return false;
+    if (!Axis.IsNormalized() || Origin.ContainsNaN()) return true;
     // Clip to axial range, then maximize 2*z² - |P|² on the remaining segment.
-    const FVector P=Start-ConeOrigin, D=End-Start;
-    const double Z=P|ConeAxis, Dz=D|ConeAxis;
+    const FVector P=Start-Origin, D=End-Start;
+    const double Z=P|Axis, Dz=D|Axis;
     double L=0., H=1.;
     if (FMath::Abs(Dz)<1.e-9)
     {
@@ -326,6 +328,7 @@ void UBeholderEyeControl::TickComponent(float Dt,ELevelTick Type,FActorComponent
 {
     Super::TickComponent(Dt,Type,Tick);
     const double Now=GetWorld()->GetTimeSeconds();
+    AdvanceMainEye(Now,Dt);
     for (int Slot=1; Slot<8; Slot+=2)
     {
         auto& Watch=Watches[Slot];

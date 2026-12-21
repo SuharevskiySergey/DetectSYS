@@ -120,7 +120,7 @@ def bypass_motion(rows):
 
 def swing_motion(rows):
     """Use elapsed game time; unchanged samples count even if the cursor stalled."""
-    elapsed = still = travel = backwards = longest = hold = 0.
+    elapsed = still = slow = travel = backwards = longest = hold = 0.
     active = set()
     for a, b in zip(rows, rows[1:]):
         dt = b["t"] - a["t"]
@@ -131,6 +131,8 @@ def swing_motion(rows):
         elapsed += dt
         distance = math.dist(a["pos"], b["pos"])
         travel += distance
+        if distance < dt:  # below 1 cm/s, including near-static descents
+            slow += dt
         backwards += max(0., a["pos"][0]-b["pos"][0])
         if distance < .00001:
             still += dt
@@ -140,8 +142,59 @@ def swing_motion(rows):
             hold = 0.
     if not elapsed or active != {0, 2, 4, 6}:
         raise ValueError("Incomplete swing motion trace")
-    return dict(seconds=elapsed, stationaryPct=100.*still/elapsed, longestHold=longest,
+    return dict(seconds=elapsed, stationaryPct=100.*still/elapsed, slowSeconds=slow, longestHold=longest,
                 travelCm=travel, reverseXCm=backwards)
+
+
+def terrain_dynamics(rows):
+    """Compare complete terrain segments sampled at the same fixed game rate."""
+    dt = rows[1]["t"]-rows[0]["t"]
+    if dt <= 0 or any(abs(b["t"]-a["t"]-dt) > 1.e-5 for a, b in zip(rows, rows[1:])):
+        raise ValueError("Expected uniformly sampled terrain poses")
+    tilt, jerk, velocity = [], [], []
+    arrival, release, leads = [], [], []
+    slow = lateral = 0.
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        # Acceleration is the inertial load preview, whereas position
+        # and up are the published body transform, including suspension.
+        jerk.append(math.dist(a["acceleration"], b["acceleration"])/dt)
+        tilt.append(math.degrees(2*math.asin(min(1., math.dist(a["up"], b["up"])/2)))/dt)
+        velocity.append([(y-x)/dt for x, y in zip(a["pos"], b["pos"], strict=True)])
+        lateral += abs(b["pos"][1]-a["pos"][1])
+        if math.hypot(*velocity[-1]) < 5.:
+            slow += dt
+        if a["slot"] < 0 <= b["slot"]:
+            release.append(a["forces"][b["slot"]//2][2])
+        if a["slot"] < 0 or b["slot"] >= 0:
+            continue
+        k = a["slot"]//2
+        arrival.append(b["forces"][k][2])
+        # Require both the angles and all three mesh tip offsets to stay
+        # at their landing values. A turned mount with equal angles is
+        # still moving until its world-space offsets match.
+        j = i
+        while j >= 0 and rows[j]["slot"] == a["slot"]:
+            s = rows[j]
+            delta = [x-y for x, y in zip(s["heads"][k], b["heads"][k], strict=True)]
+            if (math.dist(s["angles"][k], b["angles"][k]) > .001 or
+                    any(math.dist([x-d for x, d in zip(p, delta, strict=True)], q) > .01
+                        for p, q in zip(s["digits"][k], b["digits"][k], strict=True))):
+                break
+            j -= 1
+        leads.append((i-j)*dt)
+    if not arrival or len(arrival) != len(release):
+        raise ValueError("Incomplete terrain transfers")
+    changes = [math.dist(u, v) for u, v in zip(velocity, velocity[1:])]
+    acceleration = [[(y-x)/dt for x, y in zip(u, v, strict=True)]
+                    for u, v in zip(velocity, velocity[1:])]
+    frame_jerk = [math.dist(u, v)/dt for u, v in zip(acceleration, acceleration[1:])]
+    return dict(sampleHz=1./dt, swings=len(leads), slowSeconds=slow, lateralCm=lateral,
+                meanVelocityChangeCmSec=statistics.mean(changes),
+                p95TiltDegSec=statistics.quantiles(tilt, n=20)[-1],
+                meanFrameJerkCmSec3=statistics.mean(frame_jerk),
+                meanPreviewJerkCmSec3=statistics.mean(jerk),
+                meanLandingWeight=statistics.mean(arrival), meanReleaseWeight=statistics.mean(release),
+                meanReadySec=statistics.mean(leads), minReadySec=min(leads))
 
 
 def check_synchronization(rows):
@@ -291,6 +344,23 @@ def check_joined_slopes(rows, plates):
                 medianPitchDeg=statistics.median(on_face), mixedTransfers=4)
 
 
+def barrel_distance(point, beam):
+    """Distance outside the ideal finite elliptical cylinder, before faceting."""
+    origin, *basis, scale = beam
+    offset = [a-b for a, b in zip(point, origin, strict=True)]
+    x, y, z = [sum(a*b for a, b in zip(offset, axis)) for axis in basis]
+    a, b, c = [50.*abs(s) for s in scale]
+    # Nearest point on the ellipse has coordinates x*a²/(a²+t), ...
+    lo, hi = 0., math.hypot(a*x, b*y)
+    for _ in range(40):
+        t = (lo+hi)*.5
+        if math.hypot(x*a/(a*a+t), y*b/(b*b+t)) > 1.:
+            lo = t
+        else:
+            hi = t
+    return math.hypot(x*lo/(a*a+lo), y*lo/(b*b+lo), max(0., abs(z)-c))
+
+
 def check_grade(rows, boxes, descent, contours=(), flat_beam=False, crowns=()):
     """Match loaded claw landmarks to the deck and each finite rail independently."""
     if len(boxes) != 4:
@@ -301,6 +371,11 @@ def check_grade(rows, boxes, descent, contours=(), flat_beam=False, crowns=()):
     deck_widths = []
     spans, angle_spreads = [], []
     used = set()
+    # One observation at load acceptance per foot, irrespective of how
+    # long the body stays on that support. Do not count a mixed seam as
+    # a placement wholly on either surface.
+    loaded = set()
+    openings = {}
     if contours and len(contours) != 3:
         raise ValueError("Expected a single support and a pair")
     for s in rows:
@@ -349,6 +424,35 @@ def check_grade(rows, boxes, descent, contours=(), flat_beam=False, crowns=()):
                 angles = s["angles"][slot//2]
                 angle_spreads.append(max(angles)-min(angles))
             faces.append(i)
+        now = set()
+        for start in range(0, len(faces), 3):
+            k = s["claws"][start][0] // 2
+            now.add(k)
+            i = faces[start]
+            if k in loaded or i < 0 or faces[start:start+3] != [i]*3:
+                continue
+            group = ("spheres" if i >= 7 else "paired" if i >= 5 else
+                     "single" if i == 4 else "rails" if i >= 2 else "deck" if i else "ramp")
+            angles = s["angles"][k]
+            if not all(1. <= a <= 90. for a in angles):
+                raise ValueError("Invalid loaded claw opening")
+            head = s["heads"][k]
+            if i >= 7:
+                origin, *_, scale = crowns[i-7]
+                # Nominal sphere, not the exact faceted collision surface.
+                distance = math.dist(head, origin)-50.*scale[0]
+            elif i < 4:
+                distance = box_distance(head, boxes[i])
+            elif flat_beam and i == 4:
+                distance = box_distance(head, contours[0])
+            else:
+                distance = barrel_distance(head, contours[i-4])
+            a, b, c = [r[1] for r in s["claws"][start:start+3]]
+            ab = [y-x for x, y in zip(a, b)]
+            ac = [z-x for x, z in zip(a, c)]
+            area = .5*math.hypot(*(ab[j-2]*ac[j-1]-ab[j-1]*ac[j-2] for j in range(3)))
+            openings.setdefault(group, []).append((statistics.mean(angles), min(angles), distance, area, 2*k))
+        loaded = now
         if len(faces) != 12:
             continue
         state = frozenset(faces)
@@ -369,6 +473,28 @@ def check_grade(rows, boxes, descent, contours=(), flat_beam=False, crowns=()):
             max(deck_widths) < 240. and 18. < statistics.median(uphill) < 22.):
         raise ValueError("Missing uphill transfer, clearance, or compact deck stance")
     result = dict(gradeGapCm=gap, ascentDeg=statistics.median(uphill), deckWidthCm=max(deck_widths))
+    result["headFit"] = {}
+    for group, measurements in openings.items():
+        angles, least, distances, areas, slots = zip(*measurements)
+        stats = dict(landings=len(angles), meanAngleDeg=statistics.mean(angles),
+                     meanLeastOpenDeg=statistics.mean(least))
+        key = "meanPlaneDistanceCm"
+        if group == "spheres":
+            key = "meanNominalSphereDistanceCm"
+        elif group == "paired" or (group == "single" and not flat_beam):
+            key = "meanNominalCylinderDistanceCm"
+        stats[key] = statistics.mean(distances)
+        stats["meanTriangleAreaCm2"] = statistics.mean(areas)
+        if group in ("single", "paired"):
+            # An average across both pipes can hide a single folded foot.
+            stats["bySlot"] = {}
+            for slot in sorted(set(slots)):
+                foot = [row for row in measurements if row[-1] == slot]
+                stats["bySlot"][str(slot)] = dict(
+                    landings=len(foot), meanAngleDeg=statistics.mean(row[0] for row in foot),
+                    minAngleDeg=min(row[1] for row in foot),
+                    meanCentreDistanceCm=statistics.mean(row[2] for row in foot))
+        result["headFit"][group] = stats
     if descent:
         if contours:
             if crowns:
@@ -481,6 +607,8 @@ def check_tripods(sample, planted, centroids=None):
         # Only infer a plane gap from coplanar tripods; the independent
         # sphere overlap covers finite patches and nearby geometry.
         distances = []
+        net = [0., 0., 0.]
+        torque = [0., 0., 0.]
         for tip, (owner, point, normal, force) in zip(tips, group, strict=True):
             if owner != slot or not abs(math.hypot(*normal)-1.) < .0001:
                 raise ValueError("Invalid claw patch")
@@ -488,13 +616,17 @@ def check_tripods(sample, planted, centroids=None):
             target = [p-depth*n for p, n in zip(point, sample["normals"][k])]
             error = max(error, math.dist(target, tip))
             distances.append(sum((h-p)*n for h, p, n in zip(center, point, normal))-6.75)
-            if math.dist([f*3 for f in force], sample["forces"][k]) > 1.e-6:
-                raise ValueError("Incorrect claw load")
+            arm = [x-y for x, y in zip(point, sample["contacts"][k], strict=True)]
+            for j in range(3):
+                net[j] += force[j]
+                torque[j] += arm[j-2]*force[j-1] - arm[j-1]*force[j-2]
             if not depth:
                 pressure = sum(f*n for f, n in zip(force, normal))
                 shear = math.hypot(*(f-pressure*n for f, n in zip(force, normal)))
-                if pressure <= 0 or shear > .65*pressure+1.e-6:
+                if pressure < .035/3.-1.e-6 or shear > .65*pressure+1.e-6:
                     raise ValueError("Claw slipped")
+        if not (math.dist(net, sample["forces"][k]) < 1.e-6 and math.hypot(*torque) < 1.e-5):
+            raise ValueError("Tripod changed the resultant force or moment")
         if max(distances)-min(distances) < .001:
             clearance = min(clearance, min(distances))
         if math.dist([sum(v)/3 for v in zip(*(r[1] for r in group))], sample["contacts"][k]) > .001:
@@ -653,6 +785,20 @@ def review_samples(receipt):
         if "grade" in receipt:
             result.update(check_grade(receipt["samples"], receipt["grade"], trial not in ("crest", "high"),
                                        receipt.get("contours", ()), trial == "flatbeam", receipt.get("crowns", ())))
+        if "removed" in receipt:
+            event = receipt["removed"]
+            point = event["center"]
+            crown, = (c for c in receipt["crowns"] if c[0] == point)
+            radius = 50.*max(crown[4])
+            held, = (s for s in receipt["samples"] if s["t"] == event["time"])
+            after = [s for s in receipt["samples"] if s["t"] > event["time"]]
+            if (not after or after[-1]["pos"][0] < point[0]+250 or event["slot"] < 0 or
+                    held["slot"] != event["slot"] or held["pos"] != event["pos"] or
+                    len(held["claws"]) != 9 or point[0] <= held["pos"][0]+200):
+                raise ValueError("Missing in-flight replacement or exit")
+            if any(math.dist(point, claw[1]) < radius+.01 for s in [held, *after] for claw in s["claws"]):
+                raise ValueError("Loaded the removed support")
+            result["removedAheadCm"] = point[0]-event["pos"][0]
         fixed_wall = trial in ("side", "mirror", "slowpass", "midpass", "runpass", "fastpass")
         if fixed_wall or trial == "change" or (trial in ("placed", "main")
                                                and receipt["samples"][-1]["pos"][0] >= 6850.):

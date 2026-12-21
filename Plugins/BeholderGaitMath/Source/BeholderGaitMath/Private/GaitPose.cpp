@@ -7,6 +7,8 @@
 #include "Components/ChildActorComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "ProceduralMeshComponent.h"
@@ -102,7 +104,7 @@ struct FLimbChange
         Points = Next;
         FSectionFields Fields;
         const FActorRefs Sections(Leg,"Sections",40);
-        Changes.Reserve(40);
+        if (*Old!=Next) Changes.Reserve(40);
         for (int32 I=0; I<40; ++I)
         {
             auto* Section = Sections[I];
@@ -458,6 +460,7 @@ bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor
 
 bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal)
 {
+    GaitMeter::FSample Timer(GaitMeter::Pose);
     if (!Flag(Body,"BodyShiftSaved") || !Transform.IsValid()) return false;
     FLimbChange Batch[8];
     for (int I=0; I<8; ++I)
@@ -465,7 +468,7 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         auto* Member=ActorAt(Body,"BodyShiftDrivers",8,I);
         auto* Leg=ObjectField<AActor>(Member,"Leg7ZLeg");
         if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I])) return false;
-        if (I%2) continue;
+        if (I%2 && Points[I][40]==Points[I][39]) continue;
         auto* Last=ActorAt(Leg,"Sections",40,39);
         if (!Last || !Terminal[I].IsNormalized()) return false;
         const FVector Edge=Points[I][40]-Points[I][39];
@@ -479,7 +482,8 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
             Changes.Add({Last,Points[I][39],Points[I][40],Rotation,Edge.Size()});
         else Changes.Last().Rotation=Rotation;
     }
-    for (const auto& Limb:Batch) if (!Limb.Commit(true)) return false;
+    for (const auto& Limb:Batch)
+        if (!Limb.Changes.IsEmpty() && !Limb.Commit(true)) return false;
     if (!Body->SetActorTransform(Transform,false,nullptr,ETeleportType::TeleportPhysics)) return false;
     // SceneComponent converts the quaternion back to an Euler rotator when
     // storing relative transforms. Use its exact setter at a pitch pole and
@@ -495,8 +499,9 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         return C->GetRelativeRotation().Quaternion().Equals(Q,1.e-7);
     };
     if (Body->GetAttachParentActor() || !Exact(Body->GetRootComponent(),Transform.GetRotation())) return false;
-    for (int I=0; I<8; I+=2)
+    for (int I=0; I<8; ++I)
     {
+        if (I%2 && Points[I][40]==Points[I][39]) continue;
         if (!Exact(ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount"),Terminal[I])) return false;
         auto* Last=ActorAt(Batch[I].Leg,"Sections",40,39);
         if (!Exact(ObjectField<USceneComponent>(Last,"Cylinder"),Terminal[I])) return false;
@@ -557,16 +562,34 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
         if (!Fields.Resolve(Part)) return false;
         auto* Cylinder=Fields.Mesh(Part);
         if (!Cylinder) return false;
-        Cylinder->SetHiddenInGame(true,false);
+        if (!Cylinder->bHiddenInGame) Cylinder->SetHiddenInGame(true,false);
     }
     if (Centers.Num()<2)
     {
         if (Skin->GetNumSections()) Skin->ClearAllMeshSections();
         return true;
     }
+    // Keep every centre and the exact end rings in sync with the live
+    // skeleton. Only change radial tessellation, with hysteresis so that
+    // camera motion near the boundary doesn't recreate the mesh each tick.
+    FProcMeshSection* Section = Skin->GetProcMeshSection(0);
+    int Sides=16;
+    if (Driver->GetWorld()->GetNetMode()==NM_Standalone)
+    {
+        auto* PC=Driver->GetWorld()->GetFirstPlayerController();
+        auto* Camera=PC ? PC->PlayerCameraManager.Get() : nullptr;
+        if (Camera)
+        {
+            const bool Coarse=Section && Section->ProcVertexBuffer.Num()==Centers.Num()*8;
+            const auto Local=Root->GetComponentTransform().InverseTransformPosition(Camera->GetCameraLocation());
+            const double Distance=Width*(Coarse ? 200. : 250.);
+            if (!Centers.ContainsByPredicate([&](FVector P){return (P-Local).SizeSquared()<Distance*Distance;}))
+                Sides=8;
+        }
+    }
     TArray<FVector> Verts, Normals;
-    Verts.Reserve(Centers.Num()*16);
-    Normals.Reserve(Centers.Num()*16);
+    Verts.Reserve(Centers.Num()*Sides);
+    Normals.Reserve(Centers.Num()*Sides);
     FVector Side = FVector::ZeroVector;
     auto Unit = [](FVector V) { return UKismetMathLibrary::Normal(V); };
     for (int32 I=0; I<Centers.Num(); ++I)
@@ -577,15 +600,25 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
         if (!I || I==Centers.Num()-1 || (Tangent|Adjacent)<.5) Tangent = Adjacent;
         Side -= Tangent*(Side|Tangent);
         Side = (!I || Side.Size()<.01) ? UKismetMathLibrary::GetRightVector(UKismetMathLibrary::MakeRotFromX(Tangent)) : Unit(Side);
-        for (int32 J=0; J<16; ++J)
+        // All rings share the same 16 azimuths. Compute the perpendicular
+        // just once per ring instead of building 16 rotation matrices.
+        static const auto Circle=[]()
         {
-            const FVector Normal = UKismetMathLibrary::RotateAngleAxis(Side,22.5*J,Tangent);
+            TStaticArray<FVector2D,16> Table;
+            for (int J=0;J<16;++J)
+                FMath::SinCos(&Table[J].Y,&Table[J].X,UE_DOUBLE_PI*J/8.);
+            return Table;
+        }();
+        const FVector Across=Tangent^Side;
+        for (int J=0;J<16;J+=16/Sides)
+        {
+            const auto& XY=Circle[J];
+            const FVector Normal=Side*XY.X+Across*XY.Y;
             Normals.Add(Normal);
             Verts.Add(P + Normal*(.5*Width));
         }
     }
-    FProcMeshSection* Section = Skin->GetProcMeshSection(0);
-    if (Section && Section->ProcVertexBuffer.Num()==Verts.Num() && Section->ProcIndexBuffer.Num()==96*(Centers.Num()-1))
+    if (Section && Section->ProcVertexBuffer.Num()==Verts.Num() && Section->ProcIndexBuffer.Num()==6*Sides*(Centers.Num()-1))
     {
         for (int32 K=0; K<Verts.Num(); ++K)
         {
@@ -600,12 +633,12 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
     else
     {
         TArray<int32> Indices;
-        Indices.Reserve(96*(Centers.Num()-1));
+        Indices.Reserve(6*Sides*(Centers.Num()-1));
         for (int32 I=0; I<Centers.Num()-1; ++I)
-        for (int32 J=0; J<16; ++J)
+        for (int32 J=0; J<Sides; ++J)
         {
-            const int32 A = I*16+J, B = I*16+(J+1)%16;
-            Indices.Append({A,A+16,B,B,A+16,B+16});
+            const int32 A = I*Sides+J, B = I*Sides+(J+1)%Sides;
+            Indices.Append({A,A+Sides,B,B,A+Sides,B+Sides});
         }
         Skin->CreateMeshSection(0,Verts,Indices,Normals,{},{},{},false);
     }

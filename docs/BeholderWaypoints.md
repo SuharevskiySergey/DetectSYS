@@ -8,6 +8,761 @@ particular terminal face use `BeholderSurface` and point the target's
 local +Z away from the supporting material. A wall or ceiling still needs
 `BeholderPierce=<strength>` on its collision component.
 
+## Starting away from the original markers (v43e, UE 5.9)
+
+The saved Play start is now **(8430, 320, 1414.997904)**. The level has
+19 spheres. Older fixtures assuming 18 spheres, X2660, X3200 or X8400
+require their historical staging layout. The description below v43 of
+the v42 start and its performance numbers belongs to that earlier build.
+
+`GaitStart.inl` works in world centimetres. The four lower sockets first
+probe their nominal footprint, then search inward and to either side if
+a corner misses. A horizontal normal alone does not identify a flat site:
+the rim probes distinguish a road from a crown or thin rail. The latter
+uses the contour fitter with individual digit contacts and tangent margins.
+
+Deployment and alignment are separate. A placement-only request still
+ends at the authored body transform. On the first ordinary navigation
+request the desired shell centre is 105 cm above the mean of the four
+measured contact centroids. A vertical phase bends the planted chains
+without moving their world contacts. It must pass the load, joint and
+swept-world checks before playback. Explicit surface commands have their
+own destination frame.
+
+On irregular starts or a refused ground window, the local search tries
+shorter steps, lateral shifts and a narrower footprint. Each proposal must
+make progress toward the goal; each leg gets its own height and contact
+fit. This is bounded recovery from a stationary support set, not permission
+to redirect a committed swing or skip checks for live changes. The HUD
+lists physical driver slots, including both legs of a paired transfer.
+The ordinary cycle reserves 2% angular headroom by stretching the clock
+and repeating the preview. The live turn limit is unchanged. A sealed
+route is still a refusal. A recovery from flat ground cannot initiate a
+grade whose exit was rejected by the terrain planner.
+
+### Verification
+
+`Saved/Start43_512e1450d3f64edea5641b3c929932fa/` contains the installed
+sources, previous and current DLLs, nine-actor save receipt, and results.
+The v43e isolated 20 Hz observer (`tools/native-staging/check_gait_start.py`)
+passed 13 cases: high, low, level, 10° incline, cylinders, steps, platform
+edge, spheres, missing ground, sealed wall, narrow obstacle, long and edited.
+The five irregular starts were followed for 55 cm or more, not the full
+length of the surfaces. The narrow obstacle required a reduced stance and
+side step; the observer followed 54 swings through X17305.57. The high
+start (+50 cm, historical course) and reconstructed 19-sphere layout
+(level start) reached X15100.12 in 351 and 350 observed swings. A previous
+X14780 log warning alone did not establish a terminal failure.
+
+Arch 512/load 6, eight guard and detour cases including `bank` and
+`sealed`, and stands 5–9 at 12 Hz passed on v43e. The two guards had
+failed on v43b because local recovery bypassed the refusal of a complete
+route. The guard runner's postprocessing name collision was resolved by
+checking the eight completed receipts separately. Ordinary installed PIE
+`Start43_main_c3addb8b34c645718d3cc0051f4b0053` matched the 19 level-start
+swings through X8652.47, 810 loaded digit observations, 2.10 mm minimum
+sampled lid-to-plane clearance. No new rendered FPS benchmark.
+
+## Variable supports and recovery (v42f, UE 5.9)
+
+Play starts on the road at X=2660. **5–9** select the existing stands;
+**C** switches the camera and **Backspace** returns to the road. The
+new disturbances below are isolated PIE fixtures, not extra key bindings.
+The standard editor settings and the saved level are not part of the update.
+
+* **Support selection.** The ordinary gait uses three loaded tripods during
+  transfer and four at rest. On a risky approach each upper socket probes
+  its own ceiling lane, then an outward wall lane. One to four upper arms
+  can join. On short gaps the planner tests a diagonal pair against the
+  loss of each lower leg. `BeholderAssist` asks for all reachable reserve
+  grips. Use `BeholderPierce=3` on the supporting collision components.
+  When a lower bank is out of reach, free lower legs travel above the lip.
+  The walker can hang entirely from the upper grips. It tests whether
+  the floor alone can carry the shell before withdrawing them.
+* **Paired moves.** With at least six loaded feet, a lower and an upper foot
+  may move together. Both leave the force solve, both are swept, and both
+  are excluded from the next beat. A failed paired trajectory can fall back
+  to a single transfer during construction. `SwingSlots(Body)` returns
+  the moving driver slots; `SurfaceContacts` retains its single primary
+  slot for existing callers. Use `ClawContacts` for actual loaded tips.
+* **Carrier motion.** Put `BeholderCarrier` on each kinematic collision
+  component. During ordinary ground travel each foot, swing and landing
+  moves in its own component frame. One deck carries the shell rigidly;
+  separate decks move it by their mean displacement and change the limb
+  shapes. Checks include stationary obstacles and relative deck sweeps.
+  Use level tops, unchanged scale, up to 30°/s yaw, 6 cm/tick and 45 cm/s
+  at the checked points, with mean acceleration at most 125 cm/s². These
+  are rejection limits, not guaranteed operating speeds. Each foot needs
+  to stay on its own deck through the cycle. This is kinematic support,
+  not a Chaos simulation or a general rotating wall or ship controller.
+* **Recovery.** Loss of up to four loaded tripods can trigger regripping
+  or withdrawal under surviving grips. A separate vertical catch handles
+  loss of all four lower contacts from a level stationary stance, with a
+  coplanar terrace 3–15 cm below all twelve tips at gravity 980 cm/s².
+  In flight `StanceValid` is false and no load is reported. Braking at
+  0.6 g uses a stroke of depth/0.6. No safe catch means refusal.
+  `PushGaitBody` accepts velocity changes of 1–90 cm/s subject to a
+  checked recovery window, reach, load and collision limits. It does
+  not accept pushes during carrier motion. A destination left above the
+  new floor can still be unreachable after a successful catch.
+* **Frame work.** Timed physical samples and contact boundaries are
+  independent of mesh publication. Live checks run each tick, lookahead
+  normally at most 60 Hz with immediate invalidation on traffic changes.
+  Long terrain preflight uses a soft 2.4–2.5 ms slice at normal rates.
+  Remote skin rings switch from 16 sides to 8 beyond 250 local diameters,
+  back below 200. All 41 authored points and 40 sections remain. Use
+  `tools\BeholderStands.cmd fast` for a separate 1280×720 window at
+  80% internal screen percentage, without shadows or expensive effects.
+
+### Isolated verification of v42f
+
+`Matrix42_c12990f384224c2595c15bf917acc50f`, 20 Hz, untagged goals:
+13 cases, 569 observed limb transfers including 129 simultaneous pairs.
+The independent reviewer checked 103,539 loaded tip samples, friction,
+grip limits, resultant force, torque and per-component slip. Largest mounted bone landmark
+error: 0.00142 cm. All support counts from 3 through 8 were observed.
+
+| Fixture | Observation |
+| --- | --- |
+| `mixed`, stand 8 | Floor, partial ceiling and side wall together; 21 paired moves. |
+| `single`, `half`, `wall`, `triple`, `short` | Peak stance of 5, 6, 6, 7 and 6 feet respectively. |
+| `chasm`, `collapse` | 370 cm break and removal of the entire near bank; hanging intervals, four feet on the far side at completion. |
+| `impact`, `dual` | 60 cm/s lateral impulse, peak displacement 11.93 cm over a 1.887 s response; two lost rear tiles with slot 6 airborne. |
+| `mixed`, `split`, stand 5 | 9 cm rise and 3° yaw; opposite movements of two decks (4 cm vertical separation, 2° relative yaw). |
+| `drop`, stand 5 | Loss of one deck, fall 15 cm, 25 cm compression, recovery and 140 cm walk to the lower goal. |
+
+To reproduce one case, use the isolated recorder instructions below,
+set `cases=[5]`, `[8]` or `[9]` (`dual`), set `scope['layout']` to its
+fixture name and insert `gait_adaptive_fixture.py` between
+`gait_response_fixture.py` and `check_gait_stands.py`. Use a new output
+path per run. The tests are sampled observations, not continuous
+collision proofs or a guarantee for arbitrary terrain.
+
+### Frame times on the road
+
+On the same 467 swings from X=3200 to 7300, fixed 60 Hz NullRHI,
+game-thread surface work fell from 15.41 s in v41e to 12.67 s in v42f
+(−17.8% cumulative). Mean per active frame was 2.266 → 1.839 ms,
+p95 4.169 → 3.007 ms and peak 14.424 → 12.414 ms. The measured skin
+update averaged 0.104 → 0.062 ms. These are CPU costs, not rendered FPS.
+
+Standalone UE 5.9 `-game`, RTX 4060, 1280×720 window, X=3200–7000,
+451 swings per run. The other game was closed before these measurements.
+The old v41e rendering profiles were taken under different system load;
+their FPS difference cannot be attributed solely to the gait changes.
+
+| Mode | Mean FPS | Worst rolling second | p95 / max frame (ms) | Frames over 16.67 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 84.35 | 64.04 | 14.79 / 56.05 | 97 / 8,135 |
+| `BeholderStands.cmd` | 91.91 | 68.78 | 13.53 / 53.73 | 39 / 8,788 |
+| `BeholderStands.cmd fast` | 91.08 | 77.41 | 13.72 / 50.43 | 24 / 8,692 |
+
+These windows exclude setup and late terrain. All three had individual
+frames above budget. Their largest stalls near game time 61.1 s, and
+further spikes near 122.2 s in the longer raw traces, coincide with
+the engine's configured 61.1 s garbage collection interval.
+
+In a separate lightweight run, the UE log confirmed incremental collection.
+Enabling experimental incremental reachability and gather with 1 ms
+targets reduced the longest frame to 29.16 ms, but 60 of 8,653 frames
+exceeded budget, versus 39 of 8,788 on the ordinary lightweight run.
+Mean / worst second: 90.49 / 67.48 FPS. The experiment was process-local;
+the launcher uses the normal collector.
+
+Use `python tools/profile_gait_frames.py Saved/GaitProfile_<id>.csv`
+on the CSV from a real-time `-game -BeholderProfile` run. This summary
+includes handoff frames as well as active gait frames. The default
+window runs from the first X > 3200.01 to just before X ≥ 7000;
+override with `--start` and `--end` for other road segments. The profile
+flag exits the standalone process after 180 game seconds or demo completion.
+
+### Regression archive
+
+`Saved/Adaptive42_f2c53272e9ff4674bb1a1b7b5eca176d/` contains the source,
+previous and installed DLLs, receipts and frame profiles. All five stands
+passed at 3 and 12 Hz and the four v41 disturbances passed at 20 Hz.
+The 76 historical route cases comprise 24 on v42d (traffic, random
+obstacle changes, pace and curl) and 52 on v42f (guards, terrain,
+deployment, rails, lost supports and two road starts). The v42f road
+orders from X=3200 and X=8400 matched v41e for all 769 and 235 transfers.
+The additional X=2660 run reached X=13660.11 with 813 matching transfers
+at fixed 20 Hz. Arch parity passed 512 transitions and six load cases.
+
+After installation, ordinary Play in the main UE 5.9 editor matched the
+first 94 transfers from X=2660 to 3883.46, including the 55 cm step and
+return to road height. `Adaptive42_main_79110194c56e45cfbd67886960007a98`
+recorded 338 frames, 3,468 loaded claw observations and 2.10 mm minimum
+sampled local plane clearance. PIE ended with no dirty packages.
+
+## Autonomous gait and recovery (historical v41e, UE 5.9)
+
+The saved `Beholder_Gait_Demo` now starts at **(2660, 180, 1414.997904)**.
+Press Play for the road, **5–9** for the [interactive stands](#interactive-stands-v40f-ue-59),
+**C** to switch cameras and **Backspace** to return. The X=3200 and X=8400
+starts below are historical comparisons in isolated copies.
+
+Use `RequestNavigate` as before. The ordinary road starts on four legs.
+On a level approach the navigator inspects the leading foothold lanes up
+to 168 cm ahead. Four consecutive missing samples 12 cm apart or separate
+movable tiles can trigger the upper quartet **without a goal tag**. This
+requires a pierceable ceiling at the centre and over all four upper sockets.
+The braced planner fits the eight tripods independently. When the lower
+footprint clears the hazard it can return to four-foot travel; release
+requires a balanced lower stance. `BeholderAssist` still requests the
+braced mode explicitly.
+
+For a raised target, the navigator looks for an endpoint with room for
+the whole footprint. It compares the stand-off distances to the nominal
+105 cm, samples nearby walls along the approach and searches both world
+axes and oblique surface tangents. Reaching the target coordinates on
+the wall no longer skips a remaining transition onto the ceiling. Use
+the explicit face tag above for an ambiguous destination. The search is
+local (40 cm cells, 384 expansions), and a route can be refused by the
+actual swing and clearance checks.
+
+* `PushGaitBody(Body, DeltaVelocity)` is a Blueprint-callable world-space
+  velocity input in cm/s. During a checked gait window it tests a transient
+  displacement `v*t*(1−t/T)^3` and its inertial load, compensating chain
+  positions by arc length. False means the request was refused (e.g. above
+  36 cm/s, insufficient recovery time, or unsafe support). Feed impulses
+  from gameplay events; the shell is kinematic.
+* Put `BeholderCarrier` on the **collision component** of a kinematic
+  horizontal platform. All four tripods must be on the same component.
+  During ordinary walking the support frame, swing and landing plan
+  translate together. Rotation, scale changes, vertical motion, movement
+  above 6 cm/tick or 45 cm/s, and acceleration above 125 cm/s² are refused.
+  The world goal stays fixed. Start moving the deck after deployment.
+* With upper reserve, loss of one or two loaded feet removes them from
+  the force solve immediately. Recovery holds the shell, lands an
+  already airborne foot first and tests replacement sites and both
+  orderings. Continuing requires viable loads and a fully swept recovery.
+
+Large terrain windows (at least eight transfers) expand Hermite segments
+and solve their clocks on a private worker snapshot. World traces, command
+validation, preflight and pose publication stay on the game thread. A
+replacement runway that needs its first samples immediately remains
+synchronous. The preflight slice is a soft budget, roughly 3.7 ms at
+60 Hz. Cruise lean follows filtered acceleration; the free span also
+has a phase-lagged lateral wave that vanishes at the mounts.
+
+`tools/native-staging/gait_response_fixture.py` extends the isolated
+`check_gait_stands.py` recorder. It clears the navigation tags, varies the
+wall angle, moves the supporting deck, injects a push and removes two
+tiles. `tools/review_gait_stands.py` checks support positions in deck
+coordinates, force and moment, turn completion, return to the path,
+both recovered tripods and the loaded bone landmarks.
+
+### Isolated verification
+
+UE 5.9 Win64 v41e passed the 512 arch transitions, six load cases, all
+five normal stands at 12 and 3 Hz and the following four **untagged**
+navigation trials at fixed 20 Hz (`Response41_3c6a111168ab4121993e99118c0e3aee`):
+
+| Scenario | Swings | Observed outcome |
+| --- | ---: | --- |
+| Horizontal carrier | 20 | Moved the deck 6 cm out and back during a 140 cm walk. No loaded tip moved ≥0.001 cm relative to the deck between samples. |
+| Floor → wall → ceiling → return | 56 | Wall yaw 8°, destination 80 cm higher, returned upright to the starting position. |
+| Unsupported span and push | 56 | Across 90 cm with upper feet taking up to 59.66% of vertical load; +18 cm/s lateral impulse produced 1.62 cm displacement and rejoined over 0.862 s. |
+| Two rear tiles lost with slot 6 airborne | 26 | Five loaded legs held the body. Slots 0 and 2 recovered 10 cm lower. Upper contribution peaked at 83.81%. |
+
+The four recordings contain 54,543 loaded tip observations. Largest
+sampled bone-landmark error was 0.00194 cm. Two additional randomized
+gap/roof layouts passed, forced bracing without grip was refused and
+a second missing tile with no replacement directly underneath was
+recovered by reaching sideways. These cases use temporary PIE geometry.
+
+To reproduce the perturbed cases in a disposable editor copy, load
+`Lvl_ThirdPerson` with no active PIE and run the scripts below in one
+Python namespace (use the absolute tools directory and a new output path).
+Use `-NullRHI -UseFixedTimeStep -FPS=20 -NoBackgroundThrottling` on the
+editor process. The recorder owns the PIE session and writes after teardown.
+
+```python
+from pathlib import Path
+tools = Path(r"D:\Unreaall\Detectsystemp 5.9\tools")
+scope = dict(cases=[7, 8, 9, 5], isolated=True, rotate_wall=8.,
+             output=str(tools.parent / "Saved" / "ResponseReplay.json"))
+for name in ("gait_response_fixture.py", "check_gait_stands.py"):
+    file = tools / "native-staging" / name
+    exec(compile(file.read_text(), str(file), "exec"), scope)
+```
+
+Review the output with `python tools/review_gait_stands.py Saved/ResponseReplay.json`.
+
+The X=3200 and X=8400 road runs matched all 769 and 235 swings respectively
+against v40f. At 20 Hz, X=3200–13660 took 447.80 vs 441.95 game seconds;
+the X=8520–13140 interval took 222.40 seconds on both. Across the v41
+series the 76 route cases comprise v41c (26 terrain/guard, 16 traffic),
+v41d (three shifted and three lost/redirected support cases) and v41e
+(six starts, five pace/curl, 15 field/rail, two roads).
+
+### Installed start and frame times
+
+The additional isolated run from X=2660 reached X=13660.11 in 813 swings.
+At 8 Hz the observer caught only six tips above the narrow hurdle; at 20 Hz
+it observed all twelve, with 5.63 cm minimum sampled clearance. After
+saving only the placed body's external actor package and loading v41e, the
+main editor run `Response41_main_710649461d974827b033d1ae5aff85c4` matched
+the first 94 swings through X=3883.46. All twelve tips reached the 55 cm
+block and returned to road height. Across 338 samples the minimum local
+plane gap was 2.10 mm. The full route was checked in the isolated copy.
+
+| Matched route / measure | v40f | v41e |
+| --- | ---: | ---: |
+| Fixed 60 Hz NullRHI, 467 swings: peak surface work on game thread | 90.46 ms | 14.42 ms |
+| Same, p95 / p99 | 3.61 / 10.04 ms | 4.17 / 6.12 ms |
+| Same, cumulative surface work on game thread | 15.84 s | 15.41 s |
+| 720p standard, 451 swings: mean / worst second | 44.3 / 12.9 FPS | 31.9 / 27.2 FPS |
+| 720p lightweight, 451 swings: mean / worst second | 78.8 / 34.6 FPS | 75.8 / 35.2 FPS |
+| Lightweight frames over 16.67 ms | 648 / 7255 | 511 / 7131 |
+
+The CPU window was X=3200–7300; rendered runs covered X=3200–7000.
+The timer excludes worker time. The largest game-thread gait spikes fell,
+but rendered averages were lower in these runs. The v41e lightweight
+frame p95 was 17.62 ms and the maximum was 68.03 ms; **60 FPS was not
+sustained**. Archive: `Saved/Response41_dc8202e7c0804a1990474d89b9d82d96/`.
+
+## Interactive stands (v40f, UE 5.9)
+
+Start **Play** on `/Game/ThirdPerson/Lvl_ThirdPerson` and focus the game
+viewport. The placed demo starts its regular road route. In standalone
+PIE the top number row selects a temporary stand. Pressing the same
+number again starts a fresh run. The regular body continues in the
+background. No platform or extra actor is saved to the map.
+
+| Key | Demonstration |
+| --- | --- |
+| 5 | 20 m straight, initially requests pace 4. Try 1–4 or 0 (auto). The bottom readout shows measured speed. |
+| 6 | Three raised pads with alternating edges, 8.4 m of travel. |
+| 7 | Floor → wall → ceiling → wall → floor. Watch the shell rise 80 cm and roll back upright. |
+| 8 | A 90 cm gap. The four upper tripods grip the overhead beam, step with the lower feet and retract on the far deck. |
+| 9 | A rear plate drops while another leg swings. Look for 18 loaded tips, then the rear foot on a deck 10 cm lower. |
+| C | Switch between tracking and the free spectator at the stand. |
+| Backspace | Remove the temporary stand, restore the previous view and road HUD. |
+
+`beholder.Stand 5` through `beholder.Stand 9` and `beholder.Stand 0`
+are console equivalents for selecting and closing a stand. The 0 **key**
+selects automatic pace. The upper HUD counts loaded tips; it reports
+game-frame cadence, which may be throttled in a background editor.
+
+For a lighter standalone run, double-click `tools/BeholderStands.cmd`
+on the UE 5.9 workstation. It launches the same level in a 1280×720
+window. It uses FXAA and simpler shadows and disables dynamic GI,
+reflections, motion blur, volumetric fog and clouds for this process.
+Lighting and shadows will differ from normal Play. The two legacy 5.6
+plugins are excluded for this launch, as in the installed editor session.
+
+`GaitStands` spawns a separate instance of the placed body and navigator
+classes, uses the ordinary socket deployment code and calls `RequestNavigate`.
+The `BeholderSurface` target changes its orientation and position only
+after navigation has finished on the ceiling. In a corner, the shell
+rotates through the airborne phase while planted tripods keep their
+world transforms. On a wall the reach also carries part of the translation.
+
+`BeholderAssist` is an opt-in horizontal travel request from a deployed
+stance. It needs overhead material with positive `BeholderPierce` capacity
+at all four upper reach sites. `GaitBracing.inl` probes real footholds;
+it has no stand coordinates. The internal order is lower 0/2/4/6 then
+upper 1/3/5/7. `ClawContacts` reports actual socket indices, with three
+forces per loaded foot. During braced travel the load solver includes
+planned linear acceleration. It checks force, moment and digit capacity
+again before accepting a stance. Retraction starts only after a check
+that the four lower feet alone can support the shell.
+
+For a single lost support during braced travel, the planner removes its
+reaction, holds the shell, finishes an airborne landing if necessary and
+searches around the lost patch for a replacement. All repair transitions
+must pass preflight. With insufficient reserve, a second loss or no
+reachable replacement, the motion stops. Ordinary four-foot walking
+still refuses to balance on just two feet. These are kinematic and
+load-feasibility checks, not a rigid-body fall simulation.
+
+The native commit reuses self, peer and turn checks for immutable,
+preflighted sample pairs. It still checks the current world, commands,
+mounts and contact patches. Within one uninterrupted batch only, an
+unchanged limb can reuse the previous sweep's endpoint. Other limbs use
+grouped bounds and midpoint capsules. The rollback arrays are accessed
+through per-pass descriptors. Skin rings share a 16-angle table; moving
+the body alone does not rebuild a fully folded upper limb.
+
+### Verification, 21 December 2026
+
+Archive: `Saved/Brace40_f6c77f49ea2e4b33b2015ecc5e4739dc/`. The installed
+editor ran the placed route from X=8400 to X=13660.13 (235 swings matching
+the isolated run), then all five stands with the road demo running.
+`tools/review_gait_stands.py` checked 21,000 loaded tip observations,
+tripod immobility, reaction sums, moments and the return to 12 lower
+contacts. Maximum sampled bone-landmark error was 0.00169 cm or less.
+The swing counts (168/76/56/56/25) and order matched isolated 12 Hz PIE.
+The five stands also passed at 3 Hz. Enhanced Input simulated 5–9,
+restarting a stand, toggling C twice and Backspace during a run; the
+original spectator location was restored. See `Keys40_*.json`.
+
+On stand 8 the upper tripods supplied up to 59.6% of body weight in
+vertical reaction. On stand 9 slot 0 lost its tile during slot 6's
+swing. Six legs held the shell until slot 6 landed; slot 0 then planted
+10 cm lower. Two altered gap/roof layouts passed. Removing the roof grip
+prevented travel, and a second lost foot stopped the body in place.
+
+The archive includes 512 arch transitions and six load cases. Of 76
+isolated route cases, 74 ran on v40e; only `GaitStands.cpp` changed for
+v40f (lighting, backdrop and camera). Both placed route lengths and the
+stand checks ran on v40f. At fixed 20 Hz the complete X=3200–13660 road
+kept the v39f order of 769 swings, took 443.95 → 441.95 game seconds and
+spent 36.40 → 34.25 s below 5 cm/s across the three terrain segments.
+
+On the i5-12400F / RTX 4060, fixed 60 Hz NullRHI, the same 467 transfers
+at X=3200–7300 took 20.22 → 15.84 s of cumulative surface CPU time.
+Paired 720p standalone runs at X=3200–7000 averaged 36.0 → 44.3 FPS,
+with surface work 5.04 → 4.20 ms/frame. Performance varied: an earlier
+v40f run averaged 25.0 FPS; one concurrent editor capture exceeded the
+video memory budget. With the lighter launcher settings the isolated
+road averaged 78.8 FPS (648/7255 frames over 16.67 ms). The first 44.23 s
+of an isolated run with stand 8 active averaged 72.0 FPS (132/3184 over
+budget). These are averages, not a sustained 60 FPS guarantee.
+
+## Terrain motion and load transfer (v39f, UE 5.9)
+
+`Synchronize` and `Scattered` reduce lateral reversals inside the measured
+support bands. `Retiming` varies the local clock with body speed, filters
+short changes and rechecks the resulting accelerations and reactions.
+`FrameBudget` spreads the approach to a mandatory airborne or contact
+pose over adjacent ticks. Recovery on grades can take up to 0.46 s.
+The free head turns as a unit during the first 75% of horizontal travel;
+curl and reopening follow that turn phase, including before a long descent.
+
+`GripRisk` ranks the worst digit's friction usage under nominal vertical
+load. Pipe ordering compares the improvement from moving either foot.
+The scattered search weights the three remaining tripods by their
+estimated load shares. `Distribute` projects the four-foot handoff onto
+the feasible reaction interval. Actual per-digit pressure, friction,
+resultant and moment checks apply throughout the motion.
+
+Matched fixed 20 Hz PIE, v38c → v39f, X=3200–13660: 468.30 → 443.95
+game seconds, 769 swings each. X=8520–13140 took 246.55 → 224.55 s.
+Across the three complete terrain segments (174 swings), time below
+5 cm/s fell from 53.30 to 36.40 s. Mean vertical reaction at first
+contact fell from 15.8% to 4.5% of body weight; immediately before
+liftoff it fell from 15.4% to 4.1%.
+
+| Segment | Mean frame jerk (cm/s³) | p95 tilt rate (°/s) | Mean ready before contact (s) |
+| --- | ---: | ---: | ---: |
+| Ascent | 3190 → 1428 | 27.5 → 21.2 | 0.163 → 0.235 |
+| Pipes | 3084 → 1560 | 24.3 → 19.1 | 0.168 → 0.233 |
+| Scattered supports and descent | 4755 → 2298 | 18.6 → 17.7 | 0.208 → 0.358 |
+
+`terrain_dynamics` differences published body positions three times at
+the same fixed cadence. Differencing the planner's sampled inertial
+acceleration instead gives 514 → 686, 479 → 638 and 1502 → 1420 cm/s³
+respectively. Readiness requires unchanged angles and all three world
+tip offsets relative to the head through contact (0.001° and 0.01 cm).
+The minimum observed lead across all three segments was 0.10 s.
+
+512 arch transitions, six loads and 70 isolated PIE cases passed,
+including perturbed spheres and rails, removal of loaded and future
+supports, four paces and moving obstacles. Main PIE
+`Glide39_main_6fb5f55db7004c14af442f18f295fe26` matched all 235 swings
+from X=8400 to 13660.13. Slot 4 averaged 61.46° on paired pipes.
+Archive: `Saved/Glide39_68b619e3f06c427fa9a782c35b6a33f3/summary.json`.
+
+## Pipe grip by foot (v38c, UE 5.9)
+
+On the paired pipes v37c averaged 53.9° but slot 4 averaged only 37.3°
+over seven landings. `FitGround` now samples the neighbouring normals
+for evidence of curvature around a shared axis. On such patches it adds
+±45° and ±60° to the whole-mount search, including inventory probes.
+`Traverse` caches the higher required mount position of both sockets
+using each track. A penalty for lift beyond the first coarse open band
+discourages wide tracks too far down a pipe flank. Contact, load, clearance
+and flight checks still apply to the actual placement.
+
+The reviewer reports `headFit.paired.bySlot` and `headFit.single.bySlot`.
+In ordinary Play the paired-pipe means were 61.39°, 61.56°, 61.46° and
+61.69° (slots 0, 2, 4, 6); slot 4's least-open digit improved from 35.55°
+to 56.95°. Its mean centre distance to the nominal barrel fell from
+14.13 to 6.89 cm. All four averaged 64.34° on the single cylinder.
+
+512 arch transitions, six loads and 14 isolated PIE cases passed:
+X=8400, nine cylinder cases, three perturbed courses and X=3200 at
+20 Hz. On shifted pipes the four means were 61.1–61.3°. The full route
+took 468.30 game seconds vs 466.55 for v37c, both 769 swings. Main PIE
+`Barrel38_main_c0c35e62a9c54dc285dd813e91ce1023` matched all 235 swings
+from X=8400 through X=13660.13. Archive:
+`Saved/Barrel38_8b2631ff896a406fbc3cfb48a0b1b565/summary.json`.
+
+## Close, wide footholds (v37, UE 5.9)
+
+`FPlan::FitGround` starts at the enclosing eyelid sweep, reserving 0.2
+world cm plus 0.01 cm of numerical clearance. On an unobstructed plane
+at demo scale this puts the head centre 6.96 cm above the surface.
+Requiring contact fixes the three opening angles at about 68.7° there:
+opening to the mechanical limit of 90° would lift the tips off the floor.
+
+For a curved or restricted landing the solver tries the original mount
+heading and turns of ±15° and ±30° around its axis. It brackets the first
+feasible height band, then bisects it up to five times (0.05 cm stopping
+width). It also tries the measured tripod tilt. Candidates are ranked by
+height along the probe normal, then by the average of the smallest and
+mean opening angles. This is a bounded local search; a lower isolated
+band or a better heading between samples can be missed. The inventory
+probe can stop at feasibility; actual landings go through the full fit.
+
+Each claw still rotates in its own calibrated plane. Its rigid hull may
+hit on a vertex, edge or face. The loadable-normal limits apply at the
+solved contact, rather than to transient points in the angle solve. Four
+additional probes per digit, 0.6 cm away in the local tangent plane,
+reject marginal support near a lip. These samples do not prove a solid
+disk. The flight checks cover the contoured end of a transfer in either
+direction, and the terrain clock includes end-link spin as well as bend.
+
+On a convex tripod the reactions can brace in opposite directions along
+each chord, according to the difference in measured normals. Each pair
+adds zero resultant and zero moment. The solver checks compression and
+friction for each resulting force, falling back to equal thirds only if
+those also pass. `ClawContacts` reports the same split used in planning.
+The contact positions and angles remain fixed throughout loading.
+
+`tools/review_beholder_surface.py` checks the three forces and their
+moment about the foot centroid. Its `headFit` statistics count a newly
+loaded tripod once, excluding mixed seams. Areas are measured on the
+three world contact points. Distances are from the **centre** to the
+finite box or nominal smooth cylinder/sphere. They are not eyelid gaps:
+the collision meshes are faceted, and the independent sphere overlap
+check is authoritative for sampled clearance.
+
+### Comparison from X=8400 (fixed 8 Hz, isolated PIE)
+
+Same actor pose and course. Mean values per loaded tripod, v36a → v37c.
+
+| Surface | Placements | Opening (°) | Centre distance (cm) | Triangle area (cm²) |
+| --- | ---: | ---: | ---: | ---: |
+| Ramp / deck | 44 / 38 | 68.7 → 68.7 | 6.96 → 6.96 | 413 → 413 |
+| Single cylinder | 24 | 27.8 → 64.4 | 16.39 → 6.79 | 104 → 387 |
+| Paired cylinders | 24 | 24.9 → 53.9 | 16.77 → 9.18 | 85 → 307 |
+| Spheres | 18 | 22.1 → 53.0 | 16.83 → 7.74 | 69 → 303 |
+| Rails | 12 | 25.9 → 42.1 | 17.06 → 13.86 | 97 → 220 |
+
+Both runs reached X=13660.13 after 235 swings. X=11095–13140 took
+79.50 → 77.75 game seconds. The intermediate v37b clock with equal
+reactions took 93.00 s. v37c used 13 spheres; the minimum rail side
+margin was 0.601 cm, down from 3.883 cm with the compact grip. The
+minimum inferred coplanar lid gap was 0.210 cm. All 2,158 sampled
+frames passed the lid overlap guard; 22,971 loaded claw observations
+included 8,625 with a force different from one third of the foot load.
+The route exercised tip contacts; it did not independently demonstrate
+an edge- or face-only grip.
+
+### Verification and installation (v37c)
+
+UE 5.9 Win64: 512 arch transitions and six load cases passed, followed
+by 34 isolated PIE cases (the two placed starts, six deployment cases,
+nine cylinder and six grade/rail cases, three perturbed courses, three
+focused crossing/loss cases and five pace/curl runs). The three perturbed
+courses changed all 18 spheres; one also varied both rails. All reached
+X=13660.11 with at least 0.601 cm sampled lateral rail margin. Removing
+the future sphere at (11850,430,1610), 537.68 cm ahead, produced 37
+replacement transfers and zero contacts there versus 261 in the reference.
+Loss of a loaded sphere held the body, heads and 328 chain points.
+
+The fixed 20 Hz X=3200–13660 comparison against v35j took 466.55 s
+versus 471.90 s, with 769 swings and 97,293 loaded claw checks in v37c.
+The X=11095–13140 window took 77.65 s versus 79.55 s. All 42 last
+airborne samples there already had their touchdown angles. These are
+game times, not rendered frame rates.
+
+After installing the native plugin, ordinary Play in `Lvl_ThirdPerson`
+from the saved X=8400 matched the 235-swing sequence and the table above
+through X=13660.13. `Spread37_main_d1eb9c35dd5841b4b33425bcb45af034`
+recorded 13,446 loaded claw checks and 1,264 overlap checks. PIE ended
+with no dirty packages. Archive and source hashes:
+`Saved/Spread37_f82dd5aef8d44ee0bc880e3f5dd51cb4/summary.json`.
+
+## Automatic starting contacts (v36, UE 5.9)
+
+Move `Beholder_Gait_Demo` to the desired start on level ground before
+Play. Only the body needs to move. The four `Beholder_Gait_Goal*`
+actors are historical placement aids. `AdvanceGaitDeployment` retains
+its `Goals` pin for Blueprint compatibility but does not read the array.
+The navigation destination is still a separate actor.
+
+`FPlan::Deploy` reconstructs the original footprint at each folded lower
+socket (0/2/4/6): 460 local cm along its X axis plus the closed claw tip
+offset. It probes down from socket height at that XY, bounded by the
+scaled chain length plus the tip. This tracks translation, yaw and the
+measured floor height. The initial stance still requires near-level
+ground, three valid claw contacts per foot and a balanced body. The
+120-sample extension is preflighted before motion; execution rechecks
+the actual body, sockets and supporting collision patches. A missing
+floor does not trigger a fallback to the old markers.
+
+Verified v36a on UE 5.9 with the old markers still centred at X=3200.
+The isolated X=8400 start reached X=13660.13 after 235 swings. Four
+additional starts (original, yaw 37°, raised 25 cm, empty Goals) landed
+on 12 claws with matching horizontal footprints in body heading space.
+Missing ground refused before extension; removing it at cursor 66 held
+the last pose. The placed host alone was saved at (8400,180,1414.997904).
+After restart, ordinary Play reached X=8652.28 (23 swings, 915 loaded
+claw observations) before the observer stopped PIE. Receipts:
+`Saved/Auto36_4d4e101024554ec5a121e33c43a9a08b`.
+
+## Carrying the body across scattered supports (v35, UE 5.9)
+
+`GaitScatter::Search` compares complete routes through the first finish
+layer and the next two layers. The score combines an estimate of foot
+travel and body transfer time with the stance cost (including reach and
+width of the feasible support band). These are search estimates. The
+actual schedule depends on joint motion and admissible reactions.
+
+`FPlan::Scattered` computes the entry and exit of a swing separately.
+Before lift-off the moving foot must reach the old contact; at touchdown
+it must reach the new one. The other three feet must reach both poses.
+The body can carry part of a lateral shift through the swing when both
+the tripod and the corresponding four-foot stance have room. Drops over
+78 cm use a shorter symmetric advance: an earlier asymmetric descent
+failed the leg sweep at a rail edge. The full interpolated path still
+has to pass the load and collision checks.
+
+`Retiming` varies the clock ramp with body speed. After finding a stable
+clock, it tries to recover speed up to the turn limits on scattered
+routes above walking pace. Alternating forward and backward passes try
+to match the adjacent velocities, then bisect between feasible and
+proposed rates. A full pass without changes is required before replacing
+the stable clock. Every interior sample must pass `Balance` and the
+240 cm/s² limit here. The limit applies to the terrain clock, not to all
+other locomotion modes. Lean, curl, opening before touchdown and the
+final collision checks run against the selected timings.
+
+### Loss of a future support
+
+`ReplaceCrossing` first rechecks all loaded feet and the target. On a
+fully preflighted crossing it can retain up to four more landings before
+the missing support. It looks for a slow level four-foot stance, scans
+again on the original lateral and longitudinal grid, and plans from
+that stance with the previous foot recorded. If the central probes give
+no route, short patches get additional probes 8 cm off centre. Search
+remains bounded and can refuse a geometrically possible route.
+
+The splice works backwards from a stop, lengthening intervals only
+where necessary, checking loads on the approach and on departure from
+rest. `CheckedRunway` limits execution to the verified prefix until the
+entire new suffix passes preflight. The live sweep still covers each
+intervening pose. Already vacated sites stop participating in the future
+support check; occupied sites remain live guards. Loss of a loaded
+support or a second loss during an incomplete preflight stops the command.
+
+### Planning cost
+
+Phase samples use a common immutable entry pose. Workers build distinct
+samples, calculate turn limits and evaluate independent inertial loads.
+Unchanged adjacent durations reuse the previous load result within one
+retiming call. World queries and pose publication stay on the game thread.
+The chain self-test uses the lowest remaining projection to skip separated
+links even with a folded tip. A world overlap of the whole limb now checks
+four ten-link bounds and a separate eye bound before exact capsule tests.
+
+### Focused verification (v35j)
+
+At fixed 8 Hz from X=8310, `Focus34_placed_ca5d7e6c705549f29359c229e0f9d664`
+reached X=13660.11 after 244 swings. The X=11095–13140 window took
+81.25 game seconds versus 137.00 for v34k (1.69×). `swing_motion`
+counts intervals with the same airborne foot at both ends. On the
+scattered crossing the time below 1 cm/s fell from 30.25 to 9.00 s
+out of 65.375 and 29.625 s of such intervals, respectively. No sampled
+interval here had a stationary body or negative X displacement.
+
+In `redirectB35_placed_141401e205884891b153b58b3c896ee4` the observer
+disabled collision on the sphere at (11710,500,1610) during the swing
+of slot 2, 405.84 cm ahead of the body. The unchanged run had 105
+loaded claw observations on it; the modified run had zero. The planner
+detected missing landing index 12 at cursor 1595, retained the prefix
+through 2841 and built 37 replacement transfers. The window took 81.75 s.
+The run reached the same exit after 245 swings with 23,988 loaded claw
+checks. The two runs used 14 spheres each. The observer disabled collision
+only in the PIE world; the reference actor and map stayed on disk.
+
+Removing (11860,260,1610) instead exhausted both searches. The body
+stopped at X=11304.16 with the three remaining feet loaded. Removing
+that sphere one frame after the successful replacement above stopped
+the new plan at X=11306.64, still within the verified prefix. Removing
+an already loaded sphere during the swing of slot 4 at X=11408.78
+invalidated the stance. All three refusals held the body, lower heads
+and all 328 chain points at the last observed pose.
+
+`tools/native-staging/scatter_variants.py` varies each of the 18 PIE
+spheres independently within ±5/8/3 cm on X/Y/Z and ±5% in uniform
+scale. Seeds 19, 41 and 73 each reached X=13660.11 in 244 swings using
+14 spheres. The scattered window took 80.875, 80.750 and 80.625 s.
+The separate grouped shift moved 13 spheres and used 10 of those.
+The combined test `rails4135_placed_6ad9832010a24036ae72f72c03101c01`
+also moved both descent rails independently and changed their width
+and length. The first search ran out of moves at depth 34. With the
+additional off-centre probes it found 11 finishes and selected a
+46-transfer crossing. The run reached X=13660.11 with a minimum
+observed rail margin of 3.53 cm. This fallback is expensive: the
+interval from search exhaustion to comparison was 1.32 s of wall time
+in this isolated run.
+
+### Full route at fixed 20 Hz
+
+`Dense34_placed_5bf482b3ae4844d19ac89b370ccb0d73` is the v35j trace
+(the observer prefix is shared with v34). Against the v34k 20 Hz run,
+X=3200–13660 fell from 528.10 to 471.90 game seconds, and X=11095–13140
+from 135.70 to 79.55 s (1.71×). In the latter crossing the torso travelled
+891.2 cm during same-foot airborne intervals versus 493.2 cm previously.
+Time below 1 cm/s during these intervals fell from 30.10 to 9.75 s.
+All 42 swings had the landing angles on the last observed airborne
+sample. Each loaded stance had 12 claw contacts, or 9 during a swing.
+
+The full trace contains 769 swings, 9,439 samples and 98,553 loaded
+claw observations. The minimum observed rail margin was 3.87 cm, the
+hurdle tip gap 5.63 cm and the local coplanar lid gap 2.10 mm. Maximum
+landmark error was 0.00284 cm. Maximum socket-to-eye reach on the
+scattered section was 237.38 cm (rounded up). Its sampled acceleration
+peaked at 239.98 cm/s² (rounded up). The section used 13 spheres and did
+not require non-apex contacts. These are sampled measurements, not GPU
+frame timings or a guarantee on arbitrary geometry.
+
+At fixed 8 Hz `Crown34_placed_d3f055311c5b47d3a30f9272de36f870`
+matched the 20 Hz order of all 769 swings and the final body position.
+Against v34k at 8 Hz the same crossing took 79.50 versus 135.75 s
+(1.71×); X=3200–13660 took 572.625 versus 629.000 s.
+
+### Frame profiling and installation
+
+The two UE 5.9 builds ran sequentially with `-game -BeholderProfile`
+in isolated copies. Rendered window: 1280×720, D3D12, RTX 4060,
+active gait at X=3200.01–7000. Each figure is from one run per build.
+
+| Metric | v34k | v35j |
+| --- | ---: | ---: |
+| Mean FPS | 22.73 | 22.68 |
+| Frame time p95 (ms) | 49.21 | 49.45 |
+| Longest frame (ms) | 344.53 | 179.78 |
+| Mean `surface_ms` | 4.17 | 4.21 |
+| Maximum `surface_ms` | 331.65 | 165.39 |
+
+Mean rendered throughput was essentially flat. All 2,602 measured
+v35j frames exceeded 16.67 ms. The render profile ends before the
+spheres. Separately, fixed 60 Hz `-NullRHI` at X=3200–7300 matched
+6,658 active frames and 467 swings. Total measured surface-gait time
+fell from 18.363 to 17.948 s (−2.26%). This is CPU-side elapsed time,
+not a rendered frame rate.
+
+The validated DLL passed 512 arch transitions, six load cases, 61
+isolated scenarios, eight paired lean scenarios, fast at 30 Hz and
+`rush` at 45 Hz, plus the focused variants above. In the 80 Hz traffic
+suite automatic pace crossed 1.425 s before the obstacle in `window`
+and manual pace 3 crossed 1.538 s after it in `manual`. Walking lean
+continued after all 24 measured touchdowns.
+
+After a clean restart the main editor loaded the identical DLL.
+`Stride35_main_34bbd94762bd42d796a6c9d033d5eb08` matched all 244
+focused swings from X=8310 to 13660.11, with 13,899 loaded claw checks.
+The crossing took 109.34 game seconds in this variable-rate editor run.
+The observer stopped the active command at the test boundary, before
+the distant goal. PIE ended with no dirty packages. See
+`Saved/Stride35_5bf482b3ae4844d19ac89b370ccb0d73` for the archive.
+
 ## Scattered supports and local timing (v34, UE 5.9)
 
 When the two tracks end and no new cross-section fits, `Traverse` can

@@ -1,0 +1,130 @@
+"""Run on the demo level with an exclusive PIE session. Pass output, cases, isolated."""
+import json
+import time
+import traceback
+from pathlib import Path
+
+import unreal as u
+
+level = u.get_editor_subsystem(u.LevelEditorSubsystem)
+editor = u.get_editor_subsystem(u.UnrealEditorSubsystem)
+assert not level.is_in_play_in_editor() and not editor.get_game_world()
+assert editor.get_editor_world().get_name() == 'Lvl_ThirdPerson'
+queue = list(cases)
+report = {}
+phase = 'boot'
+until = time.monotonic()+1050
+landmarks = (
+    ('Circle_004', u.Vector(-.002413831426, 1.399659140579, 1.405110819841)),
+    ('Circle_003', u.Vector(.000040803096, 1.402385046056, 1.402385046056)),
+    ('Circle_005', u.Vector(-.000996946584, 1.405689223106, 1.399080617851)),
+)
+
+
+def inspect_pose(world, host, ids, tips, normals):
+    """Compare the collision record to the mounted, animated claw bones."""
+    drivers = [host.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor') for i in range(8)]
+    legs = [d.get_editor_property('Leg7ZLeg') for d in drivers]
+    heads = [leg.get_editor_property('HeadModule').get_editor_property('ChildActor') for leg in legs]
+    ignored = [host, *drivers, *legs, *heads]
+    types = drivers[0].get_editor_property('Leg7InputObjectTypes')
+    max_error = 0.
+    for slot, head in enumerate(heads):
+        if number < 8 and slot % 2:
+            continue
+        lid = head.get_editor_property('Eyelid')
+        assert not u.SystemLibrary.sphere_overlap_components(world, lid.get_world_location(), 6.95, types, None, ignored)
+        mesh = head.get_editor_property('HeadMesh')
+        for j, i in enumerate(k for k, s in enumerate(ids) if s == slot):
+            bone, vertex = landmarks[j]
+            assert mesh.get_bone_index(bone) >= 0
+            tip = mesh.get_socket_transform(bone, u.RelativeTransformSpace.RTS_WORLD).transform_location(vertex)
+            target = tips[i] if normals[i].z > .85 else tips[i]-normals[i]*.8
+            max_error = max(max_error, (tip-target).length())
+    return max_error
+
+
+def tick(dt):
+    global phase, body, nav, begin, rows, number, check
+    try:
+        w = editor.get_game_world()
+        if phase == 'end':
+            if w or level.is_in_play_in_editor():
+                return
+            u.unregister_slate_post_tick_callback(handle)
+            report['finalPIE'] = False
+            Path(output).write_text(json.dumps(report))
+            if isolated:
+                u.EditorPythonScripting.set_keep_python_script_alive(False)
+            return
+        assert time.monotonic() < until
+        if not w or not u.GameplayStatics.get_game_state(w):
+            assert phase == 'boot'
+            return
+        now = u.GameplayStatics.get_time_seconds(w)
+        if now < .25:
+            return
+        if phase == 'boot':
+            if isolated:
+                control = next(a for a in u.GameplayStatics.get_all_actors_of_class(w, u.Actor)
+                               if a.get_actor_label() == 'Beholder_Gait_Demo_Controller')
+                control.call_method('StopDemo', (1,))
+            phase = 'next'
+        if phase == 'next':
+            number = queue.pop(0) if queue else 0
+            begin = now
+            u.SystemLibrary.execute_console_command(w, 'beholder.Stand '+str(number))
+            phase = 'find'
+            return
+        if phase == 'find':
+            tagged = u.GameplayStatics.get_all_actors_with_tag(w, 'BeholderStand')
+            if not number:
+                assert not tagged
+                phase = 'end'
+                level.editor_request_end_play()
+                return
+            assert now-begin < 5, [a.get_name() for a in tagged]
+            if len(tagged) != 2:
+                return
+            body, nav = sorted(tagged, key=lambda a: 'Navigator' in a.get_name())
+            rows = []
+            check = report[number] = dict(samples=rows)
+            if 'prepare_fixture' in globals():
+                prepare_fixture(w, body, number, check)
+            phase = 'run'
+        loc = body.get_actor_location()
+        ids, tips, normals, forces = u.BeholderGaitMathLibrary.claw_contacts(body)
+        _, _, _, moving, cursor = u.BeholderGaitMathLibrary.surface_contacts(body)
+        row = dict(t=now-begin, x=loc.x, pos=loc.to_tuple(), up=body.get_actor_up_vector().to_tuple(),
+                   acceleration=u.BeholderGaitMathLibrary.drive_acceleration(body).to_tuple(),
+                   slot=moving, cur=cursor, stance=body.get_editor_property('StanceValid'),
+                   seg=nav.get_editor_property('CompletedSegments'), result=nav.get_editor_property('Result'),
+                   toes=[(i, p.to_tuple(), f.to_tuple()) for i,p,f in zip(ids,tips,forces)])
+        rows.append(row)
+        if hasattr(u.BeholderGaitMathLibrary, 'swing_slots'):
+            row['swing'] = list(u.BeholderGaitMathLibrary.swing_slots(body))
+        if ids:
+            row['boneError'] = inspect_pose(w, body, ids, tips, normals)
+        if 'update_fixture' in globals():
+            update_fixture(w, body, number, check, row)
+        tags = list(map(str, body.tags))
+        if 'StandFailed' in tags or 'StandComplete' in tags or now-begin > 160:
+            check['passed'] = 'StandComplete' in tags
+            if check['passed'] and number >= 8:
+                for i in (1, 3, 5, 7):
+                    driver = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor')
+                    points = driver.get_editor_property('Leg7ZLeg').get_editor_property('Points')
+                    assert len(points) == 41 and all(p == u.Vector() for p in points)
+            check['view'] = u.GameplayStatics.get_player_controller(w, 0).get_view_target().get_class().get_name()
+            phase = 'next'
+    except Exception:
+        report['error'] = traceback.format_exc()
+        phase = 'end'
+        if level.is_in_play_in_editor():
+            level.editor_request_end_play()
+
+
+if isolated:
+    u.EditorPythonScripting.set_keep_python_script_alive(True)
+handle = u.register_slate_post_tick_callback(tick)
+level.editor_request_begin_play()

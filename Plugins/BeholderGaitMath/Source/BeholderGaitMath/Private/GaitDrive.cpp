@@ -1,10 +1,15 @@
 #include "GaitDrive.h"
+#include "BeholderEyeControl.h"
+#include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
+#include "GaitStands.h"
+#include "GaitSurface.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 
 namespace GaitDrive
@@ -117,20 +122,42 @@ struct FDisplay
     TWeakObjectPtr<AActor> Navigator,Body;
     FVector Last;
     double Seconds=0.,Distance=0.,Speed=0.;
+    TWeakObjectPtr<UBeholderEyeControl> Eyes;
 };
 static TMap<TWeakObjectPtr<UWorld>,FDisplay> Displays;
 static FDelegateHandle DrawHandle;
+static const TCHAR* FaceNames[]={TEXT("+X"),TEXT("-X"),TEXT("+Y"),TEXT("-Y"),TEXT("+Z"),TEXT("-Z")};
+static FAutoConsoleCommandWithWorldAndArgs EyeCommand(TEXT("beholder.Eye"),
+    TEXT("Local face +X -X +Y -Y +Z -Z, optional opening 0..1"),
+    FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
+    {
+        auto* D=Displays.Find(W);
+        auto* Eyes=D ? D->Eyes.Get() : nullptr;
+        double Opening=1.;
+        if (!Eyes || Args.IsEmpty() || Args.Num()>2 ||
+            (Args.Num()==2 && !LexTryParseString(Opening,*Args[1]))) return;
+        for (int I=0;I<6;++I)
+            if (Args[0].Equals(FaceNames[I],ESearchCase::IgnoreCase)) Eyes->SetMainEye(I,Opening);
+    }));
 
 void Track(AActor* Navigator,AActor* Host)
 {
     if (!Host->GetWorld()) return;
+    if (GaitStands::OtherBody(Host)) return;
     auto& D=Displays.FindOrAdd(Host->GetWorld());
     if (D.Navigator==Navigator && D.Body==Host) return;
     D={Navigator,Host,Host->GetActorLocation()};
+    if (auto* Eyes=UBeholderGaitMathLibrary::EyeControl(Host))
+    {
+        // Show the eye towards the initial spectator, then retain body-local orientation.
+        if (Eyes->RequestedFace<0) Eyes->SetMainEye(3);
+        D.Eyes=Eyes;
+    }
 }
 
 void Tick(UWorld* World,float Dt)
 {
+    GaitStands::Tick(World,Dt);
     auto* D=Displays.Find(World);
     if (!D) return;
     auto* Nav=D->Navigator.Get();
@@ -146,7 +173,15 @@ void Tick(UWorld* World,float Dt)
         D->Seconds=D->Distance=0.;
     }
     auto* Player=World->GetFirstPlayerController();
-    if (!Player || !Player->IsLocalController() || !GaitBindings::Flag(Nav,"Active")) return;
+    if (!Player || !Player->IsLocalController()) return;
+    if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->RequestedFace>=0)
+    {
+        if (Player->WasInputKeyJustPressed(EKeys::M))
+            Eyes->SetMainEye(Eyes->RequestedFace,Eyes->RequestedOpening>0. ? 0. : 1.);
+        if (Player->WasInputKeyJustPressed(EKeys::N))
+            Eyes->SetMainEye((Eyes->RequestedFace+1)%6);
+    }
+    if (!GaitBindings::Flag(Nav,"Active")) return;
     const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
     for (int I=0;I<5;++I)
         if (Player->WasInputKeyJustPressed(Keys[I]))
@@ -156,6 +191,7 @@ void Tick(UWorld* World,float Dt)
 static void Draw(AHUD* Hud,UCanvas* Canvas)
 {
     if (!Canvas || !Hud || !GEngine) return;
+    GaitStands::Draw(Hud->GetWorld(),Canvas);
     auto* D=Displays.Find(Hud->GetWorld());
     auto* Nav=D ? D->Navigator.Get() : nullptr;
     if (!Nav || !D->Body.IsValid()) return;
@@ -164,11 +200,15 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     if (Active<0 || Active>4 || Requested<0 || Requested>4) return;
     const TCHAR* Labels[]={TEXT("Стоп"),TEXT("Осторожный"),TEXT("Обычный"),TEXT("Быстрый"),TEXT("Преследование")};
     FString Text=FString::Printf(TEXT("%s  |  %s  |  %.1f см/с"),Requested ? *FString::FromInt(Requested) : TEXT("Авто"),Labels[Active],D->Speed);
+    if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->MainEyeFace>=0)
+        Text+=FString::Printf(TEXT("    |    M  Глаз %s %.0f%%    N  Сторона"),
+            FaceNames[Eyes->MainEyeFace],100.*Eyes->MainEyeOpening);
+    Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Canvas->SizeY-90.});
     Canvas->K2_DrawText(GEngine->GetMediumFont(),Text,{24.,Canvas->SizeY-64.},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("0  Авто     1–4  Темп"),{24.,Canvas->SizeY-40.});
+    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("0  Авто     1–4  Темп     5  Скорость     6  Ступени     7  Стена     8  Разрыв     9  Потеря опоры"),{24.,Canvas->SizeY-40.});
 }
 
-void Forget(UWorld* World) { Displays.Remove(World); }
+void Forget(UWorld* World) { Displays.Remove(World); GaitStands::Forget(World); }
 void Register() { DrawHandle=AHUD::OnHUDPostRender.AddStatic(Draw); }
 void Unregister() { AHUD::OnHUDPostRender.Remove(DrawHandle); Displays.Empty(); }
 }
