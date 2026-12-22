@@ -58,6 +58,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
     void SetAntimagic(bool Open, FVector Origin, FVector Direction);
 
+    UFUNCTION(BlueprintPure, Category="Beholder|Eyes")
+    bool IsAntimagicActive() const;
+
     /** Body-local faces: +X, -X, +Y, -Y, +Z, -Z. Opening is a fraction of full travel. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Eyes")
     bool SetMainEye(int32 Face, double Opening = 1.0);
@@ -74,6 +77,11 @@ public:
     float BeamDamage = 1.f;
 
     bool OwnsLid(AActor* Driver) const;
+    bool BeginRoll(FVector Travel);
+    void TrackRoll(FVector Velocity);
+    bool RollReady() const;
+    void FinishRoll();
+    bool ProtectingEye() const { return RollGuard; }
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Tick) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -100,6 +108,9 @@ private:
     double GazeTime=0., GazeDuration=0., Fixation=.55;
     void PlaceMainEye(int32 Face);
     void LookAround(double Dt);
+    bool RollGuard=false;
+    FVector RollDirection=FVector::ZeroVector;
+    void ScanLane(FBeholderEyeState& Eye,AActor* Leg,double Opening);
     double ClosedAt = -1.;
     void AdvanceMainEye(double Now, double Dt);
     bool MainEyeCone(FVector& Origin, FVector& Axis) const;

@@ -18,6 +18,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "TimerManager.h"
 #include "UObject/StructOnScope.h"
 
 namespace GaitStands
@@ -46,12 +47,12 @@ struct FStand
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
 static TMap<TWeakObjectPtr<UWorld>,int> Pending;
 static FAutoConsoleCommandWithWorldAndArgs Show(TEXT("beholder.Stand"),
-    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 0 return"),
+    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 0 return"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
     {
         int N;
         if (W && W->IsGameWorld() && Args.Num()==1 && LexTryParseString(N,*Args[0]) &&
-            (N==0 || (N>=5 && N<=9))) Pending.Add(W,N);
+            (N==0 || (N>=5 && N<=10))) Pending.Add(W,N);
     }));
 
 void Forget(UWorld* W) { Stands.Remove(W); Pending.Remove(W); }
@@ -104,7 +105,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         if (auto* M=Mesh->CreateDynamicMaterialInstance(0,Paint)) M->SetVectorParameterValue(TEXT("Color"),Tint);
         return A;
     };
-    const double Length=Number==5 ? 2000. : Number==6 ? 840. : Number==7 ? -12. : Number==8 ? 360. : 120.;
+    const double Length=Number==10 ? 3000. : Number==5 ? 2000. : Number==6 ? 840. : Number==7 ? -12. : Number==8 ? 360. : 120.;
     if (Number==8)
     {
         Plate({-85,0,-115},{430,540,20},Slate);
@@ -119,7 +120,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Plate({-120,-135,-125},{120,270,20},Slate);
         Tile=Plate({-120,-135,-110},{120,270,10},Amber);
     }
-    else Plate({Length*.5,0,-115},{600+Length,540,20},Slate);
+    else Plate({Length*.5,0,-115},{600+Length,Number==10 ? 960. : 540.,20},Slate);
     if (Number==6)
         for (int I=0;I<3;++I) Plate({300.+145.*I,0,-103},{100,440,4},I==1 ? Amber : Mint);
     if (Number==7)
@@ -127,12 +128,20 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Plate({136,0,40},{20,510,490},Mint,true);
         Plate({0,0,217},{600,510,20},Amber,true);
     }
-    if (Number>=8) Plate({180,0,142},{970,460,20},Mint,true);
+    if (Number==8 || Number==9) Plate({180,0,142},{970,460,20},Mint,true);
+    if (Number==10)
+    {
+        for (int X=0;X<=Length;X+=50)
+            Plate({double(X),0,-104.9},{X%100 ? 1. : 3.,920,.1},X<50 || X>=Length-150 ? Amber : Mint,false,false);
+        // A fixed centre stripe makes sideways travel visible even when the camera follows.
+        Plate({Length*.5,0,-104.8},{Length,4,.1},Amber,false,false);
+    }
     // A non-colliding studio back and metre marks separate the silhouette
     // from unrelated level geometry. Never admit them as contact patches.
-    Plate({Length*.5,430,0},{Length+3600,10,2400},FLinearColor(.055f,.1f,.16f),false,false);
+    const double Back=Number==10 ? 600. : 430.;
+    Plate({Length*.5,Back,0},{Length+3600,10,2400},FLinearColor(.055f,.1f,.16f),false,false);
     for (int X=-300;X<=Length+500;X+=100)
-        Plate({double(X),424,0},{2,1,820},Slate,false,false);
+        Plate({double(X),Back-6.,0},{2,1,820},Slate,false,false);
     auto Light=[&](FLinearColor Color,float Intensity)
     {
         auto* Actor=Cast<APointLight>(Spawn(APointLight::StaticClass(),{0,0,0}));
@@ -160,7 +169,8 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Goal->Tags.Add("BeholderSurface");
         Goal->SetActorRotation(FRotator(180,0,0));
     }
-    if (Number>=8) Goal->Tags.Add("BeholderAssist");
+    if (Number==8 || Number==9) Goal->Tags.Add("BeholderAssist");
+    if (Number==10) Body->Tags.Add("BeholderRollStand");
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 ? 4 : 0);
     PC->SetViewTarget(Camera.Get());
     GaitDrive::Track(Nav.Get(),Body.Get());
@@ -196,7 +206,17 @@ bool FStand::Update(APlayerController* PC,float Dt)
     const auto Focus=Body->GetActorLocation();
     if (Key.IsValid()) Key->SetActorLocation(Focus+FVector(-140,-260,48));
     if (Fill.IsValid()) Fill->SetActorLocation(Focus+FVector(160,155,35));
-    const auto Offset=Number>=7 ? FVector(-140,-420,35) : FVector(-320,-470,199);
+    auto Offset=Number>=7 ? FVector(-140,-420,35) : FVector(-320,-470,199);
+    if (Number==10)
+    {
+        // Show the lateral eye closing, then arc towards the direction
+        // of travel in time to see it reopen after braking.
+        const double X=Focus.X-Origin.X;
+        const double Follow=FMath::SmoothStep(100.,395.,X);
+        const double Finish=FMath::SmoothStep(2550.,2880.,X);
+        const double Angle=1.04*Finish-.68*Follow*(1.-Finish);
+        Offset=FVector(425.*FMath::Sin(Angle),-425.*FMath::Cos(Angle),80.+195.*Follow*(1.-Finish));
+    }
     Camera->SetActorLocationAndRotation(Focus+Offset,(-Offset).Rotation());
     if (PC->WasInputKeyJustPressed(EKeys::C) && FreeView.IsValid() && PC->GetPawnOrSpectator()==FreeView.Get())
     {
@@ -218,8 +238,11 @@ bool FStand::Update(APlayerController* PC,float Dt)
     {
         const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get());
         if (State<=0) return State==0;
-        Phase=EPhase::Run;
-        return Request();
+        if (Number!=10)
+        {
+            Phase=EPhase::Run;
+            return Request();
+        }
     }
     TArray<int32> Slots;
     TArray<FVector> Tips,Normals,Forces;
@@ -232,7 +255,7 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Dropped=true;
     }
     if (Flag(Nav.Get(),"Active")) return true;
-    if (IndexOf(Nav.Get(),"Result")!=2) return false;
+    if (Number!=10 && IndexOf(Nav.Get(),"Result")!=2) return false;
     if (Number==7 && Phase!=EPhase::Return)
     {
         Phase=EPhase::Return;
@@ -260,6 +283,14 @@ void FStand::Close(APlayerController* PC)
     for (int I=Actors.Num()-1;I>=0;--I) if (Actors[I].IsValid()) Actors[I]->Destroy();
 }
 
+static void Advance(FStand& Stand,APlayerController* PC,float Dt)
+{
+    if (Stand.Phase==EPhase::Fault || Dt<=0. || Stand.Update(PC,Dt)) return;
+    UE_LOG(LogTemp,Warning,TEXT("Stand %d stopped phase %d at %.2f s"),Stand.Number,int(Stand.Phase),Stand.Seconds);
+    Stand.Phase=EPhase::Fault;
+    if (Stand.Body.IsValid()) Stand.Body->Tags.Add("StandFailed");
+}
+
 void Tick(UWorld* W,float Dt)
 {
     auto* PC=W->GetFirstPlayerController();
@@ -268,6 +299,7 @@ void Tick(UWorld* W,float Dt)
     Pending.RemoveAndCopyValue(W,N);
     const FKey Keys[]={EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
     for (int I=0;I<5;++I) if (PC->WasInputKeyJustPressed(Keys[I])) N=5+I;
+    if (PC->WasInputKeyJustPressed(EKeys::R)) N=10;
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) N=0;
     if (N>=0)
     {
@@ -289,12 +321,23 @@ void Tick(UWorld* W,float Dt)
         }
     }
     auto* S=Stands.Find(W);
-    if (S && S->Phase!=EPhase::Fault && !S->Update(PC,Dt))
+    if (!S || S->Phase==EPhase::Fault) return;
+    if (S->Number!=10)
     {
-        UE_LOG(LogTemp,Warning,TEXT("Stand %d stopped phase %d at %.2f s"),S->Number,int(S->Phase),S->Seconds);
-        S->Phase=EPhase::Fault;
-        if (S->Body.IsValid()) S->Body->Tags.Add("StandFailed");
+        Advance(*S,PC,Dt);
+        return;
     }
+    // This hook runs after PostUpdateWork. Publish R in the next timer
+    // phase, before the head rigs, so moving mounts and digit bones show
+    // the same checked pose. A replaced stand cannot inherit the callback.
+    W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(PC,[PC,Expected=S->Body]()
+    {
+        auto* World=PC->GetWorld();
+        if (!World || World->bIsTearingDown || World->GetFirstPlayerController()!=PC) return;
+        auto* Active=Stands.Find(World);
+        if (Active && Active->Number==10 && Active->Body==Expected)
+            Advance(*Active,PC,World->GetDeltaSeconds());
+    }));
 }
 
 void Draw(UWorld* W,UCanvas* Canvas)
@@ -302,12 +345,16 @@ void Draw(UWorld* W,UCanvas* Canvas)
     const auto* S=Stands.Find(W);
     if (!S) return;
     const TCHAR* Names[]={TEXT("Скорость"),TEXT("Ритм ступеней"),TEXT("Пол · стена · потолок · обратно"),
-        TEXT("Мост на восьми лапах"),TEXT("Потеря опоры")};
+        TEXT("Мост на восьми лапах"),TEXT("Потеря опоры"),TEXT("Качение")};
     const TCHAR* State=S->Phase==EPhase::Done ? TEXT("Финиш") : S->Phase==EPhase::Fault ? TEXT("Остановка") :
         S->Phase==EPhase::Return ? TEXT("Возвращение") : S->Dropped ? TEXT("Плита снята") :
         S->Phase==EPhase::Run ? TEXT("Движение") : TEXT("Расстановка");
-    Canvas->K2_DrawText(GEngine->GetMediumFont(),FString::Printf(TEXT("%d   %s   |   %s   |   %d контактов   |   %.0f FPS"),
-        S->Number,Names[S->Number-5],State,S->Contacts,S->FPS),{24,24},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("5–9  Стенды     C  Камера     Backspace  Трасса"),{24,52});
+    const FString Title=S->Number==10 ?
+        FString::Printf(TEXT("R   Качение   |   %s   |   %.0f FPS"),
+            S->Phase==EPhase::Deploy ? TEXT("30 м · Разгон и повороты лапами") : State,S->FPS) :
+        FString::Printf(TEXT("%d   %s   |   %s   |   %d контактов   |   %.0f FPS"),
+            S->Number,Names[S->Number-5],State,S->Contacts,S->FPS);
+    Canvas->K2_DrawText(GEngine->GetMediumFont(),Title,{24,24},{1.1,1.1},FLinearColor::White);
+    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("5–9  Стенды     R  Качение     C  Камера     Backspace  Арена"),{24,52});
 }
 }

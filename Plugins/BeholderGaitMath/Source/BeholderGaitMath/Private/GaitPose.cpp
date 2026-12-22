@@ -3,6 +3,7 @@
 #include "GaitMeter.h"
 #include "GaitSurface.h"
 #include "GaitSectionFields.h"
+#include "GaitFilm.h"
 #include "Engine/TargetPoint.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/SphereComponent.h"
@@ -38,6 +39,7 @@ struct FSectionChange
     FVector Start, End;
     FRotator Rotation;
     double Length;
+    double SensorWidth;
 
     bool Commit(FSectionFields* Native) const
     {
@@ -60,7 +62,12 @@ struct FSectionChange
             Mesh->SetVisibility(Length>0,false);
             if (Native->On->GetPropertyValue_InContainer(Section))
             {
-                if (Length>0) Sensor->SetRelativeTransform(Geometry,false,nullptr,ETeleportType::TeleportPhysics);
+                if (Length>0)
+                {
+                    const double Size=SensorWidth/100.;
+                    Sensor->SetRelativeTransform(FTransform(Rotation,(Start+End)*.5,FVector(Size,Size,Length/100.)),
+                        false,nullptr,ETeleportType::TeleportPhysics);
+                }
                 const auto Mode=Length>0 ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision;
                 if (Sensor->GetCollisionEnabled()!=Mode) Sensor->SetCollisionEnabled(Mode);
             }
@@ -93,7 +100,7 @@ struct FLimbChange
     TArray<FVector> Points;
     TArray<FSectionChange> Changes;
 
-    bool Prepare(AActor* Target, const TArray<FVector>& Next)
+    bool Prepare(AActor* Target, const TArray<FVector>& Next,bool Tapered=false)
     {
         Leg = Target;
         if (!IsValid(Leg) || !Leg->GetWorld() || !Leg->GetWorld()->IsGameWorld() ||
@@ -105,6 +112,7 @@ struct FLimbChange
         FSectionFields Fields;
         const FActorRefs Sections(Leg,"Sections",40);
         if (*Old!=Next) Changes.Reserve(40);
+        double Arc=0.;
         for (int32 I=0; I<40; ++I)
         {
             auto* Section = Sections[I];
@@ -120,7 +128,15 @@ struct FLimbChange
             const FVector Edge = Next[I+1]-Next[I];
             const double Length = Edge.Size();
             if (!(Length<=Limit)) return false;
-            if (*A==Next[I] && *B==Next[I+1]) continue;
+            const double SensorWidth=Tapered ? 2.*GaitFilm::ShaftRadius(Width,Arc) : Width;
+            Arc+=Length;
+            if (*A==Next[I] && *B==Next[I+1])
+            {
+                if (!Tapered || !Length || !Fields.On->GetPropertyValue_InContainer(Section)) continue;
+                auto* Sensor=Fields.Sensor(Section);
+                if (!Sensor) return false;
+                if (FMath::IsNearlyEqual(Sensor->GetRelativeScale3D().X,SensorWidth/100.)) continue;
+            }
             FRotator Rotation = *Previous;
             if (Length>0)
             {
@@ -133,7 +149,7 @@ struct FLimbChange
                 Rotation = (Delta.GetNormalized()*OldQ).Rotator();
                 if (Rotation.ContainsNaN()) return false;
             }
-            Changes.Add(FSectionChange{Section, Next[I],Next[I+1],Rotation,Length});
+            Changes.Add(FSectionChange{Section, Next[I],Next[I+1],Rotation,Length,SensorWidth});
         }
         return true;
     }
@@ -257,7 +273,8 @@ void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const 
         const auto* Base=StructValue<FTransform>(Member->GetClass(),Member,"BalanceRoot");
         if (!Base || !Base->IsValid()) return;
         Frames[I]=*Base;
-        Tubes.Add(.5*Scalar(Leg,"RuntimeDiameter")*Frames[I].GetScale3D().X);
+        const double Core=Scalar(Leg,"RuntimeDiameter");
+        Tubes.Add((GaitFilm::IsTracked(Member) ? GaitFilm::ShaftRadius(Core,0.) : .5*Core)*Frames[I].GetScale3D().X);
         Eyes.Add(Eye->GetScaledSphereRadius());
     }
     Candidate=*Paths[Slot];
@@ -288,7 +305,7 @@ void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const 
         Next.Append(Candidate.GetData()+J*41,41);
         double Turn=0;
         bool Safe=false;
-        EvaluateGaitSlice(Previous,Next,Width,Safe,Turn,Pair);
+        GaitFilm::Evaluate(Previous,Next,Width,Safe,Turn,Pair,GaitFilm::IsTracked(Driver));
         if (!Safe || Turn>Budget) return;
         Before.Reset();
         After.Reset();
@@ -341,7 +358,8 @@ void UBeholderGaitMathLibrary::CheckLiveFoot(AActor* Driver, int32 First,
             IndexOf(Other,"SocketIndex")!=I || ObjectField<USceneComponent>(Other,"HostShell")!=Shell) return;
         const FTransform Frame=Root->GetComponentTransform();
         const double Diameter=Scalar(Leg,"RuntimeDiameter");
-        Tubes.Add(.5*Diameter*Frame.GetScale3D().X);
+        const bool Tapered=GaitFilm::IsTracked(Other);
+        Tubes.Add((Tapered ? GaitFilm::ShaftRadius(Diameter,0.) : .5*Diameter)*Frame.GetScale3D().X);
         Eyes.Add(Eye->GetScaledSphereRadius());
         if (I==Slot)
         {
@@ -350,7 +368,7 @@ void UBeholderGaitMathLibrary::CheckLiveFoot(AActor* Driver, int32 First,
             TArray<FVector> Pose,Seed;
             Seed.Append(Route->GetData()+First*41,41);
             Pose.Append(Route->GetData()+(First+1)*41,41);
-            EvaluateGaitSlice(Seed,Pose,Diameter,Valid,Turn,Pair);
+            GaitFilm::Evaluate(Seed,Pose,Diameter,Valid,Turn,Pair,Tapered);
             if (!Valid || Turn>Scalar(Driver,"FootStepSeconds")/96.*Scalar(Driver,"Leg7ZJointDegreesPerSecond")) return;
             for (int K=0; K<41; ++K)
             {
@@ -419,7 +437,8 @@ bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor
         else for (auto V:Pose) if (!V.IsZero()) return false;
         bool Safe=false;
         double Turn=0;
-        EvaluateGaitSlice(*Seed,Pose,Width,Safe,Turn,Pair);
+        const bool Tapered=GaitFilm::IsTracked(Driver);
+        GaitFilm::Evaluate(*Seed,Pose,Width,Safe,Turn,Pair,Tapered);
         if (!Safe || !Batch[I].Prepare(Leg,Pose)) return false;
         if (Extended)
         {
@@ -438,7 +457,7 @@ bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor
             From.Add(A.TransformPosition((*Seed)[K]));
             To.Add(B.TransformPosition(Pose[K]));
         }
-        Tubes.Add(.5*Width*A.GetScale3D().X);
+        Tubes.Add((Tapered ? GaitFilm::ShaftRadius(Width,0.) : .5*Width)*A.GetScale3D().X);
         Eyes.Add(Eye->GetScaledSphereRadius());
         auto* Types=Field<FArrayProperty>(Driver,"Leg7InputObjectTypes");
         if (!Types || Types->Inner->GetSize()!=1 || !GaitWorldFree(Driver,From,To,Tubes.Last(),Eyes.Last(),
@@ -467,8 +486,10 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     {
         auto* Member=ActorAt(Body,"BodyShiftDrivers",8,I);
         auto* Leg=ObjectField<AActor>(Member,"Leg7ZLeg");
-        if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I])) return false;
-        if (I%2 && Points[I][40]==Points[I][39]) continue;
+        if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I],true)) return false;
+        // A fully seated lower limb retains its socket orientation too.
+        if (Points[I][40]==Points[I][39] && (I%2 || !Points[I].ContainsByPredicate(
+            [](const FVector& P){return !P.IsZero();}))) continue;
         auto* Last=ActorAt(Leg,"Sections",40,39);
         if (!Last || !Terminal[I].IsNormalized()) return false;
         const FVector Edge=Points[I][40]-Points[I][39];
@@ -501,7 +522,7 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     if (Body->GetAttachParentActor() || !Exact(Body->GetRootComponent(),Transform.GetRotation())) return false;
     for (int I=0; I<8; ++I)
     {
-        if (I%2 && Points[I][40]==Points[I][39]) continue;
+        if (Points[I][40]==Points[I][39]) continue;
         if (!Exact(ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount"),Terminal[I])) return false;
         auto* Last=ActorAt(Batch[I].Leg,"Sections",40,39);
         if (!Exact(ObjectField<USceneComponent>(Last,"Cylinder"),Terminal[I])) return false;
@@ -566,7 +587,9 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
     }
     if (Centers.Num()<2)
     {
-        if (Skin->GetNumSections()) Skin->ClearAllMeshSections();
+        // The film in section 1 stays over the socket even with no visible shaft.
+        if (auto* Shaft=Skin->GetProcMeshSection(0); Shaft && !Shaft->ProcVertexBuffer.IsEmpty())
+            Skin->ClearMeshSection(0);
         return true;
     }
     // Keep every centre and the exact end rings in sync with the live
@@ -591,10 +614,14 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
     Verts.Reserve(Centers.Num()*Sides);
     Normals.Reserve(Centers.Num()*Sides);
     FVector Side = FVector::ZeroVector;
+    const bool Tapered=GaitFilm::IsTracked(Driver);
+    double Arc=0.;
     auto Unit = [](FVector V) { return UKismetMathLibrary::Normal(V); };
     for (int32 I=0; I<Centers.Num(); ++I)
     {
         const FVector P = Centers[I];
+        if (I && Tapered) Arc+=FVector::Distance(P,Centers[I-1]);
+        const double Radius=Tapered ? GaitFilm::ShaftRadius(Width,Arc) : .5*Width;
         const FVector Adjacent = Unit(Unit(P-Centers[FMath::Max(0,I-1)]) + Unit(Centers[FMath::Min(I+1,Centers.Num()-1)]-P));
         FVector Tangent = Unit(Unit(P-Guide(Centers,I,-1,Width)) + Unit(Guide(Centers,I,1,Width)-P));
         if (!I || I==Centers.Num()-1 || (Tangent|Adjacent)<.5) Tangent = Adjacent;
@@ -615,7 +642,7 @@ bool UBeholderGaitMathLibrary::PublishGaitSkin(AActor* Driver)
             const auto& XY=Circle[J];
             const FVector Normal=Side*XY.X+Across*XY.Y;
             Normals.Add(Normal);
-            Verts.Add(P + Normal*(.5*Width));
+            Verts.Add(P + Normal*Radius);
         }
     }
     if (Section && Section->ProcVertexBuffer.Num()==Verts.Num() && Section->ProcIndexBuffer.Num()==6*Sides*(Centers.Num()-1))

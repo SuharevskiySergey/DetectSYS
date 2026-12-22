@@ -82,13 +82,38 @@ int main()
     assert(!CheckPair(Input,1,0,Measure));
     assert(!CheckTransition(Input,8,Measure));
     assert(!CheckTransition(Input,-2,Measure));
+    // Two parallel limbs: stagger their sockets so a thick root faces
+    // a thin shaft, then align both roots. Include the two .05 cm pads.
+    double Profile[Points-1];
+    for (int K=0;K<Points-1;++K) Profile[K]=K<5 ? 3.75 : 2.5;
+    for (int Slot=0;Slot<Slots;++Slot)
+    {
+        Tubes[Slot]=3.75;
+        Input.Links[Slot]=Profile;
+        Eyes[Slot]=1.;
+    }
+    auto Parallel=[&](double Stagger,double Y,double EndY)
+    {
+        for (int K=0;K<Points;++K)
+        {
+            A[K]=B[K]=Vec(5.*K,0,0);
+            A[Points+K]=Vec(5.*K+Stagger,Y,0);
+            B[Points+K]=Vec(5.*K+Stagger,EndY,0);
+        }
+        return CheckTransition(Input,-1,Measure);
+    };
+    assert(Parallel(50.,6.36,6.36));
+    assert(!Parallel(50.,6.34,6.34));
+    assert(!Parallel(50.,8.,6.34));
+    assert(!Parallel(0.,7.59,7.59));
+    assert(Parallel(0.,7.61,7.61));
     Input.After.Count--;
     assert(!CheckPair(Input,0,7,Measure));
     Input.After.Count++;
     Tubes[4] = 0;
     assert(!CheckPair(Input,0,7,Measure));
-    Tubes[4] = 1;
+    Tubes[4] = 3.75;
     A[200].Z = std::numeric_limits<double>::quiet_NaN();
     assert(!CheckPair(Input,0,7,Measure));
-    std::cout << Cases << " pair/batch comparisons and 6 invalid inputs passed\n";
+    std::cout << Cases << " pair/batch comparisons, 5 tapered and 6 invalid inputs passed\n";
 }

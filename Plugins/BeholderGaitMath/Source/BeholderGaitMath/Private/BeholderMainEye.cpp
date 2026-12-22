@@ -143,7 +143,7 @@ UProceduralMeshComponent* EyePart(USceneComponent* Parent,UMaterialInterface* Ma
 
 bool UBeholderEyeControl::SetMainEye(int32 Face,double Opening)
 {
-    if (!IsInGameThread() || !IsRegistered() || !GetWorld() || !GetWorld()->IsGameWorld() ||
+    if (RollGuard || !IsInGameThread() || !IsRegistered() || !GetWorld() || !GetWorld()->IsGameWorld() ||
         Face<0 || Face>=UE_ARRAY_COUNT(Faces) || !(Opening>=0. && Opening<=1.)) return false;
     if (!IsValid(MainEyeMesh))
     {
@@ -174,6 +174,67 @@ bool UBeholderEyeControl::SetMainEye(int32 Face,double Opening)
     RequestedOpening=Opening;
     ExternalCone=false;
     return true;
+}
+
+bool UBeholderEyeControl::BeginRoll(FVector Travel)
+{
+    const FVector Direction=Travel.GetSafeNormal2D();
+    if (Direction.IsZero() || ChargingCount() || !SetMainEye(MainEyeFace,0.)) return false;
+    RollDirection=Direction;
+    RollGuard=true;
+    return true;
+}
+
+bool UBeholderEyeControl::RollReady() const
+{
+    return RollGuard && IsValid(MainEyeMesh) && IsValid(Globe) && MainEyeOpening==0.;
+}
+
+void UBeholderEyeControl::TrackRoll(FVector Velocity)
+{
+    if (RollGuard && Velocity.Size2D()>1.) RollDirection=Velocity.GetSafeNormal2D();
+}
+
+void UBeholderEyeControl::FinishRoll()
+{
+    if (!RollReady()) return;
+    // Rank the actual local faces in the stopped body's world frame. A
+    // nearby obstruction can outweigh the preference for forward travel.
+    TArray<AActor*> Children;
+    GetOwner()->GetAllChildActors(Children,true);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(BeholderReopen),false,GetOwner());
+    Query.AddIgnoredActors(Children);
+    const FVector Origin=GetOwner()->GetActorLocation();
+    int Best=INDEX_NONE;
+    double Score=-BIG_NUMBER;
+    for (int I=0;I<UE_ARRAY_COUNT(Faces);++I)
+    {
+        const FVector Axis=GetOwner()->GetActorQuat().RotateVector(Faces[I]);
+        if (Axis.Z<-.25) continue;
+        FHitResult Hit;
+        double Range=GetWorld()->SweepSingleByChannel(Hit,Origin,Origin+Axis*500.,
+            FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(12.f),Query) ? Hit.Distance : 500.;
+        // Include off-axis occluders seen by the seated eyes around the
+        // candidate sightline, not just the centre of the face.
+        for (const auto& Eye:Eyes)
+        {
+            if (Eye.Role!=EBeholderLimbRole::Observe || !Eye.Visible) continue;
+            const FVector Offset=Eye.LastSeen-Origin;
+            if ((Offset|Axis)>.85*Offset.Size()) Range=FMath::Min(Range,Offset.Size());
+        }
+        if (Range<60.) continue;
+        const double Value=Range+180.*(Axis|RollDirection)-120.*FMath::Abs(Axis.Z)+(I==MainEyeFace ? 1. : 0.);
+        if (Value>Score) { Score=Value; Best=I; }
+    }
+    RollGuard=false;
+    for (auto& Eye:Eyes)
+        if (Eye.Role==EBeholderLimbRole::Observe)
+        {
+            Eye.Role=EBeholderLimbRole::Free;
+            Eye.Target=nullptr;
+            Eye.Visible=false;
+        }
+    if (Best!=INDEX_NONE) SetMainEye(Best,1.);
 }
 
 void UBeholderEyeControl::PlaceMainEye(int32 Face)
@@ -243,7 +304,7 @@ void UBeholderEyeControl::AdvanceMainEye(double Now,double Dt)
 
 bool UBeholderEyeControl::MainEyeCone(FVector& Origin,FVector& Axis) const
 {
-    if (!IsValid(Globe) || MainEyeOpening!=1.) return false;
+    if (RollGuard || !IsValid(Globe) || MainEyeOpening!=1.) return false;
     Axis=Globe->GetForwardVector();
     Origin=Globe->GetComponentTransform().TransformPosition(FVector(Ball+Dome,0.,0.));
     return true;

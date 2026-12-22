@@ -1,4 +1,5 @@
 #include "BeholderGaitMathLibrary.h"
+#include "BeholderCombatDummy.h"
 #include "GaitMeter.h"
 #include "GaitSurface.h"
 #include "Components/StaticMeshComponent.h"
@@ -190,15 +191,20 @@ void RegisterGaitClock();
 void UnregisterGaitClock();
 class FBeholderGaitModule : public IModuleInterface
 {
-    FDelegateHandle Cleanup;
+    FDelegateHandle Cleanup,Initialized;
     void StartupModule() override
     {
         RegisterGaitClock();
+        Initialized=FWorldDelegates::OnWorldInitializedActors.AddLambda([](const FActorsInitializedParams& P)
+        {
+            UBeholderCombatDummy::AttachInWorld(P.World);
+        });
         Cleanup=FWorldDelegates::OnWorldCleanup.AddLambda([](UWorld* World,bool,bool){ GaitSurface::ForgetWorld(World); });
     }
     void ShutdownModule() override
     {
         UnregisterGaitClock();
+        FWorldDelegates::OnWorldInitializedActors.Remove(Initialized);
         FWorldDelegates::OnWorldCleanup.Remove(Cleanup);
         DrainGaitRoutes();
         for (auto& Job : Predictions) Job.Value.Task.Wait();

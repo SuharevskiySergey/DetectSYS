@@ -8,9 +8,311 @@ particular terminal face use `BeholderSurface` and point the target's
 local +Z away from the supporting material. A wall or ceiling still needs
 `BeholderPierce=<strength>` on its collision component.
 
+## Rolling lane (UE 5.9)
+
+On `Lvl_ThirdPerson`, start **Play**, focus the game viewport and press
+**R**. The arena body holds its initial four-foot stance. The transient
+stand has a separate body and a level track with marks every 50 cm. **C**
+switches between following and free flight. **R** starts a fresh run;
+**Backspace** removes the stand and restores the previous view. The console
+equivalents are `beholder.Stand 10` and `beholder.Stand 0`. Stands 5–9 keep
+their original shortcuts.
+
+On the 30 m lane the default steering request takes the body to one
+side of the centre stripe and back. Set `beholder.RollSteer -1` before **R**
+to mirror the request, `0` for equal thrust, `1` to restore the default.
+`beholder.RollGrip` sets the rolling contact's coefficient of friction
+(default 0.65). `beholder.RollInvert 1` adds half a turn before stopping
+on the runoff; `0` restores the normal finish. These values are sampled
+when planning a new run.
+
+`GaitRoll.inl` extends deployment for this stand only. The main iris closes
+on four supports. After full closure the body begins accelerating and
+rotating as it lowers. Seated eyes hand off observation as their sockets
+pass over the top. The main eye selects a clear face after braking. See
+[rolling vision](BeholderEyes.md#обзор-при-качении-на-стенде-r).
+
+At 144 Hz, `GaitRollDynamics.h` integrates horizontal velocity, angular
+velocity and quaternion orientation. Each stationary tripod contributes
+an impulse `J` and an angular impulse `arm × J` per unit mass, with specific
+inertia `0.4 R²`. The support height `h` bounds the shell and closed claws
+using all four vertices of each of 24 digits, plus 2 mm clearance. The
+solver accounts for changes in gravitational potential, rolling resistance
+and yaw friction. The contact impulse that would remove slip is capped by
+the available normal impulse times grip; residual slip carries forward.
+
+The initial rear push is followed by alternating short and long coasts.
+At each opportunity, the planner selects a rear-facing socket on each
+side. It skips the stroke when the energy reserve exceeds 94% of the
+target for 134 cm/s. The reserve includes gravitational potential as the
+closed claws lift the centre. If energy is low, the two tripods share
+the thrust, applying unequal loads to correct course.
+The requested heading only changes the force split. The forward pair
+brakes by absorbing the remaining energy and stays planted while the two
+nearest usable rear sockets extend to the new stance. The quartet is
+selected in world space, so an inverted body rises on the former upper
+legs. Selection checks section readiness and excludes a limb busy with
+melee; it does not simulate individual limb damage. A second pass builds
+the 40-link reach and simultaneous
+retraction against the integrated socket transforms. `RollMotion` reports
+world velocity (cm/s), angular velocity (rad/s), slip (cm/s) and push count
+during the guarded phase. `ClawContacts` resolves the reactions into toe
+forces. `FootShares` reports vertical reactions in body weights during the
+roll; the envelope carries the residual load. `StanceValid` returns true
+when all four tripods take over.
+
+This is a planned, swept kinematic motion with an energy model. It uses
+the existing pose owner and does not turn on Chaos simulation for `Shell`.
+Deployment checks the route before moving; each tick rechecks the deck,
+planted toes and swept path through every intervening sample. A new obstruction
+stops execution at the last accepted pose. This guard is separate from the
+planned braking stroke. Arbitrary slopes, recovery from an arbitrary
+orientation and autonomous selection of the next gait are outside this stand.
+
+The R stand publishes the body and claws in the world timer phase, before
+the head rigs run in `TG_PostUpdateWork`. Publishing in the post-actor
+hook instead made the retracting arm carry the previous frame's digit
+pose. The timer checks the current controller and stand body before use.
+The rise ends with a blend of quintic and cubic easing so that even the
+last 1/144 s step exceeds `SceneComponent`'s location equality threshold.
+
+### Checking the rolling lane
+
+`tools/native-staging/check_roll.py` runs in an isolated `StrideParity`
+editor on `Lvl_ThirdPerson`. Supply a unique `tag` and a `case` in the
+script preamble. Use a fixed 20 Hz game clock for `render` and `invert`
+(both offscreen), `mirror`, `straight`, `slip` (grip 0.39), `screen` (occluder beyond the
+finish) and `block` (PIE-only cube moved into the path), 3 Hz for `slow`.
+The observer sends R, toggles C twice and uses Backspace to return. It
+records one row per game time, not per Slate redraw. The rendered check
+compares actual bone-tip landmarks with the commanded orbits and planted
+world targets, and displacement with integrated horizontal velocity.
+The slow case checks that even a frame spanning many poses
+respects the terminal orientation before zero-length seating. Near closure
+the planner sends the exact closed pose below 0.001 opening fraction, as
+in the initial deployment: almost coincident points cannot reliably define
+the eyelid plane.
+
+To check that the feet can actually steer, form the horizontal moment
+`T = sum((tip - bodyCentre) × force)` from the six loaded claw contacts.
+For horizontal unit spin axis `u`, the projections `T · u` and
+`T · (up × u)` measure drive/braking and signed turning respectively.
+Forces are reported in body weights, so the moment is in body weights
+times cm. These are the leg contributions only; ground friction and
+resistance also act in the integrator.
+
+**UE 5.9 `torqueE`, 20 Hz offscreen (2026-12-22).** At the first
+rolling contact the body was 5.000 cm ahead, turning at 0.200 rad/s with
+5.730° already covered and moving at 10.000 cm/s. Nine successive thrusts
+alternated slots 0/2 and 5/7. Each increased both speed and spin. After the
+first thrust, coasting speed stayed above 60.81 cm/s until the brakes took
+over. Across 504 consecutive unloaded sample pairs, the horizontal spin
+axis drifted by less than 0.01° per pair. With asymmetric pressure it
+turned to +8.02° and then −8.02°. During braking on 4/6 the observed
+mechanical energy fell at every sample. The final pose was 2947.597 cm
+ahead and 3.212 cm off the stripe after nine turns. Independent 20 Hz
+integration of velocities differed from net displacement by 4.374 cm
+and from projected rotation by 5.56°. Equal thrust produced no sideways
+travel over 2918.242 cm.
+
+The normal and mirrored lateral extrema were +94.961 and −95.043 cm.
+Lowering grip from 0.65 to 0.39 increased peak sampled slip from effectively
+zero to 41.285 cm/s. At 3 Hz the normal run reached the same final pose.
+The rendered inverted run covered 3110.169 cm and 3420.057°, finishing
+on slots 1/3/5/7. Both rendered runs had a minimum seated toe gap of
+0.200 cm and a maximum bone-to-command tip error of 0.00264 cm. A block
+added at 172.74 cm stopped motion at 291.59 cm via the slot 4 claw sweep.
+Arch parity (512 transitions, six load cases) and stands 5–9 passed.
+
+**Main Play, installed `torqueE`.** All nine pushes, the overlap of descent
+and spin, the 2947.597 cm finish, 12 tips on 0/2/4/6, restored view and
+zero dummy hits matched the isolated run. Measured peak drive and braking
+moments were +34.81 and −18.89 body weights × cm. The turning component
+spanned −6.59 to +6.60; its sign agreed with the change in spin axis on
+each steering stroke. The first editor launch ran out of temporary disk
+space during shader compilation. After relocating build intermediates,
+the editor loaded the verified DLL with session temp files on D:. The
+initial export rejected a nested import; `torque_collect.py` recovered all
+2034 samples of the completed run from memory before stopping that PIE.
+See `Saved/Torque_91becf46899f4a178570933ebb4619cb/` (`summary.json`,
+`samples.json`, `Rolling.svg` and isolated reports). Fixed-step runs are
+checks of the motion, not rendered FPS measurements.
+
+**Earlier straight stand, UE 5.9 `rollE` (2026-12-22).** Receipts:
+`Saved/Roll_2d1916f5787e4d388c424eb0b48ada0b/`. Arch parity passed 512
+transitions and six load cases. The 3 Hz and rendered 20 Hz runs both
+finished at 648.486 cm, 720°, four loaded tripods and 105 cm centre height.
+At 20 Hz, 10 samples showed rear drive and 13 front braking. All 328 points
+were seated throughout 74 sampled coasting poses (145°–575°); minimum
+clearances there were 7.854 cm for the lids and 0.200 cm for the tips.
+Across all phases the minimum lid gap was 0.210 cm. The maximum sampled
+bone-tip error on planted targets was 0.00142 cm; integrated distance differed
+by 0.065 cm. A cube inserted at 173.47 cm of travel triggered a claw guard
+at 293.19 cm. Stands 5–9 all finished. After the clean restart, main PIE
+confirmed the same distance, rotation, both powered pairs, 12 final tip
+contacts, restored view and zero dummy hits. The editor was left out of
+Play with no dirty packages. Fixed-rate tests do not measure rendered FPS.
+
+## Melee demo (UE 5.9)
+
+The placed `Beholder_Gait_Demo_Controller.DemoDestination` points to
+`CombatDummy_Manny`. Automatic approach and attack are paused by default.
+Set `beholder.MeleeDemo 1` before Play to enable them for the arena body;
+restore `beholder.MeleeDemo 0` before the next Play to return to the idle stance.
+The former `Beholder_Navigation_Goal` is an unused road fixture. To run
+the historical road in a test world, assign that fixture to the controller
+before deployment, as in `tools/native-staging/check_arena_gait.py`.
+
+The demo binds the selected training dummy at deployment. A nearby approach
+searches for a complete ground route to a clear stance on a 220 cm radius
+around the target. At rest it ranks the four upper sockets by distance to
+the torso and aims the closed claws at the first visible point on the
+skeletal mesh. The four lower feet carry the body. `GaitMelee.inl` builds
+80 outbound poses and their reverse. The limb extends along the socket
+axis, turns as a straight shaft and accelerates toward the torso. The
+planner checks the entire window before moving and repeats world checks
+during execution. A sweep of the closed tip (4 mm radius) on the impact
+slice must hit the same actor and
+identify a bone. Only then is `ApplyPointDamage` issued, once per lunge,
+with 260 base damage. The target's normal zone multipliers still apply.
+
+After impact the limb retracts. While the dummy is down, its simulated
+root movement does not count against the navigator's 128 redirects.
+The demo waits for it to stand before attacking again. Obstructing the
+lunge cancels the hit; the return uses the already travelled section of
+the path in reverse, with live checks. `HaltNavigation` stops the command
+and holds the last accepted pose. The target is explicitly
+assigned, without autonomous searching for other enemies.
+
+`tools/native-staging/check_melee.py` runs in an isolated `StrideParity`
+project, one session per `case` and unique `tag`. Use `render` for the
+four-hit cycle and the animated claw-tip check, `block` for an obstacle
+inserted during extension and removed after withdrawal, and `stop` for
+an explicit halt. These tests observe the dummy's native damage counter;
+they do not inject damage. The obstacle is moved only in the PIE world.
+
+`meleeC` (2026-12-21), `Saved/Melee_c73ff86ebb65443a8153bffc0a9939ad/`:
+512 arch transitions and six load cases passed. In rendered 20 Hz PIE,
+slot 5 hit `spine_03` four times (740 → 480 → 220 → 0 HP), returned
+to the socket after each hit and the dummy reset to 1000 HP. All 41
+points were collinear at impact. The sampled `Circle_004` tip matched the
+model within 0.001 cm. The mid-lunge blocker prevented damage and the
+limb withdrew; two subsequent hits landed after removal. An explicit halt
+held 26.72 cm extension for three seconds with zero hits.
+
+After saving only the controller's external package and restarting,
+ordinary Play reached (−219.40, 16.30, 105.00) from the placed start.
+Slot 5 extended 160.62 cm and hit the torso for 260 damage. Each of
+0/2/4/6 carried 25% at impact. The observer saw withdrawal and the
+dummy upright at 740 HP before ending Play. The main run sampled one
+hit; the full reset was verified in the isolated copy.
+
+## Arena and training target (UE 5.9)
+
+The placed start is **(−470, 320, 134.998)**. The old green marker is almost
+20 km away and elevated relative to this floor. Outside the 800 cm local
+search range an untagged order uses the ground footprint regardless of
+that elevation. The narrower face search is a bypass only if the route
+actually changes supporting face. If both local exits are blocked, a
+long-range order can advance to a reached, checked grid cell at least
+one cell closer to the exit. It brakes there and searches again. A wall
+across the entire floor still ends navigation with −4 and a valid stance.
+Partial travel never reports that the marker has been reached.
+
+The old step profile on stand 6 brought links 36 and 39 closer than the
+new shaft diameter. During an elevated swing `Cycle` now tests that
+profile before accepting the stride. `Cruise` can then try its arch or a
+shorter cycle without first abandoning continuous walking. The normal
+preflight and commit checks still run. In the focused 20 Hz replay the
+840 cm stair course finished in 28.35 game seconds (the first thick-shaft
+build was still at 523 cm after 160 seconds of recovery steps).
+
+`CombatDummy_Manny` at **(0, 0, 0)** has the `BeholderCombatDummy` actor
+tag. At world initialization the plugin attaches `UBeholderCombatDummy`
+to tagged skeletal mesh actors with a pelvis physics body. In Play, aim
+the centre of the camera at Manny within 18 m. **H** applies 50 base
+damage; **J** applies 400. The first visibility hit must be the target.
+Both use `ApplyPointDamage`, the same entry point as the eye beam.
+
+The hit body's zone multiplies damage: head ×2, torso ×1, arms ×0.65,
+legs ×0.8. Generic damage goes to the torso. The floating display shows
+HP, hit count, last zone and damage. A light strike simulates the struck
+branch for 0.45 s. A hit of at least 250 after weighting drops the whole
+body for 2.5 s. Recovery returns to the saved idle transform and keeps
+remaining HP. At zero HP the target resets to 1000 after 4 s. Counters
+last for the Play session. Recovery is a reset, not a get-up animation.
+
+`Config/DefaultEngine.ini` sets the **project-wide** `MaxPhysicsDeltaTime`
+to 0.1 s instead of 0.003 s. This is the amount of elapsed time admitted
+per frame, not the solver timestep. Async Chaos remains enabled. At
+20 FPS the previous cap admitted only 3 of 50 ms, so a game-time recovery
+timer could expire before the first visible reaction. Below 10 FPS
+physics can still lag game time.
+
+For replay use an isolated `StrideParity` copy of the current level with
+the same Config, Content and plugin, one PIE session per scenario. Set
+`tag` to a unique file stem before running `tools/native-staging/check_combat_dummy.py`
+or `check_arena_gait.py`. The latter takes `case` = `route`, `wall`,
+`root` or `shaft`. The last two move a **PIE copy** of a cube into the
+new contact layer of limb 0 and check that the next pose is refused
+without advancing. Check the log for `Surface world slot 0`. The separate
+`GaitSweepProbe.cpp` tests root/root and staggered root/shaft peer
+clearances, including an approaching pair.
+
+`arenaF` (2026-12-21), `Saved/Arena_8ee068f0756b4708b931b37cebaf7785/`:
+512 arch transitions, six load cases, 25 peer comparisons, five tapered
+checks and six invalid inputs passed. At 20 Hz the two starts (X −470
+and 1360) finished at X 1681.99 and 1680 respectively, with a valid
+stance at the blocked end. Both injected obstacles stopped the next
+commit at the injection pose. All five stands passed independent review
+(56,865 sampled tip observations). Rendered PIE confirmed the four hit
+zones across five hits, two falls and recovery. In the main editor the
+first observer was interrupted by a slow task and the second reached
+its 110 s bound during the detour. With a longer observation window
+ordinary Play continued through X 320.64, with the globe and all eight
+films present, the four lower shafts measuring 7.5/5 cm, and Manny back
+at 1000 HP after a lethal head hit. The full wall run was isolated.
+
+## Socket film and visible shaft (UE 5.9)
+
+Play and stands **5–9** use `GaitDrive::Track` to attach the effect to the
+road body and each temporary stand body independently. Use **8** to see
+the upper limbs deploy, brace and retract; **C** switches the camera.
+The effect is generated at runtime. It requires the `BeholderGaitMath`
+plugin and `/Game/BeholderPrototype/Materials/M_BeholderSocketFilm`.
+
+`Leg7Skin` section 0 is the shaft: at scale 0.25 the visible diameter is
+7.5 cm at the root, tapering over the first 25 cm to 5 cm. Section 1 is
+the film: 15 rings of 36 sides, with a UV seam and a different vein
+offset per socket. The cuff follows 30% of the current chain arc with a
+0.15 s time constant. A shortening limit keeps it behind the returning
+head. When the shaft disappears, the film remains around the seated eye.
+`GaitFilm.cpp` updates it after pose commits, skipping settled poses.
+
+`RuntimeDiameter` remains the input core (2.5 cm world diameter).
+The surface gait uses the same `ShaftRadius` as the mesh for world and
+peer sweeps, sampled self separation and active section sensors. Each
+link uses the wider end of its taper. During a sweep the sum of minimum
+preceding link lengths bounds the arc from below even during retraction.
+The older joined lift, live foot and shell correction paths conservatively
+bound tracked shafts by the root radius. Only the shaft is load-bearing;
+the elastic socket film remains cosmetic and can flex through geometry.
+The material source is
+`tools/shaders/beholder_socket_film.hlsl`; the create-only material builder
+and rendered gait check in `tools/native-staging` require a `StrideParity`
+host. The builder must not overwrite an existing asset.
+
+`filmA` (2026-12-21): 512 arch transitions and 6 load cases passed.
+Rendered stand 8 crossed 360 cm in the isolated copy, then all four
+upper shafts disappeared and the four films returned to their seats.
+Main Play confirmed both diameters on all eight moving limbs on stand 8
+through 30.24 cm. The placed start at (1360, 320, 104.998) still reported
+−4 on the ordinary route as before installation. Local captures and
+reports: `Saved/Film_film71f1dca4283a4e48835778dea0e73f02/`.
+
 ## Starting away from the original markers (v43e, UE 5.9)
 
-The saved Play start is now **(8430, 320, 1414.997904)**. The level has
+The v43e Play start was **(8430, 320, 1414.997904)**. That level had
 19 spheres. Older fixtures assuming 18 spheres, X2660, X3200 or X8400
 require their historical staging layout. The description below v43 of
 the v42 start and its performance numbers belongs to that earlier build.

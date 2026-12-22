@@ -95,7 +95,8 @@ FVector FPlan::TerminalFace(FVector Destination) const
 // The original plan survives intact if any link, world sweep or load fails.
 bool FPlan::Deflect(FVector Velocity)
 {
-    if (!Running || Waiting || Baking.IsValid() || MovingDeck || Opening || Deploying ||
+    // A stationary strike must retain its exact mirrored withdrawal path.
+    if (!Running || StrikeSlot>=0 || Waiting || Baking.IsValid() || MovingDeck || Opening || Deploying ||
         Velocity.ContainsNaN() || Velocity.Size()>90. || Velocity.Size()<1. ||
         !Host.IsValid() || !Live(Host.Get()) || Route[Cursor].Missing) return false;
     const int Last=FMath::Min(Checked,TravelEnd());

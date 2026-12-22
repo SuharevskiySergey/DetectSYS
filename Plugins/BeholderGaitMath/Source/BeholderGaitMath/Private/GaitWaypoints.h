@@ -117,7 +117,8 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
 
 template<class CanStand,class CanCross>
 bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool GroundOnly,
-    CanStand Stand,CanCross Cross,TArray<FWaypoint>& Path,TConstArrayView<FVector> Faces={})
+    CanStand Stand,CanCross Cross,TArray<FWaypoint>& Path,TConstArrayView<FVector> Faces={},
+    bool AllowPartial=false)
 {
     constexpr double Cell=40.;
     const FVector Axes[]={FVector::UpVector,FVector::ForwardVector,-FVector::ForwardVector,
@@ -190,6 +191,25 @@ bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool Ground
         if (!GroundOnly && !FinishNormal.IsZero() &&
             (FinishNormal|A.Normal)>-.01 && (FinishNormal|A.Normal)<.999)
             Visit(A.Point,FinishNormal,65.);
+    }
+    // A far-away goal can lie beyond this floor. Keep a verified frontier
+    // stance, never an untested edge to the obstructed end of the window.
+    if (GroundOnly && AllowPartial)
+    {
+        int Best=0;
+        double Score=(Target-Start.Point).Size()-Cell+.01;
+        for (int I=1;I<Nodes.Num();++I)
+        {
+            const auto& Node=Nodes[I];
+            const double Distance=(Target-Node.Pose.Point).Size();
+            if (Node.Closed && Distance<Score)
+            {
+                Best=I;
+                Score=Distance;
+            }
+        }
+        for (int I=Best;I>0;I=Nodes[I].Parent) Path.Add(Nodes[I].Pose);
+        return Best>0;
     }
     return false;
 }

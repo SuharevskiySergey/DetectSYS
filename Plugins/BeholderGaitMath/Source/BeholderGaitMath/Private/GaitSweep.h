@@ -20,6 +20,8 @@ struct FInputs
 {
     TView<V> Before, After;
     TView<double> Tubes, Eyes;
+    // Optional per-link narrow phase. Tubes still encloses the whole shaft.
+    const double* Links[Slots]={};
 
     bool Valid() const
     {
@@ -74,7 +76,8 @@ struct TChain
             // A collapsed section can be skipped only if collapsed at both ends.
             if (I && !(From[I-1] == A && To[I-1] == B))
             {
-                const double Radius = Input.Tubes.Data[Slot] + 0.5 * std::max(Motion, PreviousMotion);
+                const double Tube = Input.Links[Slot] ? Input.Links[Slot][I-1] : Input.Tubes.Data[Slot];
+                const double Radius = Tube + 0.5 * std::max(Motion, PreviousMotion);
                 Capsules[Count++] = {PreviousMid, Mid, 0.05 + Radius};
             }
             PreviousMid = Mid;

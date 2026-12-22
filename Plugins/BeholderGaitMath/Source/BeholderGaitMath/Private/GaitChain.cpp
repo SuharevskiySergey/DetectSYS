@@ -1,6 +1,7 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitSweep.h"
 #include "GaitSurface.h"
+#include "GaitFilm.h"
 #include "Kismet/KismetMathLibrary.h"
 
 namespace
@@ -16,7 +17,7 @@ bool SeparatedCaps(FVector A, FVector B, FVector C, FVector D, double Width)
     return ((C - B) | U) > Gap && ((C - B) | V) > Gap;
 }
 
-bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width)
+bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width, bool Tapered)
 {
     FVector P[Points];
     for (int I = 0; I < Points; ++I)
@@ -35,6 +36,12 @@ bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width)
         Suffix[I-1] = FMath::Min(Suffix[I], (P[I-1]-P[0]) | Axis);
     }
 
+    double Radius[Points-1], Distance=0.;
+    for (int I=0;I<Points-1;++I)
+    {
+        Radius[I]=Tapered ? GaitFilm::ShaftRadius(Width,Distance) : .5*Width;
+        Distance+=Length[I];
+    }
     for (int I = 0; I < Points - 2; ++I)
     {
         const FVector A = P[I], B = P[I + 1];
@@ -44,14 +51,19 @@ bool ClearSample(const TArray<FVector>& Pair, double Alpha, double Width)
         for (int J = I + 2; J < Points - 1; ++J)
         {
             const FVector C = P[J], D = P[J + 1];
-            if (Suffix[J] - Far > Width + 0.0001) break;
+            const double Clearance=Radius[I]+Radius[J];
+            if (Suffix[J] - Far > Clearance + 0.0001) break;
             Arc += Length[J - 1];
-            if (Length[J] <= 1e-5 || FVector::Distance(B, C) >= Width + 50.001) continue;
+            if (Length[J] <= 1e-5 || FVector::Distance(B, C) >= Clearance + 50.001) continue;
             FVector X, Y;
             FMath::SegmentDistToSegmentSafe(A, B, C, D, X, Y);
-            if (FVector::Distance(X, Y) < Width - 0.0001 &&
-                Arc + (FVector::Distance(X, B) + FVector::Distance(Y, C)) >= Width &&
-                !SeparatedCaps(A, B, C, D, Width)) return false;
+            if (FVector::Distance(X, Y) < Clearance - 0.0001 &&
+                Arc + (FVector::Distance(X, B) + FVector::Distance(Y, C)) >= Clearance &&
+                !SeparatedCaps(A, B, C, D, 2.*Radius[I]))
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Shaft overlap %d/%d: %.4f cm against %.4f cm"),I,J,FVector::Distance(X,Y),Clearance);
+                return false;
+            }
         }
     }
     return true;
@@ -219,6 +231,12 @@ double GaitSurface::PeakTurn(TConstArrayView<FVector> Before,TConstArrayView<FVe
 void UBeholderGaitMathLibrary::EvaluateGaitSlice(const TArray<FVector>& Route, const TArray<FVector>& Pose,
     double Diameter, bool& Safe, double& Turn, TArray<FVector>& Pair)
 {
+    GaitFilm::Evaluate(Route,Pose,Diameter,Safe,Turn,Pair,false);
+}
+
+void GaitFilm::Evaluate(const TArray<FVector>& Route,const TArray<FVector>& Pose,
+    double Diameter,bool& Safe,double& Turn,TArray<FVector>& Pair,bool Tapered)
+{
     Safe = false;
     Turn = 0;
     Pair.Reset();
@@ -231,5 +249,6 @@ void UBeholderGaitMathLibrary::EvaluateGaitSlice(const TArray<FVector>& Route, c
         if (P.ContainsNaN() || P.GetAbsMax() > 1e8) return;
 
     Turn = GaitSurface::PeakTurn(MakeConstArrayView(Pair.GetData(),Points),Pose);
-    Safe = ClearSample(Pair, 0, Diameter) && ClearSample(Pair, 0.5, Diameter) && ClearSample(Pair, 1, Diameter);
+    Safe = ClearSample(Pair,0,Diameter,Tapered) && ClearSample(Pair,.5,Diameter,Tapered) &&
+        ClearSample(Pair,1,Diameter,Tapered);
 }

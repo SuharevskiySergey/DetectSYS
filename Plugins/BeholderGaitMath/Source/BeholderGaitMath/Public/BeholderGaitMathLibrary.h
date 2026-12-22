@@ -46,6 +46,10 @@ public:
     static void ClawContacts(AActor* Body, TArray<int32>& Slots, TArray<FVector>& Points,
         TArray<FVector>& Normals, TArray<FVector>& Forces);
 
+    /** Accepted rolling pose: horizontal cm/s, world rad/s, contact slip cm/s, and completed/active pushes. */
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static bool RollMotion(AActor* Body, FVector& Velocity, FVector& AngularVelocity, double& Slip, int32& Pushes);
+
     /** World preview acceleration in cm/s^2, including crouch and rise. */
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static FVector DriveAcceleration(AActor* Body);

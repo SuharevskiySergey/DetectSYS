@@ -1,5 +1,6 @@
 #include "BeholderGaitMathLibrary.h"
 #include "GaitSweep.h"
+#include "GaitFilm.h"
 
 namespace
 {
@@ -29,4 +30,12 @@ bool UBeholderGaitMathLibrary::CheckGaitTransition(const TArray<FVector>& Before
     const TArray<double>& TubeRadii, const TArray<double>& EyeRadii, int32 MovingSlot)
 {
     return BeholderGait::CheckTransition(Inputs(Before, After, TubeRadii, EyeRadii), MovingSlot, SegmentDistance);
+}
+
+bool GaitFilm::ClearPeers(const TArray<FVector>& Before,const TArray<FVector>& After,
+    const TArray<double>& MaxRadii,const TArray<double>& Eyes,const FSweep* Sweeps)
+{
+    auto Input=Inputs(Before,After,MaxRadii,Eyes);
+    for (int I=0;I<BeholderGait::Slots;++I) Input.Links[I]=Sweeps[I].Link;
+    return BeholderGait::CheckTransition(Input,-1,SegmentDistance);
 }

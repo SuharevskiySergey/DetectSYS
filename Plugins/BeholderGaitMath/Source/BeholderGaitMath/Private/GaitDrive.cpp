@@ -1,7 +1,9 @@
 #include "GaitDrive.h"
 #include "BeholderEyeControl.h"
+#include "BeholderCombatDummy.h"
 #include "BeholderGaitMathLibrary.h"
 #include "GaitBindings.h"
+#include "GaitFilm.h"
 #include "GaitStands.h"
 #include "GaitSurface.h"
 #include "Engine/Canvas.h"
@@ -11,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace GaitDrive
 {
@@ -143,6 +146,7 @@ static FAutoConsoleCommandWithWorldAndArgs EyeCommand(TEXT("beholder.Eye"),
 void Track(AActor* Navigator,AActor* Host)
 {
     if (!Host->GetWorld()) return;
+    GaitFilm::Track(Host);
     if (GaitStands::OtherBody(Host)) return;
     auto& D=Displays.FindOrAdd(Host->GetWorld());
     if (D.Navigator==Navigator && D.Body==Host) return;
@@ -174,6 +178,20 @@ void Tick(UWorld* World,float Dt)
     }
     auto* Player=World->GetFirstPlayerController();
     if (!Player || !Player->IsLocalController()) return;
+    const bool Heavy=Player->WasInputKeyJustPressed(EKeys::J);
+    if (Heavy || Player->WasInputKeyJustPressed(EKeys::H))
+    {
+        FVector Start;
+        FRotator View;
+        Player->GetPlayerViewPoint(Start,View);
+        FHitResult Hit;
+        FCollisionQueryParams Query;
+        Query.AddIgnoredActor(Player->GetPawnOrSpectator());
+        if (World->LineTraceSingleByChannel(Hit,Start,Start+View.Vector()*1800.,ECC_Visibility,Query) &&
+            Hit.GetActor() && Hit.GetActor()->FindComponentByClass<UBeholderCombatDummy>())
+            UGameplayStatics::ApplyPointDamage(Hit.GetActor(),Heavy ? 400.f : 50.f,View.Vector(),
+                Hit,Player,Player->GetPawnOrSpectator(),nullptr);
+    }
     if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->RequestedFace>=0)
     {
         if (Player->WasInputKeyJustPressed(EKeys::M))
@@ -200,15 +218,21 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     if (Active<0 || Active>4 || Requested<0 || Requested>4) return;
     const TCHAR* Labels[]={TEXT("Стоп"),TEXT("Осторожный"),TEXT("Обычный"),TEXT("Быстрый"),TEXT("Преследование")};
     FString Text=FString::Printf(TEXT("%s  |  %s  |  %.1f см/с"),Requested ? *FString::FromInt(Requested) : TEXT("Авто"),Labels[Active],D->Speed);
+    if (D->Body->ActorHasTag("BeholderRollStand")) Text=TEXT("R  Повторить");
     if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->MainEyeFace>=0)
-        Text+=FString::Printf(TEXT("    |    M  Глаз %s %.0f%%    N  Сторона"),
-            FaceNames[Eyes->MainEyeFace],100.*Eyes->MainEyeOpening);
+    {
+        if (Eyes->ProtectingEye())
+            Text+=FString::Printf(TEXT("    |    Главный глаз %.0f%%    Обзор: малые глаза"),100.*Eyes->MainEyeOpening);
+        else
+            Text+=FString::Printf(TEXT("    |    M  Глаз %s %.0f%%    N  Сторона"),
+                FaceNames[Eyes->MainEyeFace],100.*Eyes->MainEyeOpening);
+    }
     Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Canvas->SizeY-90.});
     Canvas->K2_DrawText(GEngine->GetMediumFont(),Text,{24.,Canvas->SizeY-64.},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("0  Авто     1–4  Темп     5  Скорость     6  Ступени     7  Стена     8  Разрыв     9  Потеря опоры"),{24.,Canvas->SizeY-40.});
+    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("0  Авто     1–4  Темп     5  Скорость     6  Ступени     7  Стена     8  Разрыв     9  Потеря опоры     R  Качение"),{24.,Canvas->SizeY-40.});
 }
 
-void Forget(UWorld* World) { Displays.Remove(World); GaitStands::Forget(World); }
+void Forget(UWorld* World) { Displays.Remove(World); GaitStands::Forget(World); GaitFilm::Forget(World); }
 void Register() { DrawHandle=AHUD::OnHUDPostRender.AddStatic(Draw); }
-void Unregister() { AHUD::OnHUDPostRender.Remove(DrawHandle); Displays.Empty(); }
+void Unregister() { AHUD::OnHUDPostRender.Remove(DrawHandle); Displays.Empty(); GaitFilm::Forget(nullptr); }
 }

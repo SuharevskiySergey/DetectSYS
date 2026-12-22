@@ -103,7 +103,7 @@ bool UBeholderEyeControl::OwnsLid(AActor* Driver) const
 
 bool UBeholderEyeControl::Observe(int32 Slot, const TArray<AActor*>& Candidates)
 {
-    if (!Upper(Slot) || Candidates.IsEmpty() || Candidates.Num()>64 || Watches[Slot].Charging) return false;
+    if (RollGuard || !Upper(Slot) || Candidates.IsEmpty() || Candidates.Num()>64 || Watches[Slot].Charging) return false;
     auto* Socket=SocketOf(GetOwner(),Slot);
     auto* Driver=Socket ? Socket->GetChildActor() : nullptr;
     if (!IsValid(Driver) || IndexOf(Driver,"SocketIndex")!=Slot || Flag(Driver,"FootLocked") ||
@@ -123,6 +123,21 @@ bool UBeholderEyeControl::Observe(int32 Slot, const TArray<AActor*>& Candidates)
     return true;
 }
 
+// The gait owns the lid pose. A seated eye can sample the lane inside its
+// aperture, but cannot slew its mount, acquire a firing lock or fire.
+void UBeholderEyeControl::ScanLane(FBeholderEyeState& Eye,AActor* Leg,double Opening)
+{
+    Eye.Role=ERole::Observe;
+    const FVector Side=FVector::VectorPlaneProject(RollDirection,Eye.Axis).GetSafeNormal();
+    const double Angle=FMath::Min(FMath::Acos(Eye.Axis|RollDirection),FMath::DegreesToRadians(Opening*.85));
+    const FVector Ray=Side.IsZero() ? Eye.Axis : Eye.Axis*FMath::Cos(Angle)+Side*FMath::Sin(Angle);
+    const FVector End=Eye.Origin+Ray*Reach;
+    FHitResult Hit;
+    Eye.Visible=TraceEye(GetOwner(),Leg,Eye.Origin,End,Hit);
+    Eye.LastSeen=Eye.Visible ? Hit.ImpactPoint : End;
+    Eye.Target=Eye.Visible ? Hit.GetActor() : nullptr;
+}
+
 bool UBeholderEyeControl::Refresh(int32 Slot)
 {
     auto& Eye=Eyes[Slot];
@@ -130,6 +145,7 @@ bool UBeholderEyeControl::Refresh(int32 Slot)
     Eye.Visible=false;
     Eye.Extended=false;
     Eye.Role=ERole::Free;
+    if (RollGuard) Eye.Target=nullptr;
     auto* Socket=SocketOf(GetOwner(),Slot);
     auto* Driver=Socket ? Socket->GetChildActor() : nullptr;
     auto* Leg=ObjectField<AActor>(Driver,"Leg7ZLeg");
@@ -154,6 +170,12 @@ bool UBeholderEyeControl::Refresh(int32 Slot)
     if (Flag(Driver,"Leg7ZRunning"))
     {
         Eye.Role=IndexOf(Driver,"Leg7ZMotionMode")==0 ? ERole::Aim : ERole::Retracting;
+        return false;
+    }
+    if (RollGuard)
+    {
+        const auto* Angles=VectorOf(Driver,"Leg7ZLidCurrent");
+        if (!Eye.Extended && Angles && Angles->GetMin()>=15.) ScanLane(Eye,Leg,Angles->GetMin());
         return false;
     }
     if (Watch.Candidates.IsEmpty() || !OwnsLid(Driver) || Flag(Driver,"Leg7ZContactLatched") || Flag(Driver,"Leg7ZMeleeActive")) return false;
@@ -200,10 +222,17 @@ int32 UBeholderEyeControl::ChargingCount() const
 
 void UBeholderEyeControl::SetAntimagic(bool Open, FVector Origin, FVector Direction)
 {
+    if (RollGuard) return;
     ExternalCone=true;
     ConeOpen=Open;
     ConeOrigin=Origin;
     ConeAxis=Direction.GetSafeNormal();
+}
+
+bool UBeholderEyeControl::IsAntimagicActive() const
+{
+    FVector Origin,Axis;
+    return ExternalCone ? ConeOpen : MainEyeCone(Origin,Axis);
 }
 
 bool UBeholderEyeControl::Blocked(FVector Start, FVector End) const
@@ -233,7 +262,7 @@ bool UBeholderEyeControl::Blocked(FVector Start, FVector End) const
 
 bool UBeholderEyeControl::ChargeBeam(int32 Slot, double Seconds, double LockSeconds)
 {
-    if (!Upper(Slot) || !GetOwner()->HasAuthority() || !(Seconds>=.5 && Seconds<=2.5 &&
+    if (RollGuard || !Upper(Slot) || !GetOwner()->HasAuthority() || !(Seconds>=.5 && Seconds<=2.5 &&
         LockSeconds>=0 && LockSeconds<=Seconds) || ChargingCount()>=2 || Watches[Slot].Charging ||
         !Refresh(Slot)) return false;
     auto& Eye=Eyes[Slot];
@@ -329,6 +358,11 @@ void UBeholderEyeControl::TickComponent(float Dt,ELevelTick Type,FActorComponent
     Super::TickComponent(Dt,Type,Tick);
     const double Now=GetWorld()->GetTimeSeconds();
     AdvanceMainEye(Now,Dt);
+    if (RollGuard)
+    {
+        for (int Slot=0;Slot<8;++Slot) Refresh(Slot);
+        return;
+    }
     for (int Slot=1; Slot<8; Slot+=2)
     {
         auto& Watch=Watches[Slot];
