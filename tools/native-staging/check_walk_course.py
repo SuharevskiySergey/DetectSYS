@@ -3,6 +3,7 @@
 Supply tag and end_x. Optional short_finish places the real goal just
 past the join in the first PIE run to exercise arrival and StandComplete.
 Optional multiplier sets the movement rate in this isolated editor only.
+Set require_stroke to check shell travel during swings on all ten edge orders.
 """
 import json
 import time
@@ -138,7 +139,8 @@ def tick(dt):
             run['pos'] = p.to_tuple()
             assert list(tagged(w, 'BeholderWalkStand')) == [body] and pc.get_view_target() == camera
             assert nav in tagged(w, 'BeholderStand')
-            run['maxDelta'] = max(run['maxDelta'], (p-previous).length())
+            distance = (p-previous).length()
+            run['maxDelta'] = max(run['maxDelta'], distance)
             previous = p
             assert run['maxDelta'] < 55., run
             assert not body.actor_has_tag('StandFailed'), p
@@ -173,10 +175,57 @@ def tick(dt):
                     run['maxSlip'] = max(run['maxSlip'], (t-planted[k][digit]).length())
                 current[k].append(t)
             assert all(len(group) == 3 for group in current.values()) and run['maxSlip'] < .01
+            swing = list(u.BeholderGaitMathLibrary.swing_slots(body))
+            assert len(swing) <= 2 and not set(current).intersection(swing)
+            if moving != slot and moving >= 0:
+                assert moving in swing
+                if len(swing) == 2 or len(run.get('lastBeat', [])) == 2:
+                    assert not set(swing).intersection(run.get('lastBeat', []))
+                run['lastBeat'] = swing
+            pair = run.get('inFlight')
+            if pair:
+                held = set(pair['held'])
+                if swing:
+                    assert swing == pair['slots'] and set(current) == held
+                    pair['travel'] += distance
+                else:
+                    assert set(current) in (held, held | set(pair['slots']))
+                    pair['after'] = len(current)
+                    assert max(pair['before'], pair['after']) == 6 and pair['travel'] > .05
+                    run.setdefault('pairs', []).append(run.pop('inFlight'))
+            elif len(swing) == 2:
+                assert len(current) == 4 and len(set(swing)) == 2 and not set(current).intersection(swing)
+                assert set(planted) in (set(current), set(current) | set(swing))
+                run['inFlight'] = dict(slots=swing, held=sorted(current), before=len(planted),
+                                       travel=0., x=round(p.x-run['start'][0], 2))
             planted = current
             x = p.x-run['start'][0]
             up = body.get_actor_up_vector().z
             events = run['events']
+            if (globals().get('require_stroke', False) and moving >= 0
+                    and (order := nav.get_editor_property('CommandGoal'))
+                    and order.actor_has_tag('BeholderEdge')):
+                # These orders share one body, including the incoming stance
+                # and leg shapes left by the previous obstacle.
+                target_pos = order.get_actor_location()
+                height = round(target_pos.z-join.z)
+                if x < 5700 and height == -260:
+                    index = 'side_return' if 'thick' in events else 'side'
+                elif x < 6500:
+                    index = 'thick' if x < 5700 else 'thin'
+                    if height == 0:
+                        index += '_return'
+                else:
+                    index = 'step'+str(round((target_pos.x-run['start'][0]-6800)/310))
+                edge = run.setdefault('transfers', {}).setdefault(index, dict(modes=[], swings=0, travel=0., pairs=0))
+                mode = nav.get_editor_property('ActivePace')
+                if mode not in edge['modes']:
+                    edge['modes'].append(mode)
+                if moving != slot:
+                    edge['swings'] += 1
+                    edge['pairs'] += len(swing) == 2
+                else:
+                    edge['travel'] += distance
             for mark in (2000,2840,3200,4100,4900,5300,6100,6800,8040,9600,11100,13700,17440,20100):
                 if x >= mark-.01:
                     run['times'].setdefault(str(mark), round(now-since, 3))
@@ -318,6 +367,7 @@ def tick(dt):
                 return
             assert len(tips) >= 9 and run['swings'] > 0 and body.get_editor_property('StanceValid')
             run['elapsed'] = round(now-since, 3)
+            run['limbs'] = run['swings'] + len(run.get('pairs', []))
             run['meanForwardCmPerSec'] = round(x/(now-since), 3)
             if len(report['runs']) == 1:
                 if end_x > join.x:
@@ -326,6 +376,15 @@ def tick(dt):
                                       'pull', 'summit', 'down', 'road'], events
                     assert run['pads'] == [0, 1, 2]
                     assert run['steps'] == [0, 1, 2, 3]
+                    if globals().get('require_stroke', False):
+                        transfers = run['transfers']
+                        assert set(transfers) == {'side', 'thick', 'side_return', 'thick_return',
+                                                  'thin', 'thin_return', 'step1', 'step2', 'step3', 'step4'}
+                        for key, part in transfers.items():
+                            assert part['travel'] > 1. and part['modes'] == [4], transfers
+                            assert part['pairs'] == (0 if key.startswith('step') else 2), transfers
+                        assert 'inFlight' not in run
+                        assert { (r['before'],r['after']) for r in run['pairs'] } == {(4,6),(6,4),(6,6)}
                 stand(w, 11, 'load')
             else:
                 stand(w, 10, 'roll')

@@ -55,7 +55,11 @@ def check_faces(case, rows):
                 at_wall.add(k)
         if exchange and not hooked:
             assert slots >= floor
-            assert math.dist(r['pos'], case['excursion'] if approach else center) < .01
+            # The original four tripods must still carry the first reach.
+            # The paired stroke can spend up to 1/4 of the 20 cm advance
+            # (or compress 4 cm on an in-place pivot) before both grips seat.
+            assert math.dist(r['pos'], case['excursion'] if approach else center) <= (
+                5.01 if case.get('pairTracking') else .01)
             hooked = at_wall >= wall-floor
         if len(slots) != 4:
             continue
@@ -93,14 +97,13 @@ def check_faces(case, rows):
 
 def check_support_exchange(rows):
     # These are the observed physical sockets for the +X stand, not a
-    # prescribed pairing in the planner. A safety hook can hold still
-    # during a step, but must not step in parallel with its floor support.
+    # prescribed pairing in the planner.
     stages = [{0, 2, 4, 6}, {0, 2, 5, 7}, {1, 3, 5, 7}, {1, 3, 4, 6}, {0, 2, 4, 6}]
     index = 0
     previous, released = {}, []
     for r in rows:
         slots = {i for i, _, _ in r['toes']}
-        assert len(slots) <= 6 and len(r['swing']) <= 1
+        assert len(slots) <= 6 and len(slots)+len(r['swing']) <= 6
         # Static parallel banks/roof. Compare tripods, not individual
         # claws, and include returns by a different socket.
         points = {k: tuple(sum(axis)/3 for axis in zip(*(p for i,p,_ in r['toes'] if i == k)))
@@ -112,6 +115,47 @@ def check_support_exchange(rows):
         if index < len(stages) and stages[index] == slots and not r['swing']:
             index += 1
     assert index == len(stages), index
+
+
+def check_pairs(rows):
+    """Classify the contact changes either side of each two-wrist flight."""
+    def loaded(row):
+        reactions = {}
+        for slot, _, force in row['toes']:
+            reactions.setdefault(slot, []).append(force)
+        # Count a foot only if the three tips actually take load together.
+        for forces in reactions.values():
+            assert len(forces) == 3 and math.hypot(*map(sum, zip(*forces))) > 1.e-6
+        return set(reactions)
+
+    result = []
+    start = 0
+    for swing, samples in itertools.groupby(rows, lambda r: r['swing']):
+        flight = list(samples)
+        end = start+len(flight)
+        if len(swing) == 2:
+            assert start and end < len(rows) and not rows[start-1]['swing'] and not rows[end]['swing']
+            pair = set(swing)
+            held = loaded(flight[0])
+            assert len(pair) == 2 and len(held) >= 4 and not held & pair
+            assert all(loaded(r) == held for r in flight)
+            before, after = loaded(rows[start-1]), loaded(rows[end])
+            assert before in (held, held | pair) and after in (held, held | pair)
+            assert (before | after) == held | pair
+            if len(held) > 4:
+                # The separate reserve gait pairs a lower and an upper reach.
+                assert {s%2 for s in pair} == {0,1}
+            else:
+                kind = 'attach' if before == held else 'release' if after == held else 'replant'
+                # A reserve can compress and return to the same centre.
+                # Require motion during the flight, not just on touchdown.
+                travel = sum(math.dist(a['pos'], b['pos']) for a, b in zip(flight, flight[1:]))
+                assert travel > .05, (kind, swing, travel)
+                for i in range(2):
+                    assert max(math.dist(flight[0]['wrists'][i], r['wrists'][i]) for r in flight) > 1.
+                result.append((kind, sorted(pair)))
+        start = end
+    return result
 
 
 def check_progress(rows):
@@ -223,7 +267,7 @@ def review(path):
     assert data['finalPIE'] is False and 'error' not in data
     results = {}
     cases = [int(k) for k in data if k.isdigit()]
-    assert cases and (sorted(cases) in (list(range(5, 10)),list(range(15,19))) or cases in ([7], [8], [9]) or
+    assert cases and (sorted(cases) in (list(range(5, 10)),list(range(15,19))) or cases in ([7], [8], [9], [7,8]) or
                       (cases==[15,16] and all(data[str(n)].get('hook') for n in cases)) or
                       (cases==[17] and 'air' in data['17']) or (cases==[16] and 'cascade' in data['16']) or
                       (cases == [6] and 'pace' in data['6']) or
@@ -283,7 +327,9 @@ def review(path):
             beat = set(r.get('swing', [r['slot']] if r['slot'] >= 0 else []))
             assert len(beat)<=2 and (not beat or r['slot'] in beat)
             if len(beat)==2:
-                assert {s%2 for s in beat}=={0,1}
+                assert len(r['toes']) >= 12
+                if not case.get('pairTracking'):
+                    assert {s%2 for s in beat}=={0,1}
             if beat != active:
                 if beat:
                     if beat & previous_beat:
@@ -385,7 +431,6 @@ def review(path):
                     if k%2:
                         assert (abs(p[2]-2732)<.01 if k in (1,5) else abs(p[1]+4038)<.01)
             if layout == 'mixed':
-                assert simultaneous == 0
                 check_progress(rows)
                 for group in ({0,2,5,7}, {1,3,4,6}):
                     assert any(group == {k for k,p,f in r['toes']} for r in rows)
@@ -482,6 +527,15 @@ def review(path):
                                                    if entry <= r['t'] < exit_time and r['slot'] >= 0})
         if 'swing' in final:
             summary.update(swings=len(order)+simultaneous,pairs=simultaneous)
+        if case.get('pairTracking'):
+            pairs = check_pairs(rows)
+            summary.update(sixFoot=pairs, beats=len(order))
+            if not case.get('autonomous') and not ('tilt' in case or 'turn' in case or 'excursion' in case):
+                kinds = {kind for kind, _ in pairs}
+                if number == 8:
+                    assert {'attach','release','replant'} == kinds, pairs
+                elif case['phi'] < 90.:
+                    assert kinds == {'attach','release','replant'}, pairs
         if any('boneError' in r for r in rows):
             summary['maxBoneErrorCm'] = max(r['boneError'] for r in rows if r['toes'])
             assert summary['maxBoneErrorCm'] < .005, (number, summary)

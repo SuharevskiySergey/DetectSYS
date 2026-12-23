@@ -99,6 +99,8 @@ def tick(dt):
                 check['phi'] = body.get_editor_property('MaxStepAngle')
             if number == 8:
                 check.update(far=3740, finish=3900)
+            if number in (7, 8):
+                check['pairTracking'] = True
             if number == 9:
                 loss_tile, = [a for a in u.GameplayStatics.get_all_actors_of_class(w, u.StaticMeshActor)
                          if a.get_actor_location() == body.get_actor_location()+u.Vector(-120,-135,-110)]
@@ -136,6 +138,10 @@ def tick(dt):
             row['mode'] = nav.get_editor_property('ActivePace')
         if hasattr(u.BeholderGaitMathLibrary, 'swing_slots'):
             row['swing'] = list(u.BeholderGaitMathLibrary.swing_slots(body))
+            if len(row['swing']) == 2 and number in (7, 8):
+                row['wrists'] = [body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor')
+                                 .get_editor_property('Leg7ZLeg').get_editor_property('HeadMount')
+                                 .get_world_location().to_tuple() for i in row['swing']]
         if ids:
             row['boneError'] = inspect_pose(w, body, ids, tips, normals)
             if number == 9:

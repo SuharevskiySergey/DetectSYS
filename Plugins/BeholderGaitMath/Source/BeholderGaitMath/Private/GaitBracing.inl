@@ -1,5 +1,13 @@
 // Included in GaitSurface, after the four-foot planner. A braced window
 // contains actual upper head poses and uses the same sweeps and commits.
+bool FPlan::ClearBeat(int Base) const
+{
+    FSweepBatch Batch;
+    for (int J=Base;J<Route.Num();++J)
+        if (!Clear(Route[J-1],Route[J],Batch,true)) return false;
+    return true;
+}
+
 bool FPlan::Brace()
 {
     const auto Start=Route[0];
@@ -54,8 +62,11 @@ bool FPlan::Brace()
             }
         }
     }
-    for (int K=4;K<8;++K)
-        if (Sites[K-4].Tripod && !Transfer(K,Sites[K-4],FVector::ZeroVector)) return false;
+    TArray<int,TInlineAllocator<4>> Deploy;
+    for (int K=4;K<8;++K) if (Sites[K-4].Tripod) Deploy.Add(K);
+    if (Deploy.Num()!=2 || !ChangePair(Deploy[0],Sites[Deploy[0]-4],Deploy[1],Sites[Deploy[1]-4]))
+        for (int K:Deploy)
+            if (!Transfer(K,Sites[K-4],FVector::ZeroVector)) return false;
     End=Start.Body;
     return true;
 }
@@ -133,7 +144,8 @@ bool FPlan::Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner,const 
     double Length=(Old.Head()-Goal.Head()).Size();
     if (Partner>=0)
     {
-        if (Extend || !Other || !Other->Tripod || Partner==K || !A.Loaded(Partner)) return false;
+        if (Extend || !Other || !Goal.Tripod || !Other->Tripod || Partner==K ||
+            !A.Loaded(K) || !A.Loaded(Partner) || Goal.SplitGrip() || Other->SplitGrip()) return false;
         Length=FMath::Max(Length,(A.Foot(Partner).Head()-Other->Head()).Size());
     }
     const int Count=Extend ? 96 : 72;
@@ -149,8 +161,8 @@ bool FPlan::Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner,const 
         B.Seconds=Time/(Count*Tempo);
         B.Body.AddToTranslation(Travel*Smooth(T));
         Hang.Apply(*this,B,T);
-        B.Swing=J==Count ? -1 : K;
-        B.Partner=J==Count ? -1 : Partner;
+        B.Swing=K;
+        B.Partner=Partner;
         B.MidSwing=J==(Hang.Active() ? FMath::RoundToInt(Hang.Peak*Count) : Count/2);
         B.OpenBeforeLoad=J==FMath::CeilToInt(.80*Count);
         B.InCurl=T>=.32 && T<=.55;
@@ -190,12 +202,17 @@ bool FPlan::Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner,const 
         };
         LiftFoot(K,Old,Goal);
         if (Partner>=0) LiftFoot(Partner,A.Foot(Partner),*Other);
-        if (J==Count) { B.LastLanding=K; B.LastPartner=Partner; }
-        if ((!Travel.IsZero() || J==1 || J==Count) &&
-            (!Balance(B,Center(B),K) || (J==Count && !Balance(B,Center(B),-1))))
+        if ((!Travel.IsZero() || J==1 || J==Count) && !Balance(B,Center(B),K))
         {
             if (Partner<0) UE_LOG(LogTemp,Display,TEXT("Brace support refused foot %d pose %d"),K,J);
             return false;
+        }
+        if (J==Count)
+        {
+            B.LastLanding=K;
+            B.LastPartner=Partner;
+            B.Swing=B.Partner=-1;
+            if (!Balance(B,Center(B),-1)) return false;
         }
         for (int L=0;L<8;++L)
         {
@@ -252,7 +269,7 @@ bool FPlan::Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner,const 
     }
     else if (!TimeBeat(Base,Time/Count,Period)) return false;
     if (Goal.Tripod) Route.Last().Foot(K).LandingIndex=Landings.Add(Goal);
-    if (Other) Landings.Add(*Other);
+    if (Other) Route.Last().Foot(Partner).LandingIndex=Landings.Add(*Other);
     return true;
 }
 
@@ -306,6 +323,7 @@ bool FPlan::AssistStep(FVector Travel)
     }
     // Withdraw before travelling; only extend after the receiving tripod
     // has been fitted, from the new body position.
+    if (Fold.Num()==2 && ChangePair(Fold[0],FAnchor(),Fold[1],FAnchor())) Fold.Reset();
     while (!Fold.IsEmpty())
     {
         const int J=Fold.IndexOfByPredicate([&](int K){return !Route.Last().Repeated(K);});
@@ -345,19 +363,23 @@ bool FPlan::AssistStep(FVector Travel)
             {
                 const int L=Order[J];
                 if ((L<4)==(K<4) || Route.Last().Repeated(L) || !Sites[L].Tripod) continue;
+                if (Reserve==6 && !Route.Last().CanPair(K,L)) continue;
                 const int Base=Route.Num();
-                if (Transfer(K,Sites[K],Beat*2.,L,&Sites[L]))
+                const int Marks=Landings.Num();
+                if (Transfer(K,Sites[K],Beat*2.,L,&Sites[L]) && ClearBeat(Base))
                 {
                     Paired=true;
                     Order.RemoveAt(J);
                     break;
                 }
                 Route.SetNum(Base,EAllowShrinking::No);
+                Landings.SetNum(Marks,EAllowShrinking::No);
             }
         }
         if (!Paired && !Transfer(K,Sites[K],Beat)) return false;
     }
-    for (int K:Deploy) if (!ChangeBrace(K,Sites[K])) return false;
+    if (Deploy.Num()!=2 || !ChangePair(Deploy[0],Sites[Deploy[0]],Deploy[1],Sites[Deploy[1]]))
+        for (int K:Deploy) if (!ChangeBrace(K,Sites[K])) return false;
     return true;
 }
 
@@ -371,6 +393,7 @@ bool FPlan::ReleaseBraces()
     if (!Balance(Ground,Center(Ground),-1)) return false;
     TArray<int> Active;
     for (int K=4;K<8;++K) if (Route.Last().Loaded(K)) Active.Add(K);
+    if (Active.Num()==2 && ChangePair(Active[0],FAnchor(),Active[1],FAnchor())) return true;
     while (!Active.IsEmpty())
     {
         const int Next=Active.IndexOfByPredicate([&](int I){return !Route.Last().Repeated(I);});
@@ -482,7 +505,7 @@ bool FPlan::Rescue()
     {
         if (Index==Lost.Num()) return true;
         const int Base=Repair->Route.Num(),Count=Repair->Landings.Num(),K=Lost[Index];
-        if (K==Repair->Route.Last().LastLanding) return false;
+        if (Repair->Route.Last().Repeated(K)) return false;
         const auto& A=Held.Foot(K);
         FVector U,V;
         A.Normal.FindBestAxisVectors(U,V);

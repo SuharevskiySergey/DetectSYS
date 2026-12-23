@@ -21,6 +21,75 @@ struct FPlanner : Edge::FPlanner
 {
     explicit FPlanner(FPlan& Plan) : Edge::FPlanner(Plan) { Inside=true; }
 
+    FReach Reach(int K,const FAnchor& Site) const
+    {
+        if (Site.Tripod) return {K,Site};
+        const auto& A=P.Route.Last();
+        const auto Frame=P.Roots[FSample::Slot(K)]*A.Body;
+        const auto Q=A.Foot(K).Rotation;
+        FAnchor Seat;
+        Seat.Point=Frame.GetLocation();
+        Seat.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Frame.GetRotation().GetAxisX())*Q).GetNormalized();
+        return {K,Seat};
+    }
+
+    // Reversing at a corner may call for both wrists we just folded.
+    // Step one retained foot along the old face first; do not erase the
+    // preceding contact event or count a body shift as another footfall.
+    bool OpenLane(const int (&Selected)[4])
+    {
+        if (Algo::AnyOf(Selected,[&](int K){return !Initial.Loaded(K) && !Initial.Repeated(K);})) return true;
+        const FVector Along=FVector::VectorPlaneProject(-M,N).GetSafeNormal();
+        const int Base=P.Route.Num(),Marks=P.Landings.Num();
+        for (int K:Selected)
+        {
+            if (!Initial.Loaded(K) || Initial.Repeated(K)) continue;
+            const auto& Old=Initial.Foot(K);
+            FAnchor Step;
+            if (!FindSite(K,Old.Point+Along*22.,N,Old.Grip>0.,Step) ||
+                (Step.Point-Old.Point).Size()<15.) continue;
+            const FVector Shift=FVector::VectorPlaneProject(From-Old.Point,N).GetSafeNormal()*12.;
+            const bool ShiftWeight=!Balance(Initial,From,K);
+            const auto Q=Initial.Body.GetRotation();
+            if ((!ShiftWeight || Beat(-1,{},From+Shift,Q)) && Beat(K,Step,{},FQuat::Identity) &&
+                (!ShiftWeight || Beat(-1,{},From,Q)) && P.ClearBeat(Base)) return true;
+            P.Route.SetNum(Base,EAllowShrinking::No);
+            P.Landings.SetNum(Marks,EAllowShrinking::No);
+        }
+        return false;
+    }
+
+    // Four original holds -> six -> four old/new holds while the middle
+    // pair crosses -> six -> four. Fit the same clock as an outside turn.
+    bool PairStroke(const int (&Selected)[4],const FAnchor (&Sites)[4][8])
+    {
+        TArray<FReach,TInlineAllocator<2>> Add,Keep,Remove;
+        for (int J=0;J<4;++J)
+        {
+            const int K=Selected[J];
+            if (!Initial.Loaded(K)) Add.Add({K,Sites[J][K]});
+            else if (!Initial.Foot(K).SameSupport(Sites[J][K])) Keep.Add({K,Sites[J][K]});
+        }
+        for (int K=0;K<8;++K)
+            if (Initial.Loaded(K) && !Algo::AnyOf(Selected,[K](int L){return L==K;})) Remove.Add(Reach(K,{}));
+        if (Add.Num()!=2 || Keep.Num()!=2 || Remove.Num()!=2) return false;
+
+        const FVector Delta=To-From;
+        D=FVector::VectorPlaneProject(-M,N).GetSafeNormal();
+        Side=N^D;
+        if (!D.IsUnit()) return false;
+        Guides.Add({P.Route.Num()-1,From,0.});
+        if (!Move(From) || !TryPair(Add[0],Add[1])) return false;
+        // Even an in-place change of face has a small compression and pull.
+        const bool Pivot=Delta.Size()<10.;
+        Guide(From+Delta*.25-(Pivot ? N*4. : FVector::ZeroVector));
+        if (!TryPair(Keep[0],Keep[1])) return false;
+        Guide(From+Delta*.75-(Pivot ? M*4. : FVector::ZeroVector));
+        if (!TryPair(Remove[0],Remove[1])) return false;
+        Guide(To);
+        return CarryThrough() && P.ClearBeat(Guides[0].Index+1);
+    }
+
     bool PlanStep(FVector Travel,FVector Normal,bool Exchange)
     {
         From=P.Center(Initial);
@@ -102,6 +171,25 @@ struct FPlanner : Edge::FPlanner
         Assign(Assign,0,0,0.);
         if (Best==BIG_NUMBER) return false;
 
+        if (Exchange)
+        {
+            if (!OpenLane(Selected)) return false;
+            const int Base=P.Route.Num(),Marks=P.Landings.Num(),Pace=P.Pace;
+            FPlanner Stroke(P);
+            Stroke.From=From;
+            Stroke.To=To;
+            Stroke.N=N;
+            Stroke.M=M;
+            if (Stroke.PairStroke(Selected,Sites))
+            {
+                P.Route.Last().SupportNormal=Home ? FVector::ZeroVector : M;
+                P.End=P.Route.Last().Body;
+                return true;
+            }
+            P.Route.SetNum(Base,EAllowShrinking::No);
+            P.Landings.SetNum(Marks,EAllowShrinking::No);
+            P.Pace=Pace;
+        }
         if (Initial.SupportNormal.IsZero() && !Beat(-1,FAnchor(),From,Initial.Body.GetRotation())) return false;
         // Land and load all newly deployed hooks first, then reposition
         // the retained feet. Only release the old feet over a stable set.
@@ -121,6 +209,11 @@ struct FPlanner : Edge::FPlanner
             {
                 return ((Sites[L][Selected[L]].Point-Sites[R][Selected[R]].Point)|Travel)>0.;
             });
+            if (Pending.Num()==2)
+            {
+                const int L=Pending[0],R=Pending[1];
+                if (TryPair({Selected[L],Sites[L][Selected[L]]},{Selected[R],Sites[R][Selected[R]]})) continue;
+            }
             while (!Pending.IsEmpty())
             {
                 const int Index=Pending.IndexOfByPredicate([&](int J)
@@ -136,17 +229,16 @@ struct FPlanner : Edge::FPlanner
         }
         if (!Exchange && (!Travel.IsNearlyZero() || !Facing.Equals(Initial.Body.GetRotation())) &&
             !Beat(-1,FAnchor(),To,Facing)) return false;
+        TArray<FReach,TInlineAllocator<4>> Release;
         for (int K=0;K<8;++K)
         {
             const auto& A=P.Route.Last();
             if (!A.Loaded(K) || Algo::AnyOf(Selected,[K](int L){return L==K;})) continue;
-            const auto Frame=P.Roots[FSample::Slot(K)]*A.Body;
-            FAnchor Seat;
-            Seat.Point=Frame.GetLocation();
-            const auto Q=A.Foot(K).Rotation;
-            Seat.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Frame.GetRotation().GetAxisX())*Q).GetNormalized();
-            if (!Beat(K,Seat,{},FQuat::Identity)) return false;
+            Release.Add(Reach(K,FAnchor()));
         }
+        if (Release.Num()!=2 || !TryPair(Release[0],Release[1]))
+            for (const auto& R:Release)
+                if (!Beat(R.K,R.Site,{},FQuat::Identity)) return false;
         auto& Held=P.Route.Last();
         Held.SupportNormal=Home && !Held.Upper.ContainsByPredicate([](const FAnchor& A){return A.Tripod;}) ?
             FVector::ZeroVector : M;
@@ -159,19 +251,19 @@ struct FPlanner : Edge::FPlanner
 bool FPlan::ChangeBrace(int K,const FAnchor& Site,FVector Carry)
 {
     FaceStride::FPlanner Planner(*this);
-    auto Destination=Site;
-    if (!Destination.Tripod)
-    {
-        const auto& A=Route.Last();
-        const auto Frame=Roots[FSample::Slot(K)]*A.Body;
-        const auto Q=A.Foot(K).Rotation;
-        Destination.Point=Frame.GetLocation();
-        Destination.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Frame.GetRotation().GetAxisX())*Q).GetNormalized();
-    }
-    if (!Planner.Beat(K,Destination,{},FQuat::Identity,{},Carry)) return false;
-    if (Destination.Tripod) Route.Last().Missing&=~(1<<K);
-    else if (K<4) Route.Last().Missing|=1<<K;
+    const auto R=Planner.Reach(K,Site);
+    if (!Planner.Beat(K,R.Site,{},FQuat::Identity,{},Carry)) return false;
+    if (!Site.Tripod && K<4) Route.Last().Missing|=1<<K;
     return Balance(Route.Last(),Center(Route.Last()),-1);
+}
+
+bool FPlan::ChangePair(int K,const FAnchor& A,int L,const FAnchor& B,FVector Carry)
+{
+    FaceStride::FPlanner Planner(*this);
+    if (!Planner.TryPair(Planner.Reach(K,A),Planner.Reach(L,B),Carry)) return false;
+    if (!A.Tripod)
+        for (int I:{K,L}) if (I<4) Route.Last().Missing|=1<<I;
+    return true;
 }
 
 // A lift that succeeds locally may strand a later tripod. Roll back both
@@ -189,6 +281,14 @@ bool FPlan::WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector
             const auto& Held=Route.Last();
             if (Held.Repeated(K) || !Balance(Held,Center(Held),K)) continue;
             if (--Budget<0) return false;
+            for (int L:Order)
+            {
+                if (L<=K || !(Pending&(1<<L)) || !Route.Last().CanPair(K,L)) continue;
+                if (Transfer(K,Pose.Foot(K),Beat*2.,L,&Pose.Foot(L)) && ClearBeat(Base) &&
+                    Self(Self,Pending^(1<<K)^(1<<L))) return true;
+                Route.SetNum(Base,EAllowShrinking::No);
+                Landings.SetNum(Marks,EAllowShrinking::No);
+            }
             if (Transfer(K,Pose.Foot(K),Beat) && Self(Self,Pending^(1<<K))) return true;
             Route.SetNum(Base,EAllowShrinking::No);
             Landings.SetNum(Marks,EAllowShrinking::No);
@@ -266,9 +366,8 @@ bool FPlan::CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector 
 // projection of the sockets supplies the lanes, not a table of partner IDs.
 bool FPlan::SelectSupports(FVector Travel,bool Finish)
 {
-    auto Start=Route[0];
+    const auto Start=Route[0];
     if (Start.Count()!=8 || Travel.IsNearlyZero() || Target->ActorHasTag("BeholderReserve")) return false;
-    if (Start.LastLanding<0) Start.LastLanding=LastWithdrawn;
     const FVector Up=Start.Up(),Next=Center(Start)+Travel;
     const FVector Dir=FVector::VectorPlaneProject(Travel,Up).GetSafeNormal();
     if (!Dir.IsUnit()) return false;
@@ -374,8 +473,6 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
             Plant(Start.Foot(K),Floor,12.)) { BeyondBank=false; break; }
     }
     const auto OriginalEnd=End;
-    const int PreviousLanding=Route[0].LastLanding;
-    Route[0].LastLanding=Start.LastLanding;
     ChangingFeet=true;
     auto Try=[&](int Mask,bool Late,int Reserve,int Hold,double Carry)
     {
@@ -405,6 +502,12 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
         const FVector Advance=Carry>0. ? Travel*Carry/double(Changes+Keep.Num()) : FVector::ZeroVector;
         auto Exchange=[&](TArray<int>& List,bool Land)
         {
+            if (List.Num()==2 && Reserve<0)
+            {
+                const int K=List[0],L=List[1];
+                if (ChangePair(K,Land ? Pose.Foot(K) : FAnchor(),L,Land ? Pose.Foot(L) : FAnchor(),
+                    Advance*2.)) return true;
+            }
             while (!List.IsEmpty())
             {
                 const auto& Held=Route.Last();
@@ -500,7 +603,6 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
             Landings.Reset();
         }
     }
-    Route[0].LastLanding=PreviousLanding;
     End=OriginalEnd;
     ChangingFeet=false;
     return false;
@@ -520,6 +622,7 @@ bool FPlan::FaceStride(FVector Travel,FVector Normal,bool Exchange)
     Trial.ChangingFeet=Exchange;
     const int Mode=IndexOf(Owner.Get(),"Pace");
     Trial.Pace=Mode ? Mode : 1;
+    Trial.RequestedPace=Mode;
     if (!Trial.Init(Host.Get(),&Route[0]) || !Trial.PrepareUpperRigs()) return false;
     if (Exchange || (Route[0].Up()|Normal)<.999999 ||
         !Trial.Cruise(Travel.GetSafeNormal(),Travel.Size(),Scalar(Owner.Get(),"TravelLimit"),Mode))

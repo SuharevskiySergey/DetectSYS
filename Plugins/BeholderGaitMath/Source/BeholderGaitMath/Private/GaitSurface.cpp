@@ -121,6 +121,10 @@ struct FAnchor : FPatch
     // Never shift the actual patch to represent the nominal footprint.
     FVector Lag=FVector::ZeroVector;
     FVector Head() const { return Point-Offset-Normal*(Grip>0 ? .8 : 0.); }
+    bool SplitGrip() const
+    {
+        return Tripod && Algo::AnyOf(Claws,[this](const FPatch& C){return C.Component!=Component;});
+    }
     bool SameSupport(const FAnchor& Other) const
     {
         if (Tripod!=Other.Tripod) return false;
@@ -189,10 +193,30 @@ struct FSample
     double Drop=0.; // cm below the unobstructed walking height
     int Swing=-1;
     int Partner=-1;
+    // Physical foot indices, including a pair just folded into their
+    // sockets. A body shift or a change of support frame is not a step.
+    int LastLanding=-1;
     int LastPartner=-1;
     bool Repeated(int K) const { return K>=0 && (K==LastLanding || K==LastPartner); }
-    // Foot index, not driver slot. A shift of the body is not a step.
-    int LastLanding=-1;
+    // A six-limb exchange is either two seated wrists joining four holds,
+    // or two of six planted tripods lifting together. Count actual holds,
+    // not available sockets, and never recruit a partly withdrawn limb.
+    bool CanPair(int K,int L) const
+    {
+        if (Count()!=8 || Swing>=0 || Partner>=0 || K==L || Repeated(K) || Repeated(L) ||
+            Loaded(K)!=Loaded(L)) return false;
+        if (!Loaded(K) && (!Points[Slot(K)].Last().IsZero() || !Points[Slot(L)].Last().IsZero())) return false;
+        int Held=0;
+        for (int I=0;I<Count();++I)
+        {
+            if (!Loaded(I)) continue;
+            // A toe on a different component can disappear independently.
+            // Keep an extra hold until the entire tripod has been replaced.
+            if (Foot(I).SplitGrip()) return false;
+            if (I!=K && I!=L) ++Held;
+        }
+        return Held==4;
+    }
     bool OpenBeforeLoad=false;
     bool MidSwing=false;
     bool InCurl=false;
@@ -253,7 +277,6 @@ struct FPlan
     bool LocalStep(FVector Travel,double Span);
     bool SettleClock();
     bool Assist=false;
-    int LastWithdrawn=INDEX_NONE;
     // Actual releases only, shared by all sockets. Store in component
     // space so a moving deck does not leave a phantom grip in the air.
     struct FRelease
@@ -275,9 +298,10 @@ struct FPlan
     bool ChangingFeet=false;
     bool PrepareUpperRigs() const;
     bool FaceStride(FVector Travel,FVector Normal,bool Exchange);
-    bool CrossEdge(FVector Destination,FVector Normal);
-    FVector StepRetryNormal=FVector::ZeroVector;
-    bool RetryStepWithGrips();
+    bool CrossEdge(FVector Destination,FVector Normal,bool Continuous=true);
+    FVector EdgeRetryNormal=FVector::ZeroVector;
+    bool RetrySeparate=false,RetrySingles=false,PairEdges=true;
+    bool RetryEdge();
     bool CatchEdge();
     int StrikeSlot=INDEX_NONE,ImpactPose=0;
     double StrikeRetry=0.;
@@ -295,6 +319,8 @@ struct FPlan
     bool WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector Beat);
     bool CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector Travel);
     bool ChangeBrace(int K,const FAnchor& Site,FVector Carry=FVector::ZeroVector);
+    bool ChangePair(int K,const FAnchor& A,int L,const FAnchor& B,FVector Carry=FVector::ZeroVector);
+    bool ClearBeat(int Base) const;
     bool Brace();
     bool ReleaseBraces();
     bool Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner=-1,const FAnchor* Other=nullptr);
@@ -1463,6 +1489,7 @@ static bool StrideOrder(const FSample& Start,FVector Origin,FVector Travel,int (
     {
         Swap(Order[0],Order[2]);
         Swap(Order[1],Order[3]);
+        if (Start.Repeated(Order[0])) Swap(Order[0],Order[1]);
     }
     return true;
 }
@@ -1518,6 +1545,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep)
         {
             S.Feet[K]=Goals[K];
             S.LastLanding=K;
+            S.LastPartner=-1;
         }
         else
         {
@@ -4839,7 +4867,7 @@ bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Dur
 {
     const bool Coupled=Segment.Num()==2;
     const int Base=Route.Num()-1;
-    if (Foot>=0 && Foot==Route[Base].LastLanding) return false;
+    if (Route[Base].Repeated(Foot)) return false;
     const FTransform Origin=Route[Base].Body;
     // SceneComponent ignores a translation below its equality tolerance.
     // For a short settling shift choose a cubic ease with larger first and
@@ -4879,6 +4907,7 @@ bool FPlan::AddPhase(int Foot,const FTransform& Destination,int Count,double Dur
         else S.Body.Blend(Origin,Destination,W);
         S.Swing=J==Count ? -1 : Foot;
         S.LastLanding=J==Count && Foot>=0 ? Foot : A.LastLanding;
+        S.LastPartner=J==Count && Foot>=0 ? -1 : A.LastPartner;
         S.OpenBeforeLoad=Foot>=0 && J==FMath::CeilToInt(.85*Count);
         S.MidSwing=Foot>=0 && J==Count/2;
         S.InCurl=Foot>=0 && T>=.25 && T<=.5;
@@ -5584,6 +5613,7 @@ bool FPlan::Replant(int Lost)
     FSample Base=Held;
     Base.Swing=Lost;
     if (Base.LastLanding==Lost) Base.LastLanding=-1;
+    if (Base.LastPartner==Lost) Base.LastPartner=-1;
     Base.Unload=Base.SettlingFoot=-1;
     Base.Transfer=Base.SettlingDegrees=Base.RecoveryWeight=0.;
     // Check both the incoming inertial load and the stationary hold.
@@ -5830,7 +5860,7 @@ double FPlan::FrameBudget(double Dt,int Through) const
         const auto& S=Route[J];
         Time+=S.Seconds;
         if (Time>Credit+4.*Dt) break;
-        if (S.OpenBeforeLoad || (S.Swing<0 && (Route[J-1].Swing>=0 ||
+        if ((EdgePass && S.MidSwing) || S.OpenBeforeLoad || (S.Swing<0 && (Route[J-1].Swing>=0 ||
             J==Through || Route[J+1].Swing>=0)))
         {
             if (Time<=Credit) return Credit;
@@ -5921,8 +5951,10 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld)
         SetFlag(D.Get(),"Leg7ZOwnsPose",true);
     }
     SetFlag(Body,"BodyShiftSaved",false);
-    if (EdgePass && B.Swing<0 && B.LastLanding>=0 && B.Loaded(B.LastLanding))
-        CompletedLandings=FMath::Max(CompletedLandings,B.Foot(B.LastLanding).LandingIndex+1);
+    if (EdgePass && B.Swing<0 && Route[Cursor].Swing>=0)
+        for (int K:{B.LastLanding,B.LastPartner})
+            if (K>=0 && K<B.Count() && B.Loaded(K))
+                CompletedLandings=FMath::Max(CompletedLandings,B.Foot(K).LandingIndex+1);
     if (ScatteredRoute && B.Swing<0 && Route[Cursor].Swing>=0) ++CompletedLandings;
     Cursor=Next;
     return (Deploying && Cursor+1<Route.Num() && (RollPath.IsEmpty() || !RollPath[Cursor].Phase)) || Stance(Body);
@@ -6013,13 +6045,9 @@ void FPlan::Stop(AActor* Body,int Outcome)
     if (Assist && Outcome==2 && Held.Swing<0 && Held.SupportNormal.IsZero() && !Held.Upper.IsEmpty() &&
         !Held.Upper.ContainsByPredicate([](const FAnchor& A){return A.Tripod;}))
     {
+        // Retire geometry, not the contact history. Init copies both
+        // indices even when the next command selects another planner.
         Held.Upper.Reset();
-        Held.LastPartner=-1;
-        if (Held.LastLanding>=4)
-        {
-            LastWithdrawn=Held.LastLanding;
-            Held.LastLanding=-1;
-        }
         Assist=false;
         Reactions.SetNum(4);
     }
@@ -6414,8 +6442,9 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             {
                 if (!P.PreflightNext(Sweeps))
                 {
-                    if (P.RetryStepWithGrips())
+                    if (P.RetryEdge())
                     {
+                        SetIndex(Navigator,"ActivePace",P.Pace);
                         P.LastTime=Time;
                         return 1;
                     }
@@ -6676,8 +6705,10 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         Candidate.Traffic=P.Traffic;
         Candidate.Assist=Candidate.EdgePass=true;
         Candidate.Pace=1;
-        if (Candidate.Init(Body,Previous) && Candidate.CrossEdge(P.Intent.GetLocation(),
-            Manual ? Goal->GetActorUpVector() : Auto ? Candidate.TerminalFace(P.Intent.GetLocation()) : FVector::UpVector))
+        Candidate.RequestedPace=Speed;
+        if (Candidate.Init(Body,Previous) && (Candidate.CrossEdge(P.Intent.GetLocation(),
+            Manual ? Goal->GetActorUpVector() : Auto ? Candidate.TerminalFace(P.Intent.GetLocation()) : FVector::UpVector)
+            || Candidate.RetryEdge()))
         {
             P=MoveTemp(Candidate);
             Routed=true;
@@ -6726,7 +6757,6 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         if (Range<=Scalar(Navigator,"Acceptance")) return !Previous->Missing && Old->Stance(Body) ? 3 : -1;
         P.Assist=true;
         P.Pace=1;
-        P.LastWithdrawn=Old->LastWithdrawn;
         const double Distance=FMath::Min3(60.,TravelLimit,Range);
         bool Unbrace=!Previous->Missing && !Previous->Upper.IsEmpty() && !Goal->ActorHasTag("BeholderAssist") &&
             Range>Distance && !Old->NeedsBraces(Delta.GetSafeNormal(),Range);

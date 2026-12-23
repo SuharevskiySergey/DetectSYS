@@ -47,6 +47,110 @@ and restored ×3 readouts. At fixed 20 Hz with a 1× base, the gap took
 sampled slip). The multiplier is a request; joint and contact constraints
 still limit speed. Archive: `Saved/Keys_cd2f3225f97f46c79f446dd219177641/`.
 
+## Two feet at once in a six-foot stance
+
+Press **Ctrl+0**, then **3** for the clearest example. On the first
+floor-to-wall transition, watch the three pairs in order:
+
+| Moving sockets | Action | Loaded feet before → during → after |
+| --- | --- | --- |
+| 5 and 7 | Reach together from their sockets and grip the wall | 4 → 4 → 6 |
+| 4 and 6 | Lift together from the floor and land on the wall | 6 → 4 → 6 |
+| 0 and 2 | Release together and retract to the shell | 6 → 4 → 4 |
+
+**4** shows the handoff over the gap. On **8** and **9**, 5 and 7
+reach around the lip together. The rear feet 0 and 2 retract together
+only after the new grips take load. The shell turns on four holds.
+The return reverses the exchange. These numbers describe the test
+orientation; the planner selects sockets from the measured surfaces.
+On a simple four-foot step, lifting two would leave too few supports.
+
+The two wrists have independent targets and orientations but share one
+clock. The longer reach and the tighter joint limit govern both. A
+subdivision for either wrist subdivides both paths. `SwingSlots` reports
+both physical slots throughout the flight; the legacy `SurfaceContacts`
+field reports just the leader. `ClawContacts` excludes both until the
+common touchdown. Count a pair as **one beat and two limb transfers**.
+
+The shell travels through the changes of support. An in-place change of
+face uses a short push and pull along the two surface normals. At a fixed
+reserve station the shell can compress by 2.5 cm and rise back to the same
+centre. The planner checks the load and moment on the remaining tripods,
+both wrist paths, shaft bends, peer clearance and the two landing patches.
+A rejected trial discards its poses and landing guards before trying single
+steps. Split tripods and a split starting bank on a pull-up favour sequential
+grips. A body shift or new navigation order does not clear the last pair:
+if both required sockets just folded, a retained foot can step first.
+
+If a landing disappears in flight, the planner cannot credit the other
+half as a completed pair. A lost **existing** hold is unloaded immediately;
+continuing the transfer requires the remaining supports to balance the
+shell through the next safe contact. The four-hold rule applies when
+choosing the pair; a disturbance can leave three holds during recovery.
+
+### Measured exchanges in UE 5.9 (`duoF`, 2026-12-23)
+
+Isolated Play, fixed 20 Hz, ×3. Stand timings include deployment and
+the return where applicable. T uses the same 206 m checkpoint as `parkH`.
+Times are game seconds, not rendering benchmarks.
+
+| Key | Route | `parkH` → `duoF` seconds | Beats before → after | Pairs | Limb transfers after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 3 | Wall and ceiling | 22.70 → 17.80 | 32 → 21 | 12 | 33 |
+| 4 | Gap | 41.95 → 38.30 | 46 → 37 | 9 | 46 |
+| 8 | Outside corner | 31.85 → 26.45 | 16 → 12 | 4 | 16 |
+| 9 | Thin plate | 49.30 → 42.05 | 22 → 18 | 4 | 22 |
+| T | Through X=13661.85 | 703.00 → 678.25 | 1603 → 1571 | 33 | 1604 |
+
+The extra single placement on **3** and **T** is the retained ceiling
+foot on reversal. On **T**, 14 pairs joined, 14 pairs withdrew and 5
+pairs changed holds. The shortest measured shell path within a paired
+flight was 1.64 cm. All 797 observed leading-slot changes on the road
+from X=2660 matched `parkH`. The short finish at X=3060 at 3 Hz took
+986.33 s, 810 beats, with the same 33 pairs. Measured slip between
+consecutive loaded samples was zero on all five routes.
+
+In `check_edges.py`, cases 28 and 29 remove the future grip under 7
+mid-reach or deny it a piercing rating. The first stopped on the four
+old holds; the second refused before moving. Case 30 forced a braced
+pull-up, including two paired replants. Case 31 removed the floor
+under 2 during the reach of 5/7. Feet 0/4/6 held until both hooks
+landed, 0/2 withdrew in one beat and caught the top together on return.
+On ordinary high steps all 24 transfers remained single.
+
+The isolated stand and edge traces include 285 completed paired flights
+that started on four remaining holds. In each flight both `HeadMount`s
+moved at least 15.19 cm from their first sampled positions. The shortest
+sampled shell path was 0.65 cm. These counts exclude T and interrupted
+reaches. The runs include rendered Play, 3 and 90 Hz, Ctrl+1–5, adjacent
+walls, a 75° slope and a 120 cm ceiling traverse.
+
+To inspect a stand trace, run `python tools/review_gait_stands.py <trace.json>`
+on a `check_gait_stands.py` recording. `beats` counts flights, `swings`
+counts individual limbs and `sixFoot` lists the exchange kinds and slots.
+For `check_edges.py` use `trace_motion=True` and `require_stroke=True`
+at 20 Hz or above. The course recorder retains its original `swings`
+field for beats; use `limbs` there for the individual transfers.
+
+In the installed editor, **3 → 4 → 8 → 9 → Backspace** returned to the
+arena after 88 beats (117 limb transfers). The shell moved in all 88.
+The 29 pairs comprised 12 attachments, 12 withdrawals and 5 replants.
+All four remaining tripods carried nonzero reactions throughout the
+sampled paired flights. Measured slip was zero across 558 samples.
+
+The first observer stopped on the single ceiling step used to reverse
+direction. A piercing hook can stay seated with zero reaction: while 5
+moved, the diagonal 1/7 carried the load and 3 stayed in place. The
+corrected observer checked net force and moment, recorded three such
+samples, and kept the four-loaded-foot check for every paired transfer.
+The first editor process exited after PIE stopped. The completed run
+used the same verified DLL in the reopened editor.
+
+Archive: `Saved/Duo_44ffe1fb994c4226987502e6fc50305f/`. `summary.json`
+identifies both editor recordings. `Duo.png` shows the paired reaches
+and releases; `comparison.json`, `motion.json` and `evidence.zip` contain
+the timing comparison, flight measurements and isolated traces.
+
 ## Dynamic recovery — stands 15–18
 
 In Play, enter `beholder.Stand 15` in the console (substitute 16, 17
@@ -190,8 +294,8 @@ Use **Ctrl+0–5** for the [speed presets](#play-controls). T defaults to 4 and 
 the selection across navigation requests. Auto and 4 allow the full
 multiplier. Modes 1–3 use a fraction of the requested increase above
 1×, according to the selected cruise speed (30, 100 or 200 over 350).
-This also affects a climb where the local support gait is always
-cautious. A rate change takes effect on the next planned window;
+This also affects a climb when the local planner chooses cautious
+footwork. A rate change takes effect on the next planned window;
 a committed crossing can span several steps.
 Game time, gate motion, ballistic falls, strikes and the driven roll on
 **R** run on their own clocks.
@@ -220,7 +324,7 @@ rates, balance and full collision preflight) still apply.
 If the arc fails, the foot can still rise vertically, cross and descend.
 Auto uses cautious pace for that fallback. Turns, moving traffic, low
 ceilings, explicit braking and **Ctrl+1** keep the conservative stroke.
-High steps (**0**) use a separate planner.
+High steps (**0**) use the [edge transfer planner](#edge-transfers).
 
 Isolated UE 5.9 PIE at the default 3× rate, game seconds. The crossing
 window measures the body from X=3110 to X=3780, including the leading
@@ -444,9 +548,9 @@ between tracking and free flight, **Ctrl+1–5** for speed, **Ctrl+0** for autom
 pace, and **Backspace** (`beholder.Stand 0`) to return to the arena.
 The same body, eight limb chains, navigator and tracking camera stay on the
 course from deployment to the finish. **R** switches to rolling. **1–5**
-are still available as individual tests. **F** (`beholder.Stand 12`),
-**G** (`beholder.Stand 13`) and `beholder.Stand 14` isolate the outside corner,
-thin plate and pull-up respectively.
+are still available as individual tests. **8 / F**, **9 / G** and **0**
+isolate the outside corner, thin plate and pull-up respectively
+(`beholder.Stand 12`, `13`, `14`).
 Each includes the return journey.
 
 | HUD | Section | What to watch |
@@ -526,12 +630,41 @@ directly below the shell with +Z pointing down. Give the solid collision
 components `BeholderPierce=3` to permit loaded hooks, including ones
 on the upper face. The stand numbers select geometry, not limb paths.
 
-**F, default 70°.** The planner groups the eight sockets by their actual
+**One continuous transfer.** Try **Ctrl+0**, then **0** for the high
+step, **8** for the wall or **9** for the thin plate. Each stand issues
+one outbound order and one return order. The shell starts and ends each
+order at rest. Within the order it keeps moving while the legs change
+support. On T, successive destinations are still separate orders with
+a checked stance between them. Auto requests the normal gait for a thin
+plate and fast gait for the wall and high steps. A [speed preset](#play-controls)
+changes the requested timing of the next transfer; reach, joint rates
+and available grip still limit the actual speed.
+
+`CarryThrough` uses the measured lip, approach direction and face
+normals. The contact planner first chooses the tripods, swing order and
+free wrist paths. The shell then follows a single time curve through
+guides tied to those events. Neighbouring quintic spans share velocity
+and acceleration at the join. Rotation about the edge is unwrapped;
+intermediate quarter-turns are guides rather than stops. The motion is
+procedural, with a translational load solve, not a free fall.
+
+On every fit the planner rebuilds the shafts from the moving sockets to
+fixed world contacts, checks extension and measures joint turns. The
+planner subdivides fast wrist arcs while preserving mid-swing, opening
+and landing events. A free wrist can take more time locally. When all
+the feet are locked, the shell drives joint rotation, so a tight bend
+can lengthen the whole span. The planner refits against the new times
+and checks inertial loads across the joins. Before fitting the legs it
+merges root translations below `SceneComponent`'s move tolerance, using
+the exact destination on approach. World sweeps, peer clearance,
+claw and bend checks run on the final poses before the body moves.
+
+**8 / F, default 70°.** The planner groups the eight sockets by their actual
 direction relative to the lip and whether they carry load. On the +X
 stand, 4 and 6 first secure a grip near the lip if needed. The free
-front pair (5 and 7) then reaches around the edge while all four
+front pair (5 and 7) then reaches around the edge together while all four
 original feet are planted. Once the hooks take load, 0 and 2
-retract. Feet 4 and 6 keep their grip on top throughout the half-turn.
+retract together. Feet 4 and 6 keep their grip on top throughout the half-turn.
 Only after the shell is upside down do they move, one at a time, to the
 wall above the original two hooks. From the camera side, socket 6 goes
 from bottom right **through the bottom** to top left; socket 7 goes
@@ -564,15 +697,17 @@ two separately visible turns in each direction. For a pull-up the
 ray hit on the vertical riser only locates the lip. All actual tripods
 are on one of the two horizontal faces.
 
-**High steps** (`beholder.Stand 14`, or T sections 10–12) try the four
-walking feet first in each direction. On ascent the body shifts forward
-before drawing the rear pair in. On descent the trailing pair takes a
-wider stance on the high bank. Each foot moves separately; the other
-three must balance the shell. A foot can pull only if it has established
-a grip on suitable material. If the proposed route fails reach, load
-or clearance checks before motion, the planner discards its landings
-and tries the assisted route with two upper grips. Both routes must
-pass preflight. There is no mid-swing switch to the other route.
+**0 / High steps** (`beholder.Stand 14`, or T sections 10–12) try the four
+walking feet first in each direction. The shell lowers into the push,
+pitches up and reaches the upper bank during the lift. It passes over the
+lip as the rear feet follow. On descent it reaches down from the high
+bank, sinks below walking height and rises on the last two placements.
+Each foot moves separately; the other three must balance the shell.
+A foot can pull only if it has established a grip on suitable material.
+If reach, load or clearance checks fail before motion, the planner
+discards speculative landings and tries the older sequence of separate
+transfers. It can then try two upper grips if needed. Every candidate
+must pass preflight. There is no mid-swing switch to the other route.
 
 On `treadB` the T interval from 68.0 m to 80.4 m took 49.55 s and
 48 swings versus 60.70 s and 64 swings in `uniteE` (20 Hz, ×3).
@@ -585,17 +720,17 @@ fixture runs failed to locate the studio marker before the first trial;
 `stair26` used the corrected position. Receipts and `stride.png`:
 `Saved/Tread_8f2d63371ba84e32842e068f1a7cef17/`.
 
-**G** (`beholder.Stand 13`) shows the thin plate from the same side
+**9 / G** (`beholder.Stand 13`) shows the thin plate from the same side
 as **F**. The two broad faces must belong to the same component and
 share a reachable free edge. The rim guides the wrists but never
 supports a foot. In this case the normals differ by 180°, so the
-same `TurnOver` rule gives 270° of clockwise shell rotation, in three
-quarter-turns. This puts the front sockets against the underside.
+same `TurnOver` rule gives 270° of clockwise shell rotation.
+This puts the front sockets against the underside.
 The support normal is now down while the shell's +Z points along the
 plate. The return finds the rim along that axis and reverses the turn.
 
 On the +X demo, 5/7 reach under the edge while the centre is still
-29 cm back. After 0/2 retract, 4/6 remain planted above and 5/7
+on the approach side. After 0/2 retract, 4/6 remain planted above and 5/7
 below for the entire turn. Only then do 4/6 reach under, one at a
 time, in a wider lane than the hooks. 5/7 can now step farther under
 the plate. On the way back, 4/6 hold below and 0/2 catch the top.
@@ -608,8 +743,8 @@ landing from the lookahead when it becomes a live hold. A broken hold
 immediately stops contributing force. The remaining feet can carry the
 body to the lost leg's next swing only if every intervening pose passes
 the load solve. If the remaining stance or a future landing fails,
-navigation stops. The transfer finishes with four walking feet deployed
-and the other eyes back at their sockets.
+navigation stops. Each completed round trip ends with four walking feet
+deployed and the other eyes back at their sockets.
 
 These are local transitions. The initial and terminal stances should
 be 120–190 cm in from the lip and aligned across it (4 cm lateral
@@ -618,6 +753,85 @@ end along a body axis. A thin plate is probed at 3–72 cm; a deep
 block at 240–380 cm needs space for four feet on the end. The height
 search for a pull-up is 32–155 cm. These are search bounds; actual
 reach, balance and swept clearance can rule out a move inside them.
+
+#### Continuous transfer measurements (parkH)
+
+Matched UE 5.9 PIE runs, automatic gait, default ×3, fixed 20 Hz.
+Times include stand setup, preflight, both directions and the change
+of destination; planning time varies with CPU load. A moving swing
+requires more than 1 cm of shell travel **between airborne samples of
+the same foot**, excluding lift-off and touchdown. The separate stance
+between orders is not a swing.
+
+| Stand | Moving swings, riserC → parkH | Longest hold during a swing (s) | Round trip (s) |
+| --- | ---: | ---: | ---: |
+| **0**, 105 cm | 0 → 24/24 | 2.65 → 0 | 26.95 → 23.55 |
+| **0**, 75 cm variant | 0 → 24/24 | 2.65 → 0 | 26.25 → 22.80 |
+| **8**, 180° | 0 → 16/16 | 4.30 → 0 | 30.20 → 31.85 |
+| **9**, 270° | 0 → 22/22 | 4.50 → 0 | 43.30 → 49.30 |
+
+The first upper grip on the high step took load after 36.41 cm of
+shell rise instead of 74 cm (75 cm step: 26.36 instead of 44 cm).
+Both climbs started with a 5 cm dip. Both descents compressed 5 cm
+below neutral height before settling. Peak pitch was 8.59°. Sampled
+loaded tip slip was zero. The two turns took longer overall, but passed
+through 90° at 67.77°/s and 48.92°/s respectively, up from 10.65°/s
+and 7.19°/s (outbound, 0.2 s window). The plate crossed 180° at
+54.24°/s instead of 7.90°/s.
+
+On the 105 cm step, while the feet straddled the two levels and the
+centre was still short of the lip, the high bank supported up to 56.4%
+of body weight. The peak vertical reaction during
+compression was 1.134 times body weight. The 95th percentile of the
+absolute change in speed between frames fell from 47.11 to 15.96 cm/s.
+These figures use the published contact forces and shell motion.
+
+In `tools/native-staging/check_edges.py`, set `trace_motion=True` for
+raw shell traces or `require_stroke=True` to also check for stalls,
+backtracking on a step, early grip, compression and rotation through
+the intermediate angles. Cases 17, 21 and 23 must refuse before motion;
+20, 22 and 24 obstruct the low approach to exercise the assisted
+fallback. Case 25 explicitly selects the ordinary 90° rotating step.
+Case 27 removes the rear tripod's support during the unassisted pull
+as the second front foot takes load. In this case 2/4/6 held the shell
+while 0 replanted nearer the lip. The body advanced 8.95 cm horizontally
+between the loss and the new contact, then finished both directions.
+
+The rendered 20 Hz run and **Ctrl+1** through **Ctrl+5** passed on all
+three stands. Across the continuous cases (including the geometry
+variants, loss and 90 Hz checks), 642 of 642 swings moved the shell
+in 27,986 sampled poses. Loaded tip slip was zero; the largest measured
+shift of a held claw bone during the turn checks was under 0.000003 cm.
+The assisted and ordinary rotating fallbacks still use separate beats.
+
+On T, `require_stroke=True` in `check_walk_course.py` checks travel during
+swings and the active gait on all ten edge orders. At ×3, both runs had
+106 swings on those orders, all in gait 4, and zero sampled slip. The
+four high steps (68.0–80.4 m, 48 swings) took 40.95 s instead of 49.75 s
+at 20 Hz and 73.33 s instead of 81.00 s at 3 Hz. The 20 Hz run reached
+the 206 m checkpoint at X=13661.85 in 703.00 s (1,603 swings). The 3 Hz
+run finished at the shortened 100 m goal (842 swings). Both logged all
+17 course events, restarted, switched to rolling and returned to the arena.
+
+At fixed 90 Hz, `parkG` stopped on the return from the underside. UE
+had discarded a 0.000083 cm root move. With sub-threshold moves combined
+in the plan (`parkH`), the same pose checks passed. The 24 cm plate,
+105 cm step and wall took 46.82, 22.99 and 31.30 game seconds respectively.
+All 62 swings advanced the shell; the smallest travel within a swing
+was 2.28 cm. The longest sequence of displacements under 0.001 cm
+during a swing lasted 0.022 s. These are sampled poses at a fixed
+simulation rate, not a measurement of rendered FPS.
+
+The installed module passed **0 → 8 → 9 → Backspace** in the main
+editor. At variable cadence the round trips took 25.53, 31.76 and
+47.50 game seconds. All 62 swings moved the body (minimum 1.676 cm
+between airborne samples); no loaded tip slip was measured over 7,360
+observations. Each return reached the starting pose on 12 tips. The
+camera returned to `SpectatorPawn` and PIE stopped. Separate regression
+checks passed on stands 5–9 and 15–18 (console IDs), 512 arch transitions
+and six load cases. See `Saved/Park_433595fd499c4864874614f909b3daaf/`
+for `summary.json`, `motion.json`, `comparison.json`, `Stroke.png`
+(before/after) and `Park.png` (rendered sequence).
 
 ### Suspended walk (8 and T, section 4)
 
@@ -1440,8 +1654,10 @@ The standard editor settings and the saved level are not part of the update.
   When a lower bank is out of reach, free lower legs travel above the lip.
   The walker can hang entirely from the upper grips. It tests whether
   the floor alone can carry the shell before withdrawing them.
-* **Paired moves.** With at least six loaded feet, a lower and an upper foot
-  may move together. Both leave the force solve, both are swept, and both
+* **Paired moves.** A [six-foot exchange](#two-feet-at-once-in-a-six-foot-stance)
+  can use two feet from the same row or different rows. With additional
+  reserve, a lower and an upper foot may still move together.
+  Both leave the force solve, both are swept, and both
   are excluded from the next beat. A failed paired trajectory can fall back
   to a single transfer during construction. `SwingSlots(Body)` returns
   the moving driver slots; `SurfaceContacts` retains its single primary
