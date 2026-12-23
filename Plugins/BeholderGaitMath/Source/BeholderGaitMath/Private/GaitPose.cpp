@@ -522,7 +522,17 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     if (Body->GetAttachParentActor() || !Exact(Body->GetRootComponent(),Transform.GetRotation())) return false;
     for (int I=0; I<8; ++I)
     {
-        if (Points[I][40]==Points[I][39]) continue;
+        if (Points[I][40]==Points[I][39])
+        {
+            // UpdateHeadMount also goes through Euler angles when the
+            // last section closes. Preserve its actual pre-fold rotation,
+            // including near a pitch pole during a recovery lean.
+            const auto& Changes=Batch[I].Changes;
+            if (!Changes.IsEmpty() && Changes.Last().Section==ActorAt(Batch[I].Leg,"Sections",40,39) &&
+                !Exact(ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount"),Changes.Last().Rotation.Quaternion()))
+                return false;
+            continue;
+        }
         if (!Exact(ObjectField<USceneComponent>(Batch[I].Leg,"HeadMount"),Terminal[I])) return false;
         auto* Last=ActorAt(Batch[I].Leg,"Sections",40,39);
         if (!Exact(ObjectField<USceneComponent>(Last,"Cylinder"),Terminal[I])) return false;

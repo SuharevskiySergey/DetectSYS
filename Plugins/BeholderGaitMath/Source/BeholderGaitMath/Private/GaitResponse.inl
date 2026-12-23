@@ -5,8 +5,9 @@ bool FPlan::BraceSite(const FSample& S,int K,FVector Travel,FVector Direction,FA
 {
     const FVector C=Center(S)+Travel;
     const FVector Socket=(Roots[FSample::Slot(K)]*S.Body).GetLocation()+Travel;
-    const FVector Out=(Socket-C).GetSafeNormal2D();
-    const FVector Side=FVector::UpVector^Direction;
+    const FVector Up=S.Up();
+    const FVector Out=FVector::VectorPlaneProject(Socket-C,Up).GetSafeNormal();
+    const FVector Side=(Up^Direction).GetSafeNormal();
     const auto& Seed=S.Upper.IsEmpty() ? S.Feet[0] : S.Foot(K);
     const bool Locked=!S.Upper.IsEmpty() && Seed.Tripod;
     auto Try=[&](FVector From,FVector Axis)
@@ -19,11 +20,11 @@ bool FPlan::BraceSite(const FSample& S,int K,FVector Travel,FVector Direction,FA
         Site=Hit;
         return true;
     };
-    if ((!Locked || Seed.Normal.Z<-.97) && Try(C+Out*118.,FVector::UpVector)) return true;
+    if ((!Locked || (Seed.Normal|Up)<-.97) && Try(C+Out*118.,Up)) return true;
     const double Sign=Out|Side;
     if (FMath::Abs(Sign)<.25) return false;
     const FVector Across=Sign<0. ? -Side : Side;
-    return Try(C+Direction*((Out|Direction)*118.)+FVector::UpVector*74.,Across);
+    return Try(C+Direction*((Out|Direction)*118.)+Up*74.,Across);
 }
 
 bool FPlan::NeedsBraces(FVector Direction,double Range) const
@@ -37,16 +38,15 @@ bool FPlan::NeedsBraces(FVector Direction,double Range) const
     for (int K=4;K<8 && !HasGrip;++K)
         HasGrip=BraceSite(S,K,FVector::ZeroVector,Direction,Site,false);
     if (!HasGrip) return false;
-    bool Risk=false;
+    const bool Split=Algo::AnyOf(S.Feet,[&](const FAnchor& A){return A.Component!=S.Feet[0].Component;});
+    bool Risk=Split && !S.Upper.IsEmpty();
     for (const auto& A:S.Feet)
     {
         if (!A.Tripod || A.Normal.Z<.99) return false;
-        // Independently moving tiles and a missing stretch in either
-        // leading lane warrant overhead reserve before lifting a foot.
-        Risk|=A.Component!=S.Feet[0].Component && A.Component.IsValid() &&
-            A.Component->Mobility==EComponentMobility::Movable;
-        if (!S.Upper.IsEmpty() && A.Component!=S.Feet[0].Component) Risk=true;
-        if (((A.Point-C)|Direction)<0.) continue;
+        // After a handoff the front feet may already be on the far bank.
+        // Trace the trailing lanes too when the footprint spans pieces.
+        // A seam on its own is not evidence of a void.
+        if (!Split && ((A.Point-C)|Direction)<0.) continue;
         int Void=0;
         for (double X=12.;X<=FMath::Min(168.,Range);X+=12.)
         {

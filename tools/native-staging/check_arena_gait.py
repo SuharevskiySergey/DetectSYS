@@ -65,9 +65,15 @@ def tick(dt):
             body = actors['Beholder_Gait_Demo']
             ctrl = actors['Beholder_Gait_Demo_Controller']
             nav = ctrl.get_editor_property('DemoNavigator')
-            # This fixture exercises the old road order, not the placed fight.
+            # The long road and its finish now belong to stand T. Reuse an
+            # idle PIE-only marker for the original arena boundary order.
             assert 'UEDPIE_' in ctrl.get_path_name() and not nav.get_editor_property('Active')
-            ctrl.set_editor_property('DemoDestination', actors['Beholder_Navigation_Goal'])
+            goal = actors['Beholder_Gait_Goal0']
+            assert goal.get_world() == world and 'UEDPIE_' in goal.get_path_name()
+            goal.root_component.set_mobility(u.ComponentMobility.MOVABLE)
+            goal.set_actor_location_and_rotation(u.Vector(2001457, 180, 1310.5), u.Rotator(), False, True)
+            assert (goal.get_actor_location()-u.Vector(2001457, 180, 1310.5)).length() < .001
+            ctrl.set_editor_property('DemoDestination', goal)
             if case == 'wall':
                 assert now < .5
                 body.set_actor_location(u.Vector(1360, 320, 104.9979039496), False, True)

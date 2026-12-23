@@ -8,6 +8,1067 @@ particular terminal face use `BeholderSurface` and point the target's
 local +Z away from the supporting material. A wall or ceiling still needs
 `BeholderPierce=<strength>` on its collision component.
 
+## Play controls
+
+Focus the game viewport. The **top row** chooses a stand; either **Ctrl**
+plus a digit selects speed without restarting it. Speed selection carries
+over to the next stand in the same Play session. **Ctrl+6–9** are unused.
+
+| Key | Stand | Console ID |
+| --- | --- | --- |
+| 1 | Straight speed test | 5 |
+| 2 | Low steps | 6 |
+| 3 | Wall and ceiling | 7 |
+| 4 | Gap | 8 |
+| 5 | Yellow tile | 9 |
+| 6 / R | Roll | 10 |
+| 7 / T | Full course | 11 |
+| 8 / F | Outside corner | 12 |
+| 9 / G | Underside of a thin plate | 13 |
+| 0 | High steps | 14 |
+
+**Ctrl+0** selects automatic gait, **Ctrl+1–4** select cautious, normal,
+fast and pursuit. **Ctrl+5** requests pursuit with a local ×5 multiplier.
+Choosing 0–4 with Ctrl restores the configured multiplier. The boost
+does not edit the body or the console override. **C** toggles the camera;
+**Backspace** returns to the arena. `beholder.Stand` still uses the console
+IDs above and 0 for the arena. Earlier test results refer to the IDs or
+to shortcuts at the time of the run.
+
+In free flight, prefer **right Ctrl**: the default spectator also binds
+left Ctrl to its vertical movement axis.
+
+`keysC` verification in UE 5.9: the main PIE input check opened all ten
+stands by digit, matched their targets, switched speeds using both Ctrl
+keys on the same body, carried mode 2 to the next stand and returned to
+the arena with Backspace. Isolated rendered PIE confirmed the HUD's ×5
+and restored ×3 readouts. At fixed 20 Hz with a 1× base, the gap took
+47.00 s with Ctrl+5 versus 58.85 s with Ctrl+4 (46 swings each, zero
+sampled slip). The multiplier is a request; joint and contact constraints
+still limit speed. Archive: `Saved/Keys_cd2f3225f97f46c79f446dd219177641/`.
+
+## Dynamic recovery — stands 15–18
+
+In Play, enter `beholder.Stand 15` in the console (substitute 16, 17
+or 18). **C** toggles the camera and **Backspace** returns to the arena.
+These stands use disposable actors on the demo level. The stand changes
+collision or applies an impulse; it does not schedule a rescue in the gait.
+
+| Stand | Disturbance | What to watch |
+| --- | --- | --- |
+| **Z** / 15 | A tile under 2 disappears during the swing of 0 | 4 and 6 stay fixed, 0 lands early, 2 reaches the lower deck |
+| **X** / 16 | The rear bank drops out from under 0 and 2 | Both feet reach down together and brake the pitch |
+| **V** / 17 | All four supports disappear over a 32 cm drop | No loaded claws in flight, extension before landing, compression and rise |
+| **B** / 18 | A lateral +45 cm/s impulse during a step | Side drift, braking and steering back to the original goal |
+
+`GaitArrest.inl` starts from the last published shell and wrist poses.
+It estimates incoming velocity from consecutive timed poses, adds an
+external impulse once, and projects the centre onto the surviving support
+edge. During the catch the remaining feet bear only part of the weight.
+The resulting acceleration and moment drive translation and tilt; in free
+flight the centre follows a parabola. This is a reduced model with a
+75 cm radius of gyration, small rotation vectors and 980 cm/s² gravity.
+Time to contact is independent of the gait speed multiplier.
+
+The preflight checks the load, shaft and claw sweeps, joint rates, bend
+and reach before replacing the route. A free wrist has no reaction until
+touchdown. `DriveAcceleration` is in cm/s², `ClawContacts` in body weights.
+Their resultant is up + acceleration/980. During tipping the moment about
+the shell is **not** zero. The static solver still requires at least three
+contacts; a transient pair instead has to reproduce the predicted moment.
+At contact a finite braking stroke removes the incoming linear and angular
+velocity, followed by a smooth rise and ordinary navigation.
+
+The catch starts on open, approximately level ground. With two surviving
+feet and no local landing under one or both lost wrists, the other sockets
+can reach a rated overhead or lateral grip while the shell tips. The
+three-claw patch and its backing must be present at every live check; a
+hook is limited to 80% of its rating. The normal Z/X stands include a
+ceiling but the lower deck is reachable, so no upper feet are needed.
+`tools/native-staging/gait_arrest_fixture.py` can remove the backup deck,
+weaken the anchors, substitute walls, or trigger a second collapse.
+
+The moving four-foot fall searches for a common horizontal landing
+3–80 cm below nominal ground height. The admissible region is further
+limited by the 39 cm compression budget, strength, joint rates, available
+reach, shell clearance and a 0.34 rad tilt envelope. It does not model
+unbounded falls, tumbling or ragdoll impacts. Without a verified catch
+the command stops and invalid contacts lose their reactions.
+
+### Verified in UE 5.9 (`arrestE`, 2026-12-23)
+
+Main Play ran **Z → X → V → B → Backspace**. All four reached X=3240
+on twelve lower tips. The observer recorded 329 samples after the
+disturbances, with 0 cm measured slip across consecutive loaded samples.
+Z went 9 → 6 → 12 tips, X went 12 → 6 → 12. V went 12 → 0 → 12,
+contacted at Z=2575.99, compressed to 2558.65 and recovered to 2568.
+B reached 11.74 cm off the centreline and finished back at Y=−4200.
+The spectator returned to the arena. PIE was stopped, dirty packages empty.
+
+Isolated Play passed all four at fixed 3 Hz ×1, rendered 20 Hz ×3 and
+90 Hz ×5. At 20 Hz the Z/X peak tilts were 12.29°/11.52°, with a
+peak resultant vertical reaction of about 1.23 body weights. V peaked
+at 2.38. With the lower deck removed, the first upper contacts were
+3 on Z and 1/3 on X, both with a ceiling and with side walls only.
+Both weak-grip variants stopped without crediting the failed supports.
+The mid-swing drop and the two-stage drop also finished on twelve tips.
+For the latter, a first fixture left the target 32 cm above the new
+walking height: the body landed and reached the target XY but navigation
+returned −4. The corrected fixture places the goal above the lower deck
+before movement, as on V.
+
+The 23 isolated reports include stands 5–9, tile variants, mixed and
+collapsing supports, roll, melee, edge cases 12–26 and the shortened
+T course at 20/3 Hz (842 swings each). The separate arch/load check
+passed 512 transitions and six load cases. Receipts, rendered frames,
+source and previous DLL: `Saved/Arrest_1df4708b54d64943a2dd3ce9417016c9/`.
+
+## Reactive tile loss — 9 and T, part 5
+
+Press **5** in Play to isolate the yellow plate. **Backspace** returns
+to the arena. The stand removes collision and drops the plate under a
+loaded foot. Neither the stand nor this part of T requests overhead
+assistance. The gait sees the lost contact on its next live support check.
+
+* The four ground feet are 0/2/4/6. When one loses its support, the
+  other three must balance the incoming load and the stationary shell
+  without that foot. The shell is kinematic: it holds its measured centre
+  during the reach rather than simulating a free fall or an impact.
+* The displaced foot gets the first attempt, even if it just landed.
+  Search directly below, then along the two tangent axes out to 80 cm,
+  probing down 24 cm. Require all three digits, chain and joint limits,
+  load balance and swept clearance. A successful landing replaces the
+  old forecast. Stand 9 has a deck 10 cm below; on T a full tripod can
+  fit on the solid edge ahead instead. To leave the depression the next
+  stride tries to bring all four feet forward onto the walking plane,
+  avoiding lifts back onto the same patch.
+* If no local landing passes, try a folded upper socket against measured
+  overhead or side material. The three feet must hold during extension.
+  The hook needs a rated capacity of at least 0.035 body weights after
+  the 20% reserve and must pass the actual load solve. Only then can
+  it bear load while the displaced foot retracts. The mixed-support
+  planner chooses the next contacts and releases the hooks on exit.
+* If a stationary hold fails, the dynamic catch above gets a chance
+  before stopping. The older double-loss stress fixture explicitly
+  requests reserve in advance; the new stands do not.
+
+### Verified in UE 5.9 (`reflexG`, 2026-12-23)
+
+In the main editor, **9** finished in 18.22 game seconds. Across 47
+samples the upper four legs stayed folded. At the drop the loaded tip
+count went 12 → 9 → 12. Slots 2/4/6 held the shell while 0 reached the
+lower deck. Measured shell displacement during recovery and slip of
+planted tips were both 0 cm. **Backspace** restored the arena spectator.
+
+In isolated PIE at fixed 20 Hz and ×3, stand 9 took 5.40 game seconds
+and 10 swings, including the forced retry. The same approach worked
+without a ceiling and at 3 Hz ×1 and 90 Hz ×5. Removing just the lower
+deck moved the landing 36 cm forward. Widening the opening past reach
+instead brought slot 1 onto the ceiling 0.45 game seconds after the
+drop; the upper feet together peaked at 66.6% of body weight. With this
+wider opening and either no roof or `BeholderPierce=0.001`, motion
+stopped without deploying an upper leg.
+
+Shortened T (100 m, ×3) reached X=3060 at both 20 and 3 Hz, with 842
+swings and no sampled slip. Slot 0 caught the edge 24 cm forward.
+Both runs also crossed the 6.1 m gap, turned over the block and sheet,
+and traversed the high steps. Recordings, screenshot and build hashes:
+`Saved/Reflex_39c489f2eb82474b9210241979affcf3/`.
+
+## Movement speed on obstacles
+
+`Beholder_Gait_Demo → Details → Gait → Movement Speed Multiplier`
+requests a rate from **1 to 5** (default **3**, experimental **5**).
+The planner clamps the request to this range. The spawned stands copy
+the placed body's setting. **NumPad 1, 2, 3, 5** override it in Play;
+**NumPad 0** restores the body setting. Without a numeric keypad, use
+`beholder.MovementSpeedMultiplier 2` in the console (0 clears the override).
+The override is shared across stands and lasts for the editor session.
+The HUD shows the requested multiplier and measured speed in cm/s.
+
+Use **Ctrl+0–5** for the [speed presets](#play-controls). T defaults to 4 and retains
+the selection across navigation requests. Auto and 4 allow the full
+multiplier. Modes 1–3 use a fraction of the requested increase above
+1×, according to the selected cruise speed (30, 100 or 200 over 350).
+This also affects a climb where the local support gait is always
+cautious. A rate change takes effect on the next planned window;
+a committed crossing can span several steps.
+Game time, gate motion, ballistic falls, strikes and the driven roll on
+**R** run on their own clocks.
+
+On open ground the request enters the speed envelope before braking and
+corner limits. On a clear straight the planner can try a longer stride
+up to `TravelLimit` (at most 80 cm). On uneven terrain link and wrist
+rotation bound each interval separately. The planner tests the resulting
+acceleration and contact forces before accepting a faster interval.
+During a grip exchange a free wrist can slow near a fold. When the body
+moves with it, forward and backward passes reserve time to accelerate
+and brake. If the resulting loads fail, the planner tries a uniform
+period for the transfer instead. At low frame rates the rig
+still sees the curled foot, reopened claw and touchdown in order.
+
+### Carrying speed over low steps (riserC)
+
+Press **Ctrl+0**, then **2** for the three 4 cm treads. On a clear
+straight the planner first tries to lift and advance the foot together.
+It sweeps the lid and claws along that arc before accepting it. If a toe
+would catch the edge at touchdown, the planner tries backing the landing
+pattern up in 4 cm increments before taking a much shorter stride.
+The usual low-step limits (6 cm height change, available lift, joint
+rates, balance and full collision preflight) still apply.
+
+If the arc fails, the foot can still rise vertically, cross and descend.
+Auto uses cautious pace for that fallback. Turns, moving traffic, low
+ceilings, explicit braking and **Ctrl+1** keep the conservative stroke.
+High steps (**0**) use a separate planner.
+
+Isolated UE 5.9 PIE at the default 3× rate, game seconds. The crossing
+window measures the body from X=3110 to X=3780, including the leading
+and trailing feet. Total time also includes deployment and stopping.
+
+| Stand 2 | Crossing, keysC → riserC | Total, keysC → riserC |
+| --- | ---: | ---: |
+| Auto, fixed 20 Hz | 14.65 → 10.00 | 19.60 → 14.60 |
+| Pursuit, fixed 20 Hz | 15.60 → 11.20 | 20.10 → 15.55 |
+| Auto, fixed 90 Hz | 14.34 → 8.09 | 18.08 → 11.30 |
+
+All six runs loaded all three treads, with zero sampled slip. Auto
+stayed in fast gait during the crossing at both rates. Moving the treads
+by −9, +12 and +3 cm and changing their heights to 5, 6 and 3.5 cm in
+PIE exercised both fast and cautious gait (14.90 s total at 20 Hz).
+`tools/review_gait_stands.py` reports `crossingSeconds` and, for traces
+with active pace recorded, `crossingModes` during swings.
+
+The installed module also completed **2** in the main editor (76 swings,
+all three treads, fast gait throughout the crossing, zero sampled slip,
+12 loaded tips at the finish). This variable-rate run took 38.94 game
+seconds including setup, 23.62 s in the crossing window. Compare speeds
+only at matched frame rates. Stand **7** with a temporary shortened finish
+completed at fixed 20 and 3 Hz, including the transition to the wall.
+Reports: `Saved/Riser_9c7c2f5bc59c4566ac66f5cd9ffbad4e/summary.json`
+and `comparison.json`.
+
+### Comparing rates
+
+Use separate `StrideParity` copies with the same map, physics settings
+and fixed frame rate. For `tools/native-staging/check_walk_course.py`,
+set `tag` to a unique report name, `end_x=13660` and `multiplier` to
+1, 2, 3 or 5. Omit `multiplier` for a pre-feature baseline. The observer
+times the measured **T** run after the cancellation check through the first sample at or beyond
+X=13660, including deployment, planning waits, gate motion and recovery.
+The restart and arena return are verified separately. `times` contains
+first crossings in game seconds; numeric keys are forward centimetres
+from the start, not world X. `heldFrames` counts repeated non-swing
+cursors, not a CPU profile. Compare the same 206 m interval at fixed
+frequency: the minimum visible poses per step make a 3 Hz editor run
+a different workload. The green finish marker is much farther away.
+
+### Movement timing (tempoE, UE 5.9)
+
+Isolated PIE, fixed 20 Hz. Each stand starts from deployment. Times are
+game seconds; the multiplier is a request, not a guarantee of speedup.
+
+| Stand | Before (tumbleC) | Default (3×) | Primary swings, both runs |
+| --- | ---: | ---: | ---: |
+| 5 · 20 m straight | 26.95 | 25.45 | 156 |
+| 6 · Steps | 28.40 | 19.55 | 76 |
+| 7 · Wall, ceiling and return | 78.75 | 44.00 | 56 |
+| 8 · 6.1 m gap | 64.65 | 42.05 | 46 |
+| 9 · Tile loss and recovery | 24.80 | 12.50 | 21 |
+
+At 20 Hz, 156 separate swings need at least 23.4 s for three
+published poses each. The straight is already close to that limit.
+The larger savings come from timing each part of the swing rather
+than making the whole limb move at the rate of its slowest joint.
+All five default runs ended upright on twelve lower tips. Measured
+loaded-tip slip was zero; the largest sampled difference between
+the animated claw and the reported contact was 0.0022 cm.
+
+On **T**, start to road entry (96 m along X) took 394.65 s instead
+of 610.30 s. At 206 m the default request took 778.85 s instead of
+1,067.30 s (27.0% less time, 1.37× average forward speed). The count
+fell from 1,717 to 1,674 primary swings. The run included all 17
+events, with the lower legs folded for 440 cm across the gap.
+
+| T interval, seconds | tumbleC | 1× | 2× | 3× | 5× |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial straight | 27.05 | 27.00 | 25.85 | 25.55 | 25.20 |
+| Steps | 25.30 | 18.50 | 18.50 | 18.50 | 18.50 |
+| Wall and ceiling | 75.10 | 74.40 | 52.35 | 42.50 | 40.60 |
+| Gap | 61.10 | 55.75 | 42.45 | 41.00 | 40.75 |
+| Tile and recovery | 60.90 | 54.85 | 39.75 | 35.95 | 34.00 |
+| Thick block round trip | 101.75 | 100.75 | 62.05 | 57.35 | 54.50 |
+| Thin plate round trip | 79.30 | 78.55 | 53.25 | 49.50 | 46.90 |
+| Pull-ups and descent | 105.90 | 104.45 | 68.75 | 60.35 | 54.95 |
+| Connecting stretches | 73.90 | 70.85 | 64.60 | 63.95 | 63.60 |
+| Original obstacle road, first 110 m | 457.00 | 454.80 | 380.55 | 384.20 | 381.10 |
+| **Total** | **1067.30** | **1039.90** | **808.10** | **778.85** | **760.10** |
+
+These are single runs. Pace 4 persisted throughout all four tempoE
+runs; tumbleC switched to Auto after the straight. This accounts for
+part of the change even at 1×. The steps hit their cadence limit in
+pace 4. On the obstacle road, increasing the multiplier beyond 2×
+gave no consistent improvement. Across the four runs the largest
+sampled force residual was below 0.000001 body weights and no planted
+tip moved between consecutive samples.
+
+With a fixed 3× request, tapping **1**, **2**, **3** or **4** at
+the start of navigation on stand 8 gave 47.05, 44.50, 42.90 and
+42.10 s respectively. All four runs used 46 transfers and carried
+the folded lower legs from X=3160 to X=3600. On stand 6, selecting
+pace 1 versus 4 at the same 3× request took 69.70 versus 20.00 s
+(116 versus 72 transfers). One step candidate was refused in pace 1;
+both runs reached X=3840 without sampled backward motion or slip.
+
+At fixed 3 Hz, the
+shortened 100 m T run reached X=3060 in 1,118 s and stopped on twelve
+tips. Cases 12–26 covered the clockwise turn, a rotated starting
+stance, the inclusive 90° threshold, lost grips and blocked landings.
+Rendered 12–14 passed. The F round trip took 30.30 s, including a
+clockwise half-turn with 4/6 on the floor and 5/7 on the wall.
+The largest sampled displacement of a held claw bone during that turn
+was below 0.000004 cm.
+
+The 5× runs also passed stands 5–9, the 90° rotating step, a short
+ground-only crossing, mixed wall/ceiling supports and a collapsing
+bank. The separate roll and melee approach checks passed with the
+default setting. The first pace fixture tried to write a read-only
+instance property; the reported runs instead used game input and
+checked the navigator's selected pace.
+
+After installation in `Lvl_ThirdPerson`, **T** loaded all 33 actors.
+NumPad 1/2/3/5/0 changed the override and restored the 3× body default.
+The navigator reported 4 → Auto → 1 → 2 → 3 → 4. **C** switched
+camera twice. **F** completed in 34.25 game seconds, with hooks 5/7
+loaded 70 cm before the lip, 204 mid-turn observations, no measured
+slip on either pair, then twelve tips back on the floor. **Backspace**
+returned to the arena spectator. PIE ended with no dirty packages.
+The archive `Saved/Tempo_718c975151a846d7bae425162449dc77/` contains
+`summary.json`, the main and isolated reports, `Turn.png` and the
+previous DLL and Blueprint.
+
+## Shared stride on a supporting face
+
+`FPlan::Cruise` chooses a stride length and probes the next four tripods
+in the current support plane. The frame follows `FSample::Up()`, which can
+differ from both world vertical and shell +Z after a change of sockets.
+Only the tangential part of travel moves the desired footprint. The
+normal part changes the distance from the body to the material. `StrideOrder`
+orders actual loaded sockets by side and distance along the route. This
+also works when the front of the shell is the supporting side.
+
+On a level bank the pressure-polygon solver can run the telescoping wave.
+With hooked supports the planner tries to keep one row fixed, up to
+48 cm of deferred travel. That distance goes into the next probe, never
+into a translation of a loaded foot. `WalkTransfers` checks alternative
+lift orders over the whole cycle, as it does with mixed supports. During
+each reach the body advances and can sag under gravity. Force and moment
+balance use the world load `+Z + acceleration / 980`; a wall normal does
+not become gravity. Pressure, friction, grip strength, shaft limits,
+lid clearance and all three digits still constrain the accepted steps.
+
+Forecasts use the planned touchdown and held contacts, stop at a change
+of face, and are discarded on a change of command, pace, rate, traffic or
+support. When a translated footprint does not fit, the planner can shorten
+the step or refit the receiving lanes. Corners, rough terrain, mixed banks
+and outside-edge rotations have additional geometry and transfer rules.
+
+### Shared stride measurements (`uniteE`)
+
+Isolated UE 5.9 Play, fixed 20 Hz. Times are game seconds for the full
+round trip or to the indicated course checkpoint. Both builds used
+the same speed request within each row.
+
+| Route | Previous time → new | Foot swings |
+|---|---:|---:|
+| 7, wall → ceiling → floor, ×3 | 44.00 → 22.80 | 56 → 32 |
+| 7 with 120 cm ceiling excursion, ×3 | 83.20 → 33.65 | 92 → 42 |
+| T, shortened 100 m finish, ×5 | 378.65 → 357.70 | 899 → 875 |
+| T, 206 m checkpoint, ×3 | 778.85 → 749.20 | 1674 → 1640 |
+
+The first three comparisons use `sheetD`. The 206 m reference is
+`tempoE`, which also predates the new thin-plate transfer. Its wall
+section alone (28.4 m mark to floor return) took 42.50 s vs 21.05 s.
+On the extended 7, the shell moved more than 1 cm during all eight
+wall and ten ceiling swings on three tripods, compared with none
+before. Sampled planted-tip slip was zero. The 75° panel fixture
+approached on the ground, then returned 80 cm across the panel.
+
+Installed editor Play: T → C → C → 7 → Backspace. Stand 7 took
+44.24 game seconds at the editor's variable cadence (142 observations),
+with 32 swings and zero sampled slip. It returned to 12 floor tips,
+then unloaded to `SpectatorPawn`. See `comparison.json` and `summary.json`
+in `Saved/Unite_66fb0309c1b24810bb832e1bd942f235/`.
+
+## Inside corners: Max Step Angle
+
+Select **Beholder_Gait_Demo → Details → Gait → Max Step Angle**
+(`BP_BeholderEight.MaxStepAngle`, default **70°**) before Play. The
+temporary body copies the placed instance's setting when the stand
+starts. Press **3** for the round trip or **T** for section 3 of the
+continuous course. Changes to a running body apply to its next plan.
+
+The angle is the turn between the current and requested support
+normals: flat is 0°, a square corner is 90°, and an interior angle of
+110° gives a turn of 70°. The planner limits the setting to 0–90°.
+Through the threshold, including equality, it steps with the current
+feet. Above it, the HUD shows `Смена опор` and the body keeps its
+heading and attitude. Set 90° to watch the previous rotating step on
+the same wall. A switch does not bypass the material or clearance
+checks. A convex corner uses the same angle threshold but rotates
+the shell during the exchange; see [Edge transfers](#edge-transfers).
+
+`GaitFaceStride.inl` chooses four landing sites in a tangent frame.
+For each site it considers all eight sockets and their actual reach,
+including the receiving face's distance, departure angle and remaining
+extension. It assigns four distinct sockets together. New grips take
+load before retained feet change faces. If the next waypoint continues
+along the wall, the first pull starts with the old feet still planted.
+The unneeded legs close and retract to their own sockets. The next
+command uses the support normal independently of the shell's +Z.
+Every planned pose passes the existing balance, chain and sweep checks;
+an unsafe selected combination can stop the transfer. The assignment
+does not enumerate all possible collision-free trajectories.
+
+On the unmodified stand the loaded sets are **0/2/4/6** on the floor,
+**4/5/6/7** on the wall and **1/3/5/7** on the ceiling. Six legs share
+load during the exchange. Those numbers describe this orientation,
+not fixed wall and ceiling groups. The return reinstates the floor
+stance for the rest of the course.
+
+## Walking course (UE 5.9)
+
+Start Play in `Lvl_ThirdPerson` and press **T** in the game viewport
+(`beholder.Stand 11`). Press **T** again to restart, **C** to switch
+between tracking and free flight, **Ctrl+1–5** for speed, **Ctrl+0** for automatic
+pace, and **Backspace** (`beholder.Stand 0`) to return to the arena.
+The same body, eight limb chains, navigator and tracking camera stay on the
+course from deployment to the finish. **R** switches to rolling. **1–5**
+are still available as individual tests. **F** (`beholder.Stand 12`),
+**G** (`beholder.Stand 13`) and `beholder.Stand 14` isolate the outside corner,
+thin plate and pull-up respectively.
+Each includes the return journey.
+
+| HUD | Section | What to watch |
+| --- | --- | --- |
+| 1/13 | Speed | 20 m straight, starting in pace 4. |
+| 2/13 | Steps | Three 4 cm rises along the next 8.4 m. |
+| 3/13 | Wall and ceiling | Change supports, climb, hang from the ceiling and return to the floor. The wall and ceiling then lift clear of the path. |
+| 4/13 | Gap | Cross a 6.1 m break. In the middle only ceiling grips carry the body. |
+| 5/13 | Lost support | A loaded rear tile drops during four-foot support. The displaced foot finds the lower deck or the solid edge. |
+| 6/13 | Outside corner | Hook the side with 3 and 7; keep 2 and 6 on top until the shell has rotated 180°. |
+| 7/13 | Second corner | Continue down the 310 cm face and turn another 180° onto the underside. |
+| 8/13 | Return | Climb back over both convex edges. |
+| 9/13 | Thin plate | Reach under the 24 cm sheet and return without loading the end cap. |
+| 10/13 | Pull-up | Shift forward, bring the rear feet in and step up 105 cm. |
+| 11/13 | Second pull-up | Plan a new crossing for the next 75 cm rise. |
+| 12/13 | Descent | Step down 75 cm, then 105 cm, without bracing on either riser. |
+| 13/13 | Obstacle course | Walk onto the original road and follow its green finish marker. |
+
+`GaitStands.cpp` builds the approach at runtime. Each intermediate
+destination is issued after successful arrival with a valid stance.
+There is no new deployment between legs of the trip. The approach joins
+the road at its actual collision edge; the gap has no hidden floor. The
+tracking camera moves to the side for the climb and overhead grips,
+then swings around the back to look past the wall on the road.
+
+Edit `/Game/BeholderPrototype/Stands/Lvl_BeholderWalk` for the long road.
+It is a geometry sublevel, loaded only on demand. The `WalkingCourse`
+folder contains 33 actors: 27 surfaces used by the feet, four obstacles
+that change the gait, the road entry marker and the green finish. The surfaces
+include the original 20 km road, three cylinders and 13 spheres.
+`Beholder_Walk_Start` is the TargetPoint at (2660, 180, 1414.998) cm in the
+sublevel. **T** streams it at a Y offset of +8192 cm to clear the arena.
+The body starts 96 m before the marker at (−6940, 8372, 1414.998).
+Keep exactly one actor tagged `BeholderWalkStart` on the flat approach
+and one tagged `BeholderWalkFinish`. The latter is the final target.
+
+The four obstacles without foot contact are `BP_ObjectToSearch8` (shorter
+steps), `BP_ObjectToSearch6` (crouch), `bp+Pawn5` (step over) and
+`bp+Pawn6` (detour). The detached slab `BP_ObjectToSearch9`, the opposite
+wall `BP_ObjectToSearch7` and six unused spheres (`Sphere`, `Sphere5`,
+`Sphere6`, `Sphere9`, `Sphere12`, `Sphere14`) were removed. The remaining
+actors retain their original labels.
+
+The stand waits for level visibility before deploying a separate body.
+Both `Beholder_Navigator.Goal` and the arena controller's `DemoDestination`
+point to `CombatDummy_Manny`. The temporary
+camera, lights, body and navigator are destroyed on exit, and the level
+instance is unloaded. The map is in `AlwaysCookMaps` because it is
+referenced by package name rather than linked into the persistent level.
+
+Under a low ceiling the descending sockets can compress a **planted**
+shaft even when the airborne foot clears the ground. `Cycle` now checks
+the tapered sections of all four lower legs while crouching, before
+selecting a wave, an arch or a shorter step. The same live collision
+checks still apply to the chosen motion.
+
+On the descent from scattered supports a planted eye can come close to
+its socket. If the nominal fold intersects itself, `FitFolds` tries a
+different bow amplitude for the affected leg over the compressed part
+of its path. The socket, eye and foothold stay fixed for each pose.
+Each candidate must clear the tapered shafts of that leg throughout
+the interval, including the transitions into and out of it. The planner
+then recalculates timing and checks the route against the world and
+other legs.
+
+### Edge transfers
+
+`GaitEdges.inl` extends `FPlan`. `BeholderEdge` on a body-centre waypoint
+requires a transfer and uses the goal's +Z as the receiving normal. The
+same planner is available to nearby `BeholderSurface` and
+`BeholderAutoSurface` orders and local raised or lowered destinations.
+For example, place the shell 155 cm back from the lip and 105 cm above
+the floor. For a 105 cm high step put the goal 310 cm forward and 105 cm
+up from the shell. For a 90° outside turn it goes 260 cm forward and
+260 cm down, +Z pointing out of the wall. On a 24 cm sheet put it 234 cm
+directly below the shell with +Z pointing down. Give the solid collision
+components `BeholderPierce=3` to permit loaded hooks, including ones
+on the upper face. The stand numbers select geometry, not limb paths.
+
+**F, default 70°.** The planner groups the eight sockets by their actual
+direction relative to the lip and whether they carry load. On the +X
+stand, 4 and 6 first secure a grip near the lip if needed. The free
+front pair (5 and 7) then reaches around the edge while all four
+original feet are planted. Once the hooks take load, 0 and 2
+retract. Feet 4 and 6 keep their grip on top throughout the half-turn.
+Only after the shell is upside down do they move, one at a time, to the
+wall above the original two hooks. From the camera side, socket 6 goes
+from bottom right **through the bottom** to top left; socket 7 goes
+from top right to bottom left. The far pair is 4 and 5. **C** switches
+from the side view to free flight. On the return, 4 and 6 keep their
+wall grips while 0 and 2 catch the top and 5 and 7 retract. When 4 and
+6 have landed back on the floor, 0 and 2 step away from the lip while
+the shell is still near the edge. This puts the two rows on opposite
+sides of the centre for the next walking cycle.
+
+For a convex turn above `MaxStepAngle`, `TurnOver` rotates the shell
+and all eight sockets by the angle between the normals **plus 90°**
+about the edge axis (old normal × approach). At a square edge the
+shell turns 180° clockwise in the F camera: its former leading face points into the wall.
+Body +Z is now −Z and the support normal is +X. The next command reads
+the support normal separately.
+The motion is a planned rotation with checked contact forces and
+translational inertia. The planner bends each shaft between its moving
+socket and fixed grip, routing the elbow outside the lip when needed.
+For two consecutive turns the planner checks the distance to the next
+lip. When either leading grip is still more than 90 cm back, it steps
+down the intervening face before reaching around that lip. On returning
+to the floor, the first weight shift out of a short hooked stance can
+require more joint time than an ordinary arch. The planner stretches
+that cycle to fit the measured peak joint speed before clearance checks.
+
+At or below the threshold, `Wrap` retains the original walking feet
+and uses temporary hooks for the rotating step. The 310 cm block on T uses
+two separately visible turns in each direction. For a pull-up the
+ray hit on the vertical riser only locates the lip. All actual tripods
+are on one of the two horizontal faces.
+
+**High steps** (`beholder.Stand 14`, or T sections 10–12) try the four
+walking feet first in each direction. On ascent the body shifts forward
+before drawing the rear pair in. On descent the trailing pair takes a
+wider stance on the high bank. Each foot moves separately; the other
+three must balance the shell. A foot can pull only if it has established
+a grip on suitable material. If the proposed route fails reach, load
+or clearance checks before motion, the planner discards its landings
+and tries the assisted route with two upper grips. Both routes must
+pass preflight. There is no mid-swing switch to the other route.
+
+On `treadB` the T interval from 68.0 m to 80.4 m took 49.55 s and
+48 swings versus 60.70 s and 64 swings in `uniteE` (20 Hz, ×3).
+The shortened course crossed all four changes of height using only
+0/2/4/6 at both 20 and 3 Hz. Rendered stand 14 took 26.90 s; the
+installed editor took 43.67 s at variable cadence with no sampled
+slip. Cases 20/22/24 used 5/7 on the obstructed ascent and no upper
+feet on descent. Case 21 refused both routes before moving. Two earlier
+fixture runs failed to locate the studio marker before the first trial;
+`stair26` used the corrected position. Receipts and `stride.png`:
+`Saved/Tread_8f2d63371ba84e32842e068f1a7cef17/`.
+
+**G** (`beholder.Stand 13`) shows the thin plate from the same side
+as **F**. The two broad faces must belong to the same component and
+share a reachable free edge. The rim guides the wrists but never
+supports a foot. In this case the normals differ by 180°, so the
+same `TurnOver` rule gives 270° of clockwise shell rotation, in three
+quarter-turns. This puts the front sockets against the underside.
+The support normal is now down while the shell's +Z points along the
+plate. The return finds the rim along that axis and reverses the turn.
+
+On the +X demo, 5/7 reach under the edge while the centre is still
+29 cm back. After 0/2 retract, 4/6 remain planted above and 5/7
+below for the entire turn. Only then do 4/6 reach under, one at a
+time, in a wider lane than the hooks. 5/7 can now step farther under
+the plate. On the way back, 4/6 hold below and 0/2 catch the top.
+On T the plate ends in +Y, so the corresponding outgoing pairs are
+2/6 and 3/7. The planner picks them from the socket positions.
+
+The entire transfer is checked before the first lift. During execution
+the plan guards loaded tripods and outstanding landings, retiring a
+landing from the lookahead when it becomes a live hold. A broken hold
+immediately stops contributing force. The remaining feet can carry the
+body to the lost leg's next swing only if every intervening pose passes
+the load solve. If the remaining stance or a future landing fails,
+navigation stops. The transfer finishes with four walking feet deployed
+and the other eyes back at their sockets.
+
+These are local transitions. The initial and terminal stances should
+be 120–190 cm in from the lip and aligned across it (4 cm lateral
+tolerance). Opposite faces need a common component with an accessible
+end along a body axis. A thin plate is probed at 3–72 cm; a deep
+block at 240–380 cm needs space for four feet on the end. The height
+search for a pull-up is 32–155 cm. These are search bounds; actual
+reach, balance and swept clearance can rule out a move inside them.
+
+### Suspended walk (8 and T, section 4)
+
+`carryE`: before deploying under a nearby grippable roof the planner
+tries the ordinary terrain solver for a short breach with a far bank.
+Only a complete independent crossing is accepted. The 54 cm `short`
+fixture now uses 16 ground swings and no upper movements. On longer
+gaps the shell can advance during engagement and withdrawal, with
+stationary world contacts and the same swept, joint and load checks.
+The supported row can stay put for a second beat. If the next bank
+disappears, a lasting ceiling transfer is tried before a one-beat hook.
+Partial coverage, emergency recovery and turns can still require a
+stationary transfer. Lean weighting is bounded independently of the
+physical reaction forces.
+
+On the rendered +X stand 8, 46 swings vs 62, zero stationary swings
+vs 18, 65.45 vs 81.45 game seconds at fixed 20 Hz, and no sampled slip
+or returns within 15 cm of the last four releases. The installed run
+also advanced on all 46 swings, with 145 folded checks over 440 cm.
+Archive: `Saved/Carry_0c1499387d6b4b8188ce724badceb366/`.
+
+`thriftC`: `BeholderAssist` permits bracing but ordinary ground gait
+has priority on a continuous, safe bank. Mixed stances try holding
+one bank fixed (up to 65 cm from the proposed landing) and backtrack
+through lift orders within a 24-attempt budget. Assisted motion records
+four actual releases in component coordinates, shared across sockets.
+Within 15 cm the planner penalises reuse and tries offsets of ±18 cm;
+the preference resets on retargeting and does not forbid emergency reuse
+or short steps in the ordinary ground gait.
+
+The `floor` fixture covered 360 cm with no upper movement. Rendered 8
+used 62 swings vs 78 in rolesD, no sampled returns within 15 cm of the
+last four releases, and zero sampled slip. Main 8 folded the lower chains
+over 420 cm. Shortened T at 3 Hz included tile loss during an upper swing
+and recovery. Archive: `Saved/Thrift_7628d19e1ccc488f8e56fe581d3a5b48/`.
+
+`rolesD` scores candidate support sets by projected socket coverage,
+reach, bend, grip, retention and load. It prefers four distinct lanes,
+tries alternative lift orders and can add a stationary safety hook if
+the next three-foot support would fail. Up to twelve ranked sets are
+tried. Extra contacts during a handoff accept load before withdrawal.
+With partial coverage the planner can instead use the longitudinal
+bank search. With a split footprint, the planner also probes the trailing
+lanes for a real gap. The collapse, double-loss and impulse fixtures
+explicitly request `BeholderReserve`.
+
+Inside turns use the same socket cost and check the proposed four-foot
+stance before starting the transfer. Travel direction ranks the leading
+feet. The tilt uses the change from the loaded footprint so a wall's
+permanent offset does not count as a missing side. Outside-edge
+manoeuvres and moving decks retain specialised trajectory constraints.
+
+In the installed stand 8 run, the settled sets were 0/2/4/6 → 0/2/5/7 →
+1/3/5/7 → 1/3/4/6 → 0/2/4/6. Peak contact count was six tripods.
+All lower chains were folded across 420 cm (175 samples). The rendered
+run recorded 78 swings, no simultaneous swings and zero sampled slip.
+Shortened T at 3 Hz crossed the same span. Archive:
+`Saved/Roles_9b57e5bd386440f090390b04ffa60ec6/`.
+
+For the adjacent-wall test, prepend `gait_wall_turn_fixture.py` to
+`check_gait_stands.py` with `isolated=True`, `cases=[7]` and a fresh
+`output`. The fixture requests front → side → front → floor after the
+stand round trip. The wall sets were 4/5/6/7 → 2/3/6/7 → 4/5/6/7.
+
+Each lower foot searches for a reachable patch that fits all three
+digits. Without one it withdraws into its socket using the inside-corner
+transfer. It stays folded as the body moves. A new floor contact must
+pass the reach and grip checks before that foot extends again.
+
+When an upper foot steps with only ceiling supports remaining, the body
+leans away from the supported sockets. The planner weights their positions
+by vertical reaction plus a geometric contribution. It lowers and rotates
+the shell, solves the planted chains against their fixed world contacts
+and checks acceleration, load and clearance. This is a planned movement,
+not a free rigid-body simulation.
+
+Console settings for upcoming steps:
+
+| Command | Default | Meaning |
+| --- | ---: | --- |
+| `beholder.HangAngle` | 15 | Maximum lean in degrees |
+| `beholder.HangDrop` | 20 | Maximum drop in cm |
+| `beholder.HangAttack` | 0.25 | Requested lean time in seconds |
+| `beholder.HangRecovery` | 0.5 | Requested return time in seconds |
+
+The support distribution scales both maxima. Acceleration and joint
+speed limits can lengthen the requested times. Set both maxima to 0 to
+keep the shell level without changing which legs fold.
+
+In `hangD` the installed stand 8 crossed X=3300–3660 on the ceiling.
+All 586 suspended observations found all 41 points of each lower leg
+at its socket. Peak tilt was 2.77° and peak drop 3.69 cm. The rendered
+run checked lean direction for each of the four swinging legs. The
+extended stand 7 excursion and 3 Hz shortened T also passed.
+Archive: `Saved/Hang_b51d34c1855f4b9e97facf88ddcf1e54/`.
+
+### Checking the walking course
+
+The gap on **4** and **T** is 610 cm wide. The approach starts 130 cm
+before the lip and ends 160 cm beyond the far bank. On stand 8 the
+deck edges are at X=3130 and 3740; on T they are 3330 and 3940 cm
+from the course start. The optional response fixtures restore the old
+90 cm span in PIE before applying their own perturbations.
+
+In `gapB`, the main editor run of **8** covered 255 cm with only
+ceiling contacts. Slots 1, 3, 5 and 7 all stepped during this interval.
+At X=3900 the body rested on twelve floor tips. The rendered stand
+recorded 123 transfers and zero sampled slip. At 3 Hz **T** crossed
+the gap and completed the shortened course, including tile loss and
+recovery. See `Saved/Gap_ba5bbd6c4df64293a6a3fa398ef70a21/`.
+
+In an isolated `StrideParity` editor copy, run `tools/native-staging/check_walk_course.py`
+on `Lvl_ThirdPerson` with a unique output stem `tag` and `end_x=13660`
+(world cm). It cancels loading, checks the streamed actors, follows the
+same body through the thirteen sections, checks the active finish, walks
+past the obstacles, restarts, switches to R and returns
+to the arena. To check `StandComplete` on the continuous route without
+waiting for 20 km, pass `short_finish=True` and `end_x=3060`. Only that
+PIE copy of the finish is moved, 4 m past the join. In contrast,
+`check_gait_start.py` with `cases=['finish']` and a fresh
+`tag` instead starts the demo 4 m from the actual finish in PIE. This
+checks arrival without waiting for the long straight section.
+
+`tools/native-staging/check_edges.py` takes a fresh `tag` and `cases`
+in the isolated copy. Cases 12–14 exercise the three round trips.
+15 lowers the step to 75 cm, 16 thickens the sheet to 36 cm, 17 removes
+grip (expected refusal before movement), 18 uses automatic surface
+selection, 19 requests the opposite face of a 340 cm block directly,
+and 20 removes a loaded tile while the second upper hook is airborne.
+21 blocks the path of the shell and 23 blocks the eye as it rounds the
+sheet. 22 and 24 remove the support under one digit of the first upper
+hook, respectively while the second hook is airborne and after the
+first lift with a walking leg airborne. Cases 20, 22 and 24 obstruct the
+low weight shift to exercise the assisted fallback. Cases 14, 15 and 18
+verify the upper legs stay folded on both trips. 25 sets the threshold to 90°
+for the conventional rotating step. 26 rotates the starting shell
+by 90° about +Z to change which two sockets reach the wall first.
+Only 12–14 are stand IDs. In addition to digit positions, normals,
+forces, shell position and acceleration, the flip checks follow all
+eight physical roots, the twelve claw bones on the four pivot legs and
+the folded chains. `render=True` captures selected poses in a rendered host.
+
+### Thin plate verification (UE 5.9)
+
+At fixed 20 Hz `sheetD` took 43.40 s on the 24 cm plate and
+43.65 s on the 36 cm plate. The observer sampled 103 and 105 poses
+respectively during each rotation, verified the direction and both
+loaded pairs, and checked the 41 points of each retracted rear leg
+on the way out. No planted tip moved between samples. The largest
+displacement measured at the claw bones during either rotation was
+under 0.000005 cm. Both runs finished at the starting pose on twelve
+tips. The end cap carried no contacts.
+
+The rendered 24 cm run took 43.35 s versus 51.20 s for `tempoE`.
+Counting each foot entering the loaded set after deployment, the
+two 20 Hz traces recorded 18 and 36 landings respectively. The old
+case 23 obstacle, 65 cm beyond the lip and 101 cm off centre, missed
+the new inner lane. The same 5 cm cube on the new path (39 cm out,
+65 cm off centre) blocked the claw sweep of slot 5 at preflight;
+the body stayed at the start on twelve tips. Cases 12–26 include
+both plates and the separate outside corner at the 90° threshold.
+
+On the shortened 100 m T run at 20 Hz and 5×, the thin plate took
+40.30 s from arrival to return (246.20–286.50 s). The same body
+continued across the pull-ups to the temporary finish, recording all
+17 events and no sampled slip. The check tests the four feet on each
+arrival once, before the following command starts unloading a foot
+at the same shell position. Before the timing fix, `sheetC` also
+reached the temporary finish at 3 Hz and passed stands 5–9 and roll.
+
+The first installation (`sheetC`) completed **G** in the main editor
+but took 184.47 s. With the shell already turned, some transfers of
+4/6 took tens of seconds. At fixed 90 Hz the same build had not
+reached the underside stance after 75 s. `FrameBudget` smoothed the
+available time down below the next sample's joint-limited duration
+even after credit saturated. The edge path now allows the next
+preflighted sample when accumulated time covers it. It still subtracts
+the full duration, preserves contact and airborne boundaries and
+performs the live checks.
+
+At fixed 90 Hz `sheetD` completed in 43.07 s, with 466 samples per
+turn and no measured tip slip. In the main editor **G** completed
+in 56.16 game seconds with variable frame times. Each of the four
+post-turn transfers of 4/6 had a sampled airborne interval of 1.67 s.
+**Backspace** returned to the arena spectator; PIE stopped with no
+dirty packages. See `Saved/Sheet_aed2fdb06c3841ceb5ca0d84eda29918/`
+for `summary.json`, the main trace and the five rendered poses in
+`Sheet.png`. The first installation and its trace are archived under
+`Saved/Sheet_7b1b8f512a7847bca7d02a34e2679631/`.
+
+### Clockwise half-turn verification (tumbleC, UE 5.9)
+
+In the 20 Hz isolated **F** round trip, 5 and 7 had taken load with the
+shell centre at X=3085, **70 cm before** the lip. The camera looks from
++Y so +X is right. The observer checked the positions of all eight roots
+in body space; as the shell's up vector turned toward +X, the roots of
+4 and 6 passed more than 38 cm below the centre.
+
+| Phase | On top | On the wall |
+| --- | --- | --- |
+| First two hooks loaded | 0, 2, 4, 6 | 5, 7 |
+| Rear legs folded; shell turns clockwise | 4, 6 | 5, 7 |
+| Half-turn complete, before either edge foot lifts | 4, 6 | 5, 7 |
+| Descent | — | 4, 5, 6, 7 |
+| Return, rotating back | 0, 2 | 4, 6 |
+| Standing on the deck | 0, 2, 4, 6 | — |
+
+There were 124 intermediate tilt samples on the way down and 126 on
+the way back. Measured slip of continuously loaded tips was zero.
+The maximum displacement of a sampled claw bone on the four planted
+legs during the outward handoff was under 0.000004 cm. The whole trip
+took 52.65 game seconds. At 90° starting yaw the wall group changed to
+0, 1, 4, 5. A single command to the underside of a 340 cm block and
+the reverse command also succeeded (107.50 game seconds).
+
+All 15 isolated cases (12–26) passed, including the expected refusals
+for missing grip, a blocked shell and a blocked eye. At `MaxStepAngle=90°`
+the same corner used the conventional step on 0, 2, 4, 6. The checks
+also covered stands 5–9, rolling, 512 arch transitions and six load cases.
+
+At 3 Hz the shortened **T** run caught the +Y wall on 3 and 7 while 2
+and 6 held the deck. It reached the underside on 1, 3, 5, 7 and came
+back up with the floor contacts straddling the centre. The same body
+continued over the sheet and both steps to the temporary finish 4 m
+along the road. The separate tile loss and recovery happened earlier
+in this run, before the outside turns.
+
+The rendered round trips on 12–14 passed. `Turn.png` shows six side
+views of 12: the numbers follow the sockets, the matching rings mark
+the centroids of the three loaded tips. The camera follows the shell,
+so fixed world contacts move across the image. From frame 2 through
+frame 5, foot 6 stayed at (3121, −4112, 2495) and 7 at (3155, −4124,
+2427) cm, rounded to the nearest centimetre.
+
+After installation, **Play → F** completed the round trip in 62.89
+game seconds in the main editor. Both the edge pair (4, 6) and wall
+pair (5, 7) had zero sampled slip during the turn. All twelve floor
+tips were loaded again on return. **Backspace** restored the arena
+spectator. PIE ended with no dirty packages. Frames, source, previous
+DLL and `verified.json`: `Saved/Tumble_d0de7907f6bb417692848ee8729eca63/`.
+
+### Previous quarter-turn verification (pivotG, UE 5.9)
+
+In the rendered 20 Hz round trip on **F**, the leading pair took load
+at X=3077, **78 cm before** the edge at X=3155. The following sets are
+from the contact trace; each number identifies one physical leg with
+three loaded claws.
+
+| Phase on the outward trip | On top | On the wall |
+| --- | --- | --- |
+| Both early hooks planted | 0, 2, 4, 6 | 5, 7 |
+| Shell rotates past the lip | 0, 2 | 5, 7 |
+| Deeper hooks take load | 0, 2 | 1, 3, 5, 7 |
+| Wall stance | — | 1, 3, 5, 7 |
+
+The observer followed all eight roots in body space. Across the
+outward turn, the six loaded claw bones on 5 and 7 moved less than
+0.000001 cm in world space, with zero measured contact slip. At the
+wall all 41 points on each of 0, 2, 4 and 6 were at their sockets.
+The return restored the original four floor tripods at (3000, −4200,
+2600). `Flip.png` marks socket 7 in red and its grip in turquoise.
+The camera follows the shell, so the fixed grip moves across the image.
+
+All 15 isolated cases (12–26) passed, including the three expected
+refusals before movement. With a 90° starting yaw the early pair was
+1 and 5. With the threshold raised to 90° the original walking feet
+carried the body on the wall. A single order to the opposite side of
+a 340 cm block completed both turns and the return order reversed them.
+
+On the 3 Hz shortened **T** run, 3 and 7 caught the +Y face first.
+The observer saw both turns down the 310 cm block and both turns back,
+then the thin plate, pull-ups and 4 m of road to the temporary finish.
+The full straight was not part of that run.
+
+Stands 5–9, rolling, 512 arch transitions and six load cases passed.
+All 46 swings on stand 8 advanced the shell, with the lower feet folded
+for 440 cm. In the main editor **F** completed the round trip in 90.88
+game seconds. The observer counted 64 intermediate tilt samples on the
+outward turn and measured zero slip at the six early contacts.
+**Backspace** restored the arena spectator. PIE ended with no dirty
+packages. The source, previous DLL, checks, `verified.json` and
+`Flip.png` are in `Saved/Pivot_001c439d32e843ff9543bffff5b3806e/`.
+
+### Inside corner verification (phiB, UE 5.9)
+
+For a threshold comparison in an isolated PIE copy, set `isolated=True`,
+`cases=[7]` and a fresh `output` path. Run `gait_angle_fixture.py` before
+`check_gait_stands.py` in the same script, with `tilt=70.`, `heading=0.`
+and `phi=70.` or `69.`. Use `python tools/review_gait_stands.py <output>`
+to check the recorded support planes, physical slots, forces, moments
+and movement of continuously loaded claws.
+
+| Turn of normal | Max Step Angle | Observation |
+| --- | --- | --- |
+| 70° | 70° | Eight transfers there and back, only 0/2/4/6. |
+| 70° | 69° | Twelve transfers with a change of feet, upright shell. |
+| 75° at yaw 10° | 65° | Switched feet on the inclined plane and returned. |
+| 90° | 70° | At yaw 90° the wall set was 2/3/6/7; at yaw 180° it was 0/1/2/3. |
+| 90° | 90° | The shell turned with the four original feet all the way to the ceiling and back at 3 Hz. |
+| 105° | 70° | Transferred onto the overhang and returned upright. |
+
+In the rendered 20 Hz stand 7 run the shell climbed 80 cm and returned
+in 56 transfers. The first 20 cm pull took place with four floor tripods
+and two wall tripods. The observer compared 12,519 loaded digit samples
+to claw bone landmarks, allowing for the 0.8 cm penetration on gripping
+surfaces. Maximum error was 0.00142 cm and maximum sampled slip was 0 cm.
+A wall strength of 0.02 and a separate obstruction above the shell both
+stopped the move with all twelve floor tips still supporting the body.
+The untagged round trip with the wall rotated 8° succeeded. Rotating the
+same close wall 10° blocked slot 6 during **initial deployment**.
+
+In a separate run the ceiling goal was moved to X=2880, 120 cm away
+from the start in X. The shell rose 80 cm, traversed to the goal and
+returned via the ceiling and wall (92 transfers). At the recorded
+settled wall and ceiling positions, each of the four non-working
+limbs had all 41 local points at its socket. The return to the floor
+restored all four lower tripods.
+
+The continuous course reached X=13660.11 at 20 Hz (206 m, 1,778 primary
+swings). The 812 slots on the old road matched the previous order.
+The 3 Hz shortened finish and the separate last 4 m to the original
+finish passed. These checks do not cover the full 20 km straight.
+Stands 5–9, rolling, 512 arch transitions and six load cases passed.
+
+In the main editor, **T** loaded 33 actors, **C** switched to the
+spectator and back, and **7** completed the five support sets in
+order. The 1,795 stand samples captured the initial wall grip before
+lift and the six-leg push. **Backspace** unloaded the stand and restored
+the arena spectator. The editor ended PIE with no dirty packages.
+The only updated content asset was `BP_BeholderEight`. Receipts, the
+previous Blueprint and DLL, and `phi_sheet.png` are in
+`Saved/Phi_a4e5d49a888940959e8c62d83760bc3f/`.
+
+### Thirteen-section course verification (edgeG, UE 5.9)
+
+At fixed 20 Hz the same body reached X=13660.11 from X=−6940, **206 m**
+along the course axis. The observer recorded 1,778 primary swings,
+9–24 loaded tips and a maximum frame displacement of 8.46 cm. All
+eight slots swung in the edge section. All 812 swing slots after the
+join matched the previous obstacle course in order. The fixed 3 Hz run
+completed at the temporary finish X=3060. A separate 4 m approach
+reached the original finish at (2001457, 8372) with twelve loaded tips.
+The 20 km straight was not run end to end. Restart, unload, switching
+to R, stands 5–9, rolling, 512 arch transitions and six load cases passed.
+
+At 20 Hz with rendering, stands 12–14 returned to the original stance.
+On 14 the two upper hooks (5 and 7) took load on the upper deck while
+the shell was still at its starting position; 1 and 3 braced the return.
+All loaded normals pointed up on the pull-up and descent. The 3 Hz
+variants included the 36 cm sheet, direct double corner on the 340 cm
+block, 75 cm step, automatic selection, refused grip and lost rear tile.
+The maximum observed displacement of a continuously loaded tip was
+0 cm. Forces and moments were checked using the reported contact points,
+not measured from rendered mesh vertices.
+
+The shell and eye obstructions were refused in preflight with twelve
+tips still loaded. In both upper hook losses the other feet took the
+load, slot 5 unloaded and the round trip completed. An earlier 38 cm
+test tile also carried a **future** landing of slot 0. Removing that
+tile stopped the route; a control run confirmed both placements. The
+10 cm tile isolates loss of just the current grip. The planner does
+not search for a replacement path over missing future terrain.
+
+The first editor session ended before Play. The reopened editor loaded
+the verified DLL and retained the camera transform. In the main project,
+**T** loaded the 33 actors and began walking; **C** switched to free
+flight and back. All three stand commands then completed their round
+trips, each ending upright on twelve tips. **Backspace** restored the
+arena spectator. PIE ended with no dirty packages. Reports and the five
+rendered views are in `Saved/Edges_c6e4f38f0c2d4133b6f09d8bff7d0045/`.
+
+### Earlier six-section course verification (trailC, UE 5.9)
+
+The first joined prototype reached the recovery but tried to brace
+again at the deck-to-road seam. The overhead grip now ends beyond the
+last recovery placement, out of reach at the seam. `RequestNavigate`
+also resets `Pace`; the stand restores it after the request is accepted.
+In trailC the initial 4 returned to automatic pace for the steps.
+Since tempoE the selected pace continues across sections.
+
+At fixed 20 Hz, one body went from X=−3340 to X=13660.11 (170 m),
+with 1,390 observed primary swings, 9–24 loaded tips and a maximum
+inter-frame movement of 8.47 cm. The three pads, inversion, return,
+and overhead crossing were observed. Slot 0 lost its support while slot
+4 was airborne and replanted 10 cm lower after slot 4 landed.
+The original road section matched all 812 previous swing slots in order,
+including the 55 cm climb and 44 cm crouch. The rendered run reached
+X=4670.64. The body was visible beside `BP_ObjectToSearch8` at X=4530.
+Both runs restarted T, switched to R and returned to the arena.
+
+At fixed 3 Hz the shortened finish completed at X=3060 on twelve tips.
+The separate final 4 m reached the real finish at (2001457, 8372) on
+twelve tips. These runs did not traverse all 20 km. Stands 5–9, the
+steering roll, 512 arch transitions and six load cases passed.
+
+After the authorized camera save, the first editor session lost its
+bridge before Play. The reopened editor loaded the verified DLL and
+the saved camera transform. **T → C → C → Backspace** in the main
+project reached X=2807.18 on the road, unloaded the course, and restored
+`SpectatorPawn`. PIE ended with no dirty packages. Evidence and views:
+`Saved/Trail_550aeb2ffb5344d48774c27cbc463aad/`.
+
+### Road cleanup (before the continuous course)
+
+For the cleanup, two isolated runs at 20 Hz compared the original and
+trimmed maps from X=2660 to X=13660.11. All 812 swing starts matched
+in leg and body position. All 2,445 distinct loaded claw placements
+matched in position and supporting actor. The comparison uses events,
+not elapsed time: planning waits can vary. Disabling only the opposite
+wall left the 146 swings between X=3850 and X=4850 unchanged; disabling
+`BP_ObjectToSearch8` reduced that count to 83. The `edited` start fixture
+recreates the old 19-sphere layout only in its temporary PIE world.
+
+The rendered check reached X=4801.39, restarted the stand, switched
+to R and returned to the arena. At X=4530 the remaining near wall
+blocked the original tracking camera.
+The sphere, step and historical `edited` start checks passed. Only
+`Lvl_BeholderWalk.umap` changed in Content. Before and after maps,
+contact records and screenshots: `Saved/TrimWalk_96af59f5c9494b6b9abbf0fc853403ee/`.
+
+### Original transfer (before cleanup)
+
+In the isolated UE 5.9 copy, `laneE` walked from X=2660 to X=13660.11
+at a fixed 20 Hz. The observer recorded 812 swings with no consecutive
+repeat and 9 or 12 loaded tips per sample. The body climbed 55 cm,
+lowered 44 cm under the panel, went around the wall, and crossed the
+grades, cylinders, spheres and descent rails. On the descent slot 6
+used 75% of the original fold amplitude (samples 12349–13642).
+The rendered check followed the first 67 swings, restarted on a new
+level instance, switched to R and returned to the arena. A separate
+4 m approach reached (2001457, 180) with 12 loaded tips, both results
+2. These runs cover the obstacles and arrival, not all 20 km in one run.
+
+The same build passed 512 arch transitions, six load cases, the level,
+high, pipe, missing-ground and straight-road starts, the arena boundary
+stop, two melee hits with withdrawal, stands 5–9 and the steering roll
+with eight observers. After installation, the first main observer stopped
+before sending a key because it parsed the world path as JSON. After
+reopening the editor, `main_5d9327d3bbc74aa2806dfd9c40531538.json`
+recorded **T → C → C → Backspace**: 41 course actors, walking up the
+first block to X=3412.74 with 12 loaded tips, unload and return to the
+original `SpectatorPawn`. PIE ended with no dirty packages.
+
+Archive: `Saved/WalkCourse_9748d786264147bcb3c5690ba5634bc6/`.
+`before/` contains the 40 old external actor packages and the arena
+navigator. The only new Content file is the course map. The navigator
+was the only retained package that changed. The other 484 files,
+including `Lvl_ThirdPerson.umap`, matched the original hashes. On reload
+the 40 transferred actors matched the original meshes, materials and
+collision profiles, with maximum coordinate delta below 0.000001 cm.
+
 ## Rolling lane (UE 5.9)
 
 On `Lvl_ThirdPerson`, start **Play**, focus the game viewport and press
@@ -15,8 +1076,7 @@ On `Lvl_ThirdPerson`, start **Play**, focus the game viewport and press
 stand has a separate body and a level track with marks every 50 cm. **C**
 switches between following and free flight. **R** starts a fresh run;
 **Backspace** removes the stand and restores the previous view. The console
-equivalents are `beholder.Stand 10` and `beholder.Stand 0`. Stands 5–9 keep
-their original shortcuts.
+equivalents are `beholder.Stand 10` and `beholder.Stand 0`.
 
 On the 30 m lane the default steering request takes the body to one
 side of the centre stripe and back. Set `beholder.RollSteer -1` before **R**
@@ -159,9 +1219,8 @@ The placed `Beholder_Gait_Demo_Controller.DemoDestination` points to
 `CombatDummy_Manny`. Automatic approach and attack are paused by default.
 Set `beholder.MeleeDemo 1` before Play to enable them for the arena body;
 restore `beholder.MeleeDemo 0` before the next Play to return to the idle stance.
-The former `Beholder_Navigation_Goal` is an unused road fixture. To run
-the historical road in a test world, assign that fixture to the controller
-before deployment, as in `tools/native-staging/check_arena_gait.py`.
+`Beholder_Navigation_Goal` belongs to the [T stand](#walking-course-ue-59).
+The arena boundary fixture uses a temporary PIE marker instead.
 
 The demo binds the selected training dummy at deployment. A nearby approach
 searches for a complete ground route to a clear stance on a 220 cm radius
@@ -209,8 +1268,8 @@ hit; the full reset was verified in the isolated copy.
 
 ## Arena and training target (UE 5.9)
 
-The placed start is **(−470, 320, 134.998)**. The old green marker is almost
-20 km away and elevated relative to this floor. Outside the 800 cm local
+The placed start is **(−470, 320, 134.998)**. In the arena boundary test
+the temporary target is almost 20 km away and elevated relative to this floor. Outside the 800 cm local
 search range an untagged order uses the ground footprint regardless of
 that elevation. The narrower face search is a bypass only if the route
 actually changes supporting face. If both local exits are blocked, a
@@ -276,7 +1335,7 @@ at 1000 HP after a lethal head hit. The full wall run was isolated.
 ## Socket film and visible shaft (UE 5.9)
 
 Play and stands **5–9** use `GaitDrive::Track` to attach the effect to the
-road body and each temporary stand body independently. Use **8** to see
+road body and each temporary stand body independently. Use **4** to see
 the upper limbs deploy, brace and retract; **C** switches the camera.
 The effect is generated at runtime. It requires the `BeholderGaitMath`
 plugin and `/Game/BeholderPrototype/Materials/M_BeholderSocketFilm`.
@@ -367,8 +1426,8 @@ sampled lid-to-plane clearance. No new rendered FPS benchmark.
 
 ## Variable supports and recovery (v42f, UE 5.9)
 
-Play starts on the road at X=2660. **5–9** select the existing stands;
-**C** switches the camera and **Backspace** returns to the road. The
+In v42f Play started on the road at X=2660. **5–9** selected the existing stands;
+**C** switched the camera and **Backspace** returned to the road. The
 new disturbances below are isolated PIE fixtures, not extra key bindings.
 The standard editor settings and the saved level are not part of the update.
 
@@ -499,19 +1558,19 @@ sampled local plane clearance. PIE ended with no dirty packages.
 ## Autonomous gait and recovery (historical v41e, UE 5.9)
 
 The saved `Beholder_Gait_Demo` now starts at **(2660, 180, 1414.997904)**.
-Press Play for the road, **5–9** for the [interactive stands](#interactive-stands-v40f-ue-59),
+Press **Play → T** for the road, **1–5** for the [interactive stands](#interactive-stands-v40f-ue-59),
 **C** to switch cameras and **Backspace** to return. The X=3200 and X=8400
 starts below are historical comparisons in isolated copies.
 
 Use `RequestNavigate` as before. The ordinary road starts on four legs.
 On a level approach the navigator inspects the leading foothold lanes up
-to 168 cm ahead. Four consecutive missing samples 12 cm apart or separate
-movable tiles can trigger the upper quartet **without a goal tag**. This
-requires a pierceable ceiling at the centre and over all four upper sockets.
+to 168 cm ahead. Four consecutive missing samples 12 cm apart can trigger
+an overhead search **without a goal tag**. Separate movable pieces with a
+continuous walking surface no longer trigger that search on their own.
 The braced planner fits the eight tripods independently. When the lower
 footprint clears the hazard it can return to four-foot travel; release
-requires a balanced lower stance. `BeholderAssist` still requests the
-braced mode explicitly.
+requires a balanced lower stance. `BeholderAssist` allows assistance;
+`BeholderReserve` is for explicit reserve tests.
 
 For a raised target, the navigator looks for an endpoint with room for
 the whole footprint. It compares the stand-off distances to the nominal
@@ -627,24 +1686,24 @@ sustained**. Archive: `Saved/Response41_dc8202e7c0804a1990474d89b9d82d96/`.
 ## Interactive stands (v40f, UE 5.9)
 
 Start **Play** on `/Game/ThirdPerson/Lvl_ThirdPerson` and focus the game
-viewport. The placed demo starts its regular road route. In standalone
+viewport. The placed demo stays on the arena. In standalone
 PIE the top number row selects a temporary stand. Pressing the same
-number again starts a fresh run. The regular body continues in the
-background. No platform or extra actor is saved to the map.
+number again starts a fresh run. The platforms for these numbered
+stands exist only during Play.
 
 | Key | Demonstration |
 | --- | --- |
-| 5 | 20 m straight, initially requests pace 4. Try 1–4 or 0 (auto). The bottom readout shows measured speed. |
-| 6 | Three raised pads with alternating edges, 8.4 m of travel. |
-| 7 | Floor → wall → ceiling → wall → floor. Watch the shell rise 80 cm and roll back upright. |
-| 8 | A 90 cm gap. The four upper tripods grip the overhead beam, step with the lower feet and retract on the far deck. |
-| 9 | A rear plate drops while another leg swings. Look for 18 loaded tips, then the rear foot on a deck 10 cm lower. |
+| 1 | 20 m straight, defaults to pace 4. Try Ctrl+1–5 or Ctrl+0 (auto). The bottom readout shows measured speed. |
+| 2 | Three raised pads with alternating edges, 8.4 m of travel. |
+| 3 | Floor → wall → ceiling → wall → floor. Watch the shell rise 80 cm and the working sockets change. Set Max Step Angle to 90° for the original inversion. |
+| 4 | A 6.1 m gap. Grip the beam, walk on the ceiling alone, replant on the far deck and release the beam. |
+| 5 | A rear plate drops. Look for 12 loaded tips, then 9 while the displaced foot reaches a deck 10 cm lower, then 12 again. |
 | C | Switch between tracking and the free spectator at the stand. |
-| Backspace | Remove the temporary stand, restore the previous view and road HUD. |
+| Backspace | Remove the temporary stand and restore the arena view and HUD. |
 
 `beholder.Stand 5` through `beholder.Stand 9` and `beholder.Stand 0`
-are console equivalents for selecting and closing a stand. The 0 **key**
-selects automatic pace. The upper HUD counts loaded tips; it reports
+are console equivalents for selecting and closing these stands. See the
+[full key map](#play-controls). The upper HUD counts loaded tips; it reports
 game-frame cadence, which may be throttled in a background editor.
 
 For a lighter standalone run, double-click `tools/BeholderStands.cmd`
@@ -661,9 +1720,9 @@ after navigation has finished on the ceiling. In a corner, the shell
 rotates through the airborne phase while planted tripods keep their
 world transforms. On a wall the reach also carries part of the translation.
 
-`BeholderAssist` is an opt-in horizontal travel request from a deployed
-stance. It needs overhead material with positive `BeholderPierce` capacity
-at all four upper reach sites. `GaitBracing.inl` probes real footholds;
+`BeholderAssist` permits assisted horizontal travel from a deployed
+stance. Upper holds need material with positive `BeholderPierce` capacity
+at the selected reach sites. `GaitBracing.inl` probes real footholds;
 it has no stand coordinates. The internal order is lower 0/2/4/6 then
 upper 1/3/5/7. `ClawContacts` reports actual socket indices, with three
 forces per loaded foot. During braced travel the load solver includes
@@ -671,11 +1730,11 @@ planned linear acceleration. It checks force, moment and digit capacity
 again before accepting a stance. Retraction starts only after a check
 that the four lower feet alone can support the shell.
 
-For a single lost support during braced travel, the planner removes its
-reaction, holds the shell, finishes an airborne landing if necessary and
-searches around the lost patch for a replacement. All repair transitions
-must pass preflight. With insufficient reserve, a second loss or no
-reachable replacement, the motion stops. Ordinary four-foot walking
+With reserve already deployed, the planner removes the lost reactions,
+holds the shell, finishes an airborne landing if necessary and searches
+around the lost patches for replacements. All repair transitions must
+pass preflight. With insufficient reserve or no reachable replacement,
+the motion stops. Ordinary four-foot walking
 still refuses to balance on just two feet. These are kinematic and
 load-feasibility checks, not a rigid-body fall simulation.
 

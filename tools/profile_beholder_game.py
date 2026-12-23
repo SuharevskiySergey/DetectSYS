@@ -189,7 +189,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--csv", type=Path)
-    mode.add_argument("--keys", action="store_true", help="Simulate 1,2,3,4,0 after X=4700 in the standalone game.")
+    mode.add_argument("--keys", action="store_true", help="Simulate Ctrl+1,2,3,4,0 after X=4700 in the standalone game.")
     mode.add_argument("--nullrhi", action="store_true",
                       help="Run without rendering to isolate simulation cost. Not a visual FPS test.")
     parser.add_argument("--editor", type=Path, default=Path(

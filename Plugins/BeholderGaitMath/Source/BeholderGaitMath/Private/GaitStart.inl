@@ -44,7 +44,7 @@ bool FPlan::FindFoot(int K,FVector Ray,double Depth,FAnchor& Site,bool Initial) 
 // every sample, including the two sides of a contact change.
 bool FPlan::SettleClock()
 {
-    double Scale=1.;
+    double Scale=1./Tempo;
     for (int J=1;J<Route.Num();++J)
     {
         const auto& A=Route[J-1];
@@ -111,7 +111,7 @@ bool FPlan::LocalStep(FVector Travel,double Span)
     RequestedPace=IndexOf(Owner.Get(),"Pace");
     Flow=true;
     Route.Reserve(545);
-    return Build(.72) && SettleClock();
+    return Build(.72) && (Tempo>1. || SettleClock());
 }
 
 // Only replace an unexecuted window. The ordinary world preflight runs

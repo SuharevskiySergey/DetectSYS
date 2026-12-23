@@ -1,0 +1,348 @@
+"""StrideParity: T route, restart, stand switching and unload in one PIE.
+
+Supply tag and end_x. Optional short_finish places the real goal just
+past the join in the first PIE run to exercise arrival and StandComplete.
+Optional multiplier sets the movement rate in this isolated editor only.
+"""
+import json
+import time
+import traceback
+from pathlib import Path
+
+import unreal as u
+
+home = Path(__file__).parent
+assert (home/'StrideParity.uproject').is_file()
+level = u.get_editor_subsystem(u.LevelEditorSubsystem)
+editor = u.get_editor_subsystem(u.UnrealEditorSubsystem)
+assert editor.get_editor_world().get_name() == 'Lvl_ThirdPerson'
+assert not level.is_in_play_in_editor() and not editor.get_game_world()
+course = ({'Cylinder', 'Cylinder2', 'Cylinder3', 'Beholder_Navigation_Goal', 'Beholder_Walk_Start'}
+          | {'Sphere'+str(i) for i in (2, 3, 4, 7, 8, 10, 11, 13, 15, 16, 17, 18, 19)}
+          | {'bp+Pawn'+str(i) for i in range(4, 16)}
+          | {'BP_ObjectToSearch5', 'BP_ObjectToSearch6', 'BP_ObjectToSearch8'})
+report = dict(runs=[], samples=[])
+arrival = globals().get('short_finish', False)
+phase = 'boot'
+deadline = time.monotonic()+900
+
+
+def fixtures(w):
+    return [a for a in u.GameplayStatics.get_all_actors_of_class(w, u.Actor) if a.get_actor_label() in course]
+
+
+def stand(w, number, state):
+    global phase, since
+    phase = state
+    since = u.GameplayStatics.get_time_seconds(w)
+    u.SystemLibrary.execute_console_command(w, 'beholder.Stand '+str(number))
+
+
+def tick(dt):
+    global phase, body, nav, arena, ctrl, original, target, last, slot, join, previous, camera, goal, planted, tile
+    try:
+        w = editor.get_game_world()
+        if phase == 'exit':
+            if w or level.is_in_play_in_editor():
+                return
+            report['finalPIE'] = False
+            (home/(tag+'.json')).write_text(json.dumps(report))
+            u.unregister_slate_post_tick_callback(handle)
+            u.EditorPythonScripting.set_keep_python_script_alive(False)
+            return
+        assert time.monotonic() < deadline, phase
+        if phase == 'boot':
+            phase = 'arena'
+            level.editor_request_begin_play()
+            return
+        if not w or not u.GameplayStatics.get_game_state(w):
+            assert phase == 'arena'
+            return
+        pc = u.GameplayStatics.get_player_controller(w, 0)
+        now = u.GameplayStatics.get_time_seconds(w)
+        tagged = u.GameplayStatics.get_all_actors_with_tag
+        if phase == 'arena':
+            assert now < 60
+            if now < .5:
+                return
+            actors = {a.get_actor_label(): a for a in u.GameplayStatics.get_all_actors_of_class(w, u.Actor)}
+            assert not (actors.keys() & course)
+            ctrl = actors['Beholder_Gait_Demo_Controller']
+            if ctrl.get_editor_property('DemoResult') != 2:
+                return
+            target = actors['CombatDummy_Manny']
+            arena = actors['Beholder_Gait_Demo']
+            original = pc.get_view_target()
+            report['arena'] = arena.get_actor_location().to_tuple()
+            if 'multiplier' in globals():
+                assert 1 <= multiplier <= 5
+                u.SystemLibrary.execute_console_command(w, 'beholder.MovementSpeedMultiplier '+str(multiplier))
+                assert u.SystemLibrary.get_console_variable_float_value('beholder.MovementSpeedMultiplier') == multiplier
+                report['multiplier'] = multiplier
+            stand(w, 11, 'cancel')
+            return
+        assert ctrl.get_editor_property('DemoDestination') == target and arena.get_editor_property('StanceValid')
+        assert (arena.get_actor_location()-u.Vector(*report['arena'])).length() < .001
+        if phase == 'cancel':
+            stand(w, 0, 'cancelled')
+            return
+        if phase != 'walk':
+            assert now-since < 35, phase
+        if phase in ('cancelled', 'back'):
+            if now-since < 1. or tagged(w, 'BeholderStand') or fixtures(w):
+                return
+            assert pc.get_view_target() == original
+            if phase == 'cancelled':
+                stand(w, 11, 'load')
+                return
+            report['passed'] = True
+        elif phase == 'load':
+            hosts = tagged(w, 'BeholderWalkStand')
+            if not hosts or now-since < .45:
+                return
+            body, = hosts
+            nav, = [a for a in tagged(w, 'BeholderStand') if a != body]
+            goal, = tagged(w, 'BeholderWalkFinish')
+            start, = tagged(w, 'BeholderWalkStart')
+            assert start.get_level() == goal.get_level() != arena.get_level()
+            # Count unexpected props too, even if their labels aren't in the inventory.
+            built = [a for a in u.GameplayStatics.get_all_actors_of_class(w, u.Actor)
+                     if a.get_level() == goal.get_level() and
+                     (a == start or a.get_components_by_class(u.StaticMeshComponent))]
+            assert len(built) == len(course) and {a.get_actor_label() for a in built} == course
+            join = start.get_actor_location()
+            assert (goal.get_actor_location()-u.Vector(2001457, 8372, 1310.5)).length() < .001
+            assert (join-u.Vector(2660, 8372, 1414.99790394961)).length() < .001
+            previous = body.get_actor_location()
+            assert (previous-join+u.Vector(9600, 0, 0)).length() < .01
+            tile, = [a for a in u.GameplayStatics.get_all_actors_of_class(w,u.StaticMeshActor)
+                     if (a.get_actor_location()-previous-u.Vector(4360,-135,-110)).length() < .01]
+            if arrival and not report['runs']:
+                target_pos = goal.get_actor_location()
+                target_pos.x = end_x
+                assert 'UEDPIE_' in goal.get_path_name() and join.x < end_x < 3300
+                goal.static_mesh_component.set_mobility(u.ComponentMobility.MOVABLE)
+                goal.set_actor_location(target_pos, False, False)
+                assert (goal.get_actor_location()-target_pos).length() < .001
+            camera = pc.get_view_target()
+            assert camera.get_class().get_name() == 'CameraActor'
+            planted = {}
+            report['runs'].append(dict(actors=len(built), level=goal.get_path_name(), swings=0,
+                                       begun=since, times={}, maxSlip=0.,
+                                       start=previous.to_tuple(), maxDelta=0., events=[], pads=[]))
+            slot, last, phase = -1, -1., 'walk'
+            return
+        elif phase == 'walk':
+            p = body.get_actor_location()
+            run = report['runs'][-1]
+            run['pos'] = p.to_tuple()
+            assert list(tagged(w, 'BeholderWalkStand')) == [body] and pc.get_view_target() == camera
+            assert nav in tagged(w, 'BeholderStand')
+            run['maxDelta'] = max(run['maxDelta'], (p-previous).length())
+            previous = p
+            assert run['maxDelta'] < 55., run
+            assert not body.actor_has_tag('StandFailed'), p
+            completed = body.actor_has_tag('StandComplete')
+            check_arrival = arrival and len(report['runs']) == 1
+            assert not completed or check_arrival, p
+            assert now-since < 1800.
+            if not nav.get_editor_property('Active') and not run['swings']:
+                assert now-since < 45
+                return
+            ids, tips, normals, forces = u.BeholderGaitMathLibrary.claw_contacts(body)
+            _, _, _, moving, cursor = u.BeholderGaitMathLibrary.surface_contacts(body)
+            assert body.get_editor_property('StanceValid') and len(ids) >= 9, (p, len(ids))
+            if 'multiplier' in globals():
+                pace = nav.get_editor_property('Pace')
+                rate = body.get_editor_property('MovementSpeedMultiplier')
+                assert pace == 4 and rate == 3., (pace, rate, p)
+                run.setdefault('pace', pace)
+                run.setdefault('bodyRate', rate)
+            if moving < 0 and cursor == run.get('cursor') and slot < 0:
+                run['heldFrames'] = run.get('heldFrames', 0)+1
+            run['cursor'] = cursor
+            acceleration = u.BeholderGaitMathLibrary.drive_acceleration(body)
+            load = u.Vector(0, 0, 1)+acceleration/980.
+            error = (sum(forces, u.Vector())-load).length()
+            run['forceError'] = max(run.get('forceError', 0.), error)
+            assert error < .00002, (error, p, moving)
+            current = {}
+            for k,t in zip(ids,tips):
+                digit = len(current.setdefault(k, []))
+                if k in planted:
+                    run['maxSlip'] = max(run['maxSlip'], (t-planted[k][digit]).length())
+                current[k].append(t)
+            assert all(len(group) == 3 for group in current.values()) and run['maxSlip'] < .01
+            planted = current
+            x = p.x-run['start'][0]
+            up = body.get_actor_up_vector().z
+            events = run['events']
+            for mark in (2000,2840,3200,4100,4900,5300,6100,6800,8040,9600,11100,13700,17440,20100):
+                if x >= mark-.01:
+                    run['times'].setdefault(str(mark), round(now-since, 3))
+
+            def event(name):
+                if name not in events:
+                    events.append(name)
+                    run['times'][name] = round(now-since, 3)
+
+            if x < 2000 and nav.get_editor_property('ActivePace') == 4:
+                event('speed')
+            if 2000 < x < 2840:
+                for tip in tips:
+                    for i in range(3):
+                        if abs(tip.x-run['start'][0]-2300-i*145) < 51 and abs(tip.z-join.z+101) < .1:
+                            if i not in run['pads']:
+                                run['pads'].append(i)
+            if 2820 < x < 2850:
+                # The shell stays upright. Test the supporting plane and
+                # the physical sockets actually carrying load instead.
+                assert up > (.9659 if moving >= 0 else .999)
+                if len(ids) == 12 and all(n.x < -.999 for n in normals):
+                    assert set(ids) == {4, 5, 6, 7}
+                    event('wall')
+                if len(ids) == 12 and all(n.z < -.999 for n in normals):
+                    assert set(ids) == {1, 3, 5, 7}
+                    event('ceiling')
+                if 'ceiling' in events and len(ids) == 12 and all(n.z > .999 for n in normals):
+                    assert set(ids) == {0, 2, 4, 6}
+                    event('floor')
+            if 3200 < x < 4100:
+                assert all(abs(t.x-run['start'][0]-3635) >= 304.99 for t in tips if t.z < join.z)
+                if 3330 < x < 3940 and all(n.z < -.999 for n in normals):
+                    assert set(ids) <= {1, 3, 5, 7}
+                    if moving < 0 or moving % 2:
+                        for i in (0, 2, 4, 6):
+                            driver = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor')
+                            points = driver.get_editor_property('Leg7ZLeg').get_editor_property('Points')
+                            assert len(points) == 41 and all(pt == u.Vector() for pt in points)
+                        run.setdefault('hanging', [x, x])[1] = x
+                        run['minUp'] = min(run.get('minUp', 1.), up)
+                        if x-run['hanging'][0] > 200. and run['minUp'] < .9999:
+                            event('gap')
+            if 4180 < x < 4600:
+                assert set(ids) <= {0,2,4,6} and all(i%2 == 0 for i in u.BeholderGaitMathLibrary.swing_slots(body))
+            if 4400 < x < 4540 and tile.get_actor_enable_collision() and any(i == 0 and abs(t.z-join.z+105) < .1
+                                      and 4300 < t.x-run['start'][0] < 4420 and t.y < join.y
+                                      for i,t in zip(ids,tips)):
+                run['onTile'] = x
+            if ('loss' not in events and 'onTile' in run and 4480 < x < 4540
+                    and not tile.get_actor_enable_collision() and moving == 0 and set(ids) == {2,4,6}):
+                run['hold'] = p.to_tuple()
+                event('loss')
+            if 'loss' in events and 'replant' not in events and 0 in current:
+                assert (p-u.Vector(*run['hold'])).length() < .001 and len(ids)==12
+                # Depending on the incoming stride, either a lower deck
+                # or the solid edge ahead may be the closest full tripod.
+                run['caught'] = [t.to_tuple() for t in current[0]]
+                for t in current[0]:
+                    inside = 4300 < t.x-run['start'][0] < 4420 and t.y < join.y
+                    assert abs(t.z-join.z+(115 if inside else 105)) < .1
+                event('replant')
+            if abs(x-5300) < 2.:
+                if 'side' not in events and {i for i,n in zip(ids,normals) if n.y > .999} == {3,7} and len(ids) == 18:
+                    assert p.y < join.y+155 and up > .999
+                    run['sideGrip'] = p.y-join.y
+                if 'side' not in events and -.99 < up < .99:
+                    assert {i for i,n in zip(ids,normals) if n.z > .999} == {2,6}
+                    assert {i for i,n in zip(ids,normals) if n.y > .999} == {3,7}
+                    assert body.get_actor_up_vector().y > 0.
+                    run['pivot'] = True
+                if (up < -.999 and set(ids) == {2,3,6,7}
+                        and all(n.y > .999 for n in normals)):
+                    assert 'sideGrip' in run and run['pivot']
+                    event('side_return' if 'thick' in events else 'side')
+                if up > .999 and p.z < join.z-519:
+                    assert set(ids) == {1,3,5,7} and all(n.z < -.999 for n in normals)
+                    event('thick')
+                if ('thick' in events and 'thick_return' not in events and up > .999
+                        and p.z > join.z-.1 and len(ids) == 12
+                        and {i for i,t in zip(ids,tips) if t.y < p.y} == {0,4}):
+                    assert set(ids) == {0,2,4,6} and all(n.z > .999 for n in normals)
+                    assert all(t.y < p.y if k in (0,4) else t.y > p.y for k,t in zip(ids,tips))
+                    event('thick_return')
+            if abs(x-6100) < 2.:
+                assert all(abs(n.z) > .999 for n in normals)
+                top = {k for k,n in zip(ids,normals) if n.z > .999}
+                bottom = {k for k,n in zip(ids,normals) if n.z < -.999}
+                if 'thin' not in events and len(top)==4 and bottom=={3,7}:
+                    assert p.y < join.y+155 and up > .999
+                    run['sheetGrip'] = p.y-join.y
+                if 'thin' not in events and up < -.999:
+                    assert top == {2,6} and bottom == {3,7} and 'sheetGrip' in run
+                    run['sheetPivot'] = True
+                # Check each arrival once. The next transfer starts
+                # unloading a foot before the shell leaves that position.
+                if 'thin' not in events and p.z < join.z-233.99 and abs(p.y-join.y)<.1:
+                    assert bottom == {2,3,6,7} and not top and run['sheetPivot']
+                    assert body.get_actor_up_vector().y < -.999
+                    event('thin')
+                if ('thin' in events and 'thin_return' not in events and
+                        up > .999 and p.z > join.z-.1 and abs(p.y-join.y)<.1):
+                    assert top == {0,2,4,6} and not bottom
+                    event('thin_return')
+            if 6799 < x < 8041:
+                assert all(n.z > .999 for n in normals)
+                assert set(ids) <= {0,2,4,6} and (moving < 0 or moving % 2 == 0), (x, moving, ids)
+                # Observe both straddled stances on ascent and descent.
+                low = min(t.z for t in tips)
+                high = max(t.z for t in tips)
+                if high-low > 70:
+                    bank = min(3, max(0, int((x-6800)/310)))
+                    assert abs(high-low-(105 if bank in (0,3) else 75)) < .1
+                    if bank not in run.setdefault('steps', []):
+                        run['steps'].append(bank)
+                if x < 6955 and high > join.z-.1:
+                    event('pull')
+                if p.z > join.z+179.9:
+                    event('summit')
+                if 'summit' in events and p.z < join.z+.1:
+                    event('down')
+            if nav.get_editor_property('CommandGoal') == goal:
+                event('road')
+            if p.x > join.x+2.:
+                assert nav.get_editor_property('CommandGoal') == goal
+            if moving != slot and moving >= 0:
+                run['swings'] += 1
+            if now-last > .5 or moving != slot:
+                report['samples'].append([len(report['runs']), round(now, 2), *p.to_tuple(), moving, len(ids)])
+                last = now
+            slot = moving
+            if check_arrival:
+                if not completed:
+                    return
+                assert abs(p.x-end_x) < .11 and abs(p.y-join.y) < .11
+                assert len(ids) == 12 and nav.get_editor_property('Result') == 2
+                run['completed'] = True
+            elif p.x < (end_x if len(report['runs']) == 1 else run['start'][0]+60.):
+                return
+            assert len(tips) >= 9 and run['swings'] > 0 and body.get_editor_property('StanceValid')
+            run['elapsed'] = round(now-since, 3)
+            run['meanForwardCmPerSec'] = round(x/(now-since), 3)
+            if len(report['runs']) == 1:
+                if end_x > join.x:
+                    assert events == ['speed', 'wall', 'ceiling', 'floor', 'gap', 'loss', 'replant',
+                                      'side', 'thick', 'side_return', 'thick_return', 'thin', 'thin_return',
+                                      'pull', 'summit', 'down', 'road'], events
+                    assert run['pads'] == [0, 1, 2]
+                    assert run['steps'] == [0, 1, 2, 3]
+                stand(w, 11, 'load')
+            else:
+                stand(w, 10, 'roll')
+            return
+        elif phase == 'roll':
+            if now-since < 1 or not tagged(w, 'BeholderRollStand') or fixtures(w):
+                return
+            assert not tagged(w, 'BeholderWalkStand')
+            assert pc.get_view_target().get_class().get_name() == 'CameraActor'
+            stand(w, 0, 'back')
+            return
+    except Exception:
+        report['error'] = traceback.format_exc()
+    phase = 'exit'
+    if level.is_in_play_in_editor():
+        level.editor_request_end_play()
+
+
+u.EditorPythonScripting.set_keep_python_script_alive(True)
+handle = u.register_slate_post_tick_callback(tick)

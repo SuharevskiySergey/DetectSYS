@@ -8,15 +8,16 @@ bool UBeholderGaitMathLibrary::BalanceSurfaceContacts(FVector Center, const TArr
 }
 
 bool GaitSurface::ResolveLoads(FVector Center,const TArray<FVector>& Contacts,
-    const TArray<FVector>& Normals,const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions)
+    const TArray<FVector>& Normals,const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions,FVector TargetMoment)
 {
     Reactions.Reset();
     const int N=Contacts.Num();
-    if (Center.ContainsNaN() || N<3 || N>8 || Normals.Num()!=N || Grip.Num()!=N) return false;
+    if (Center.ContainsNaN() || Load.ContainsNaN() || TargetMoment.ContainsNaN() ||
+        N<3 || N>8 || Normals.Num()!=N || Grip.Num()!=N) return false;
     // Each column block maps one contact reaction to (force, moment about
     // the shell). Scale the lever arms in metres for conditioning.
     FVector Rows[6][8];
-    double Rhs[6]={Load.X,Load.Y,Load.Z,0,0,0};
+    double Rhs[6]={Load.X,Load.Y,Load.Z,.01*TargetMoment.X,.01*TargetMoment.Y,.01*TargetMoment.Z};
     const FVector Axis[]={FVector::ForwardVector,FVector::RightVector,FVector::UpVector};
     for (int I=0; I<N; ++I)
     {
@@ -57,7 +58,7 @@ bool GaitSurface::ResolveLoads(FVector Center,const TArray<FVector>& Contacts,
             for (int I=0; I<N; ++I) D-=Rows[J][I]|F[I];
             for (int I=0; I<N; ++I) F[I]+=Rows[J][I]*D;
         }
-        FVector Net=-Load, Moment=FVector::ZeroVector;
+        FVector Net=-Load, Moment=-TargetMoment;
         for (int I=0; I<N; ++I)
         {
             if (Grip[I]>0)

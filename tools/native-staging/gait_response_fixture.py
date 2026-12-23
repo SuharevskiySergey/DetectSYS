@@ -11,7 +11,21 @@ def prepare_fixture(world, host, n, record):
     plates = [a for a in u.GameplayStatics.get_all_actors_of_class(world, u.StaticMeshActor)
               if (a.get_actor_location()-origin).length()<1200 and a.get_actor_enable_collision()
               and a.static_mesh_component.get_collision_enabled()!=u.CollisionEnabled.NO_COLLISION]
+    if n == 8:
+        if 'layout' not in globals():
+            goal.set_editor_property('tags', ['BeholderReserve'])
+        # Keep the original short span for the single-brace and impulse fixtures.
+        far, = [a for a in plates if a.get_actor_location()==origin+u.Vector(935,0,-115)]
+        roof, = [a for a in plates if a.get_actor_location()==origin+u.Vector(450,0,142)]
+        far.set_actor_location(origin+u.Vector(415,0,-115),False,True)
+        roof.set_actor_location(origin+u.Vector(180,0,142),False,True)
+        roof.set_actor_scale3d(u.Vector(9.7,4.6,.2))
+        goal.set_actor_location(origin+u.Vector(360,0,0),False,True)
+        record.update(far=3220,finish=3360)
     if n == 9:
+        # This distinct stress case removes TWO supports with a third
+        # airborne; it explicitly requests reserve before the injection.
+        goal.set_editor_property('tags', ['BeholderAssist','BeholderReserve'])
         tile, = [a for a in plates if a.get_actor_location()==origin+u.Vector(-120,135,-115)]
         lower, = [a for a in plates if a.get_actor_location()==origin+u.Vector(-120,-135,-125)]
         lower.set_actor_scale3d(u.Vector(1.2,5.4,.2))

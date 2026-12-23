@@ -20,7 +20,19 @@ def prepare_fixture(world, host, n, record):
         return actor
 
     if n == 8:
+        if layout in ('collapse', 'impact'):
+            # These fixtures inject a shock or remove every floor contact.
+            goal.set_editor_property('tags', ['BeholderReserve'])
         roof, = [a for a in actors if a.get_actor_location()==origin+u.Vector(180,0,142)]
+        if layout == 'floor':
+            # Fully walkable ground under a grippable roof, even with
+            # assistance enabled. No overhead motion should be necessary.
+            bank, = [a for a in actors if a.get_actor_location()==origin+u.Vector(-85,0,-115)]
+            far, = [a for a in actors if a.get_actor_location()==origin+u.Vector(415,0,-115)]
+            far.set_actor_enable_collision(False)
+            bank.set_actor_scale3d(u.Vector(14,5.4,.2))
+            goal.set_editor_property('tags', ['BeholderAssist'])
+            record.pop('far')
         if layout=='short':
             far, = [a for a in actors if a.get_actor_location()==origin+u.Vector(415,0,-115)]
             far.set_actor_location(origin+u.Vector(379,0,-115),False,True)

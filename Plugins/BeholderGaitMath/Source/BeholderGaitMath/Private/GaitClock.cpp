@@ -152,7 +152,7 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
         bool Finished=false;
 #if !UE_BUILD_SHIPPING
         // Optional standalone profile: exercise the same player-input path
-        // as the number row after passing the road's constriction.
+        // as Ctrl + number row after passing the road's constriction.
         static const bool Keys=FParse::Param(FCommandLine::Get(),TEXT("BeholderProfileKeys"));
         if (Keys && Pos.X>=4700.)
         {
@@ -165,6 +165,7 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
             if (PC && Requested!=Pressed)
             {
                 if (Pressed>=0) PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[Pressed],IE_Released,0.f));
+                else PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftControl,IE_Pressed,1.f));
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[Requested],IE_Pressed,1.f));
                 Pressed=Requested;
             }
@@ -176,7 +177,11 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
                 FScreenshotRequest::RequestScreenshot(TEXT("BeholderDriveHUD"),true,true);
             }
             Finished=Elapsed>=(Capture ? 24.5 : 24.);
-            if (Finished && PC) PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[4],IE_Released,0.f));
+            if (Finished && PC)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Sequence[4],IE_Released,0.f));
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftControl,IE_Released,0.f));
+            }
         }
 #endif
         if (Finished || (Host && (Result<0 || Result==2)) || World->GetTimeSeconds()>180)

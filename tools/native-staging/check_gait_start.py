@@ -14,30 +14,49 @@ phase = 'begin'
 
 
 def setup(world, case):
+    # These fixtures relocate the original demo before deployment. Stream
+    # the road into this PIE world only, without spawning a second body.
+    if (home/'Content/BeholderPrototype/Stands/Lvl_BeholderWalk.umap').is_file():
+        stream, ok = u.LevelStreamingDynamic.load_level_instance(
+            world, '/Game/BeholderPrototype/Stands/Lvl_BeholderWalk', u.Vector(), u.Rotator())
+        assert ok
+        u.GameplayStatics.flush_level_streaming(world)
+        assert stream.is_level_visible()
     actors = {a.get_actor_label(): a for a in u.GameplayStatics.get_all_actors_of_class(world, u.Actor)}
     body = actors['Beholder_Gait_Demo']
     control = actors['Beholder_Gait_Demo_Controller']
     assert control.get_editor_property('DemoPhase') == 0 and 'UEDPIE_' in body.get_path_name()
+    control.set_editor_property('DemoDestination', actors['Beholder_Navigation_Goal'])
     z = 1414.9979039496104
     start = u.Vector(8430, 320, z+{'high':50, 'low':-25}.get(case, 0))
     if case == 'road':
         start = u.Vector(13660, 300, z)
+    elif case == 'finish':
+        goal = actors['Beholder_Navigation_Goal']
+        assert goal.actor_has_tag('BeholderWalkFinish')
+        p = goal.get_actor_location()
+        start = u.Vector(p.x-400, p.y, z)
     elif case in ('long', 'edited'):
         if case == 'long':
             start.z += 50
         else:
-            # Reproduce the observed 19-sphere layout in PIE only. Borrow
-            # one distant primitive in the older 18-sphere staging map.
+            # Reconstruct the historic 19-sphere layout in this isolated
+            # PIE world using distant arena primitives for removed spheres.
             xy = [(11510,430),(11530,240),(11370,370),(11480,350),(11490,70),
                   (11690,190),(11700,350),(11360,190),(11620,500),(11850,430),
                   (11860,260),(11750,90),(11600,160),(12060,170),(12000,350),
                   (12150,500),(12230,360),(12120,250),(11760,230)]
+            spares = iter(a for name, a in sorted(actors.items())
+                          if name.startswith('SM_Cube') and isinstance(a, u.StaticMeshActor)
+                          and a.get_actor_location().x < 2000)
+            mesh = actors['Sphere2'].static_mesh_component.static_mesh
             for i, (x,y) in enumerate(xy, 1):
-                sphere = actors.get('Sphere'+(str(i) if i>1 else ''), actors['Floor'])
-                assert 'UEDPIE_' in sphere.get_path_name() and (i==19 or sphere!=actors['Floor'])
+                sphere = actors.get('Sphere'+(str(i) if i>1 else '')) or next(spares)
+                assert 'UEDPIE_' in sphere.get_path_name()
                 component = sphere.static_mesh_component
                 component.set_mobility(u.ComponentMobility.MOVABLE)
-                component.set_static_mesh(actors['Sphere'].static_mesh_component.static_mesh)
+                component.set_static_mesh(mesh)
+                sphere.set_actor_rotation(u.Rotator(),False)
                 sphere.set_actor_location(u.Vector(x,y,1610),False,True)
                 sphere.set_actor_scale3d(u.Vector(.7,.7,.7))
                 component.set_collision_profile_name('BlockAll')
@@ -58,21 +77,22 @@ def setup(world, case):
             actor.set_actor_enable_collision(True)
 
         if case == 'edge':
-            shape('Sphere','Cube',130,0,-10,(7,1.94,.2))
+            shape('Sphere7','Cube',130,0,-10,(7,1.94,.2))
         elif case == 'slope':
-            shape('Sphere','Cube',0,0,-10,(8,6,.2),10)
+            shape('Sphere7','Cube',0,0,-10,(8,6,.2),10)
         elif case == 'steps':
-            shape('Sphere','Cube',-180,0,-10,(3.6,5,.2))
+            shape('Sphere7','Cube',-180,0,-10,(3.6,5,.2))
             shape('Sphere2','Cube',180,0,10,(3.6,5,.2))
             start.z += 20
         elif case == 'pipes':
             for k, y in enumerate((-105,105)):
                 shape(('Cylinder','Cylinder2')[k],'Cylinder',0,y,-65,(1.3,1.3,7),90)
         elif case == 'spheres':
-            for k, (x,y) in enumerate(((-105,-105),(-105,105),(105,-105),(105,105))):
-                shape('Sphere'+(str(k+1) if k else ''),'Sphere',x,y,-92,(1.84,)*3)
+            for label, (x,y) in zip(('Sphere7','Sphere2','Sphere3','Sphere4'),
+                                    ((-105,-105),(-105,105),(105,-105),(105,105))):
+                shape(label,'Sphere',x,y,-92,(1.84,)*3)
         elif case in ('blocked','retry'):
-            shape('Sphere','Cube',0,0,-10,(8,5,.2))
+            shape('Sphere7','Cube',0,0,-10,(8,5,.2))
             if case == 'blocked':
                 shape('Sphere2','Cube',155,0,120,(.2,20,3))
             else:
@@ -121,10 +141,17 @@ def tick(dt):
                    valid=body.get_editor_property('StanceValid'),
                    tips=[(i,p.to_tuple()) for i,p in zip(ids,tips)])
         data['samples'].append(row)
-        finish = {'high':8650,'low':8650,'level':8650,'road':15100,'long':15100,'edited':15100,
-                  'blocked':17095,'retry':17305}.get(case,17055)
-        if row['demo']>=0 and pos.x<finish and row['t']<dict(long=850,edited=850,road=145,blocked=130,retry=320).get(case,65):
-            return
+        if case == 'finish':
+            if 0 <= row['demo'] < 2 and row['t'] < 65:
+                return
+            goal = control.get_editor_property('DemoDestination').get_actor_location()
+            assert row['demo'] == row['nav'] == 2 and row['valid'] and len(ids) == 12
+            assert (pos.x-goal.x)**2+(pos.y-goal.y)**2 <= .1**2
+        else:
+            finish = {'high':8650,'low':8650,'level':8650,'road':15100,'long':15100,'edited':15100,
+                      'blocked':17095,'retry':17305}.get(case,17055)
+            if row['demo']>=0 and pos.x<finish and row['t']<dict(long=850,edited=850,road=145,blocked=130,retry=320).get(case,65):
+                return
     except Exception:
         data['error'] = traceback.format_exc()
     phase = 'end'

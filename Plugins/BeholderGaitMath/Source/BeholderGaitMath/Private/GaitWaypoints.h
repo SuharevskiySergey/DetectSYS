@@ -171,13 +171,13 @@ bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool Ground
         {
             if (FMath::Abs(Axis|A.Normal)<.01)
                 Visit(A.Point+Axis*Cell,A.Normal,Cell);
-            if (!GroundOnly && (Axis|A.Normal)>-.01 && (Axis|A.Normal)<.999)
+            if (!GroundOnly && FMath::Abs(Axis|A.Normal)<.999)
                 Visit(A.Point,Axis,65.);
         }
         if (!GroundOnly)
         {
             for (const FVector& N:Faces)
-                if ((N|A.Normal)>-.01 && (N|A.Normal)<.999) Visit(A.Point,N,65.);
+                if (FMath::Abs(N|A.Normal)<.999) Visit(A.Point,N,65.);
             // A rotated wall may have no horizontal tangent in the
             // cardinal lattice. Follow its own tangent basis instead.
             if (A.Normal.GetAbsMax()<.999)
@@ -188,8 +188,7 @@ bool SearchFaces(FWaypoint Start,FVector Target,FVector FinishNormal,bool Ground
                     Visit(A.Point+Axis*Cell,A.Normal,Cell);
             }
         }
-        if (!GroundOnly && !FinishNormal.IsZero() &&
-            (FinishNormal|A.Normal)>-.01 && (FinishNormal|A.Normal)<.999)
+        if (!GroundOnly && !FinishNormal.IsZero() && FMath::Abs(FinishNormal|A.Normal)<.999)
             Visit(A.Point,FinishNormal,65.);
     }
     // A far-away goal can lie beyond this floor. Keep a verified frontier

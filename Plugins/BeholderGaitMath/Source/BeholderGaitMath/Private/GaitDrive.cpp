@@ -17,6 +17,53 @@
 
 namespace GaitDrive
 {
+static TAutoConsoleVariable<float> RateOverride(TEXT("beholder.MovementSpeedMultiplier"),0.f,
+    TEXT("Walking and climbing rate request, 1..5. Zero uses the body setting."));
+
+struct FDisplay
+{
+    TWeakObjectPtr<AActor> Navigator,Body;
+    FVector Last;
+    double Seconds=0.,Distance=0.,Speed=0.;
+    TWeakObjectPtr<UBeholderEyeControl> Eyes;
+    int Selection=INDEX_NONE;
+
+    void ApplySpeed() const
+    {
+        // The navigator accepts 0..4 only. Preset 5 is pursuit at full rate.
+        if (Selection==INDEX_NONE || !Navigator.IsValid()) return;
+        if (auto* Pace=GaitBindings::Field<FIntProperty>(Navigator.Get(),"Pace"))
+            Pace->SetPropertyValue_InContainer(Navigator.Get(),FMath::Min(Selection,4));
+    }
+};
+static TMap<TWeakObjectPtr<UWorld>,FDisplay> Displays;
+
+void SelectSpeed(UWorld* World,int Speed)
+{
+    auto& D=Displays.FindOrAdd(World);
+    D.Selection=Speed;
+    D.ApplySpeed();
+}
+
+double MovementRate(AActor* Body,AActor* Navigator)
+{
+    // A local boost must not overwrite the keypad/console or Blueprint rate.
+    if (Body)
+        if (auto* D=Displays.Find(Body->GetWorld()); D && D->Body==Body && D->Selection==5) return 5.;
+    double Rate=RateOverride.GetValueOnGameThread();
+    if (Rate==0.)
+    {
+        auto* Setting=GaitBindings::Field<FDoubleProperty>(Body,"MovementSpeedMultiplier");
+        Rate=Setting ? Setting->GetPropertyValue_InContainer(Body) : 1.;
+    }
+    Rate=FMath::IsFinite(Rate) ? FMath::Clamp(Rate,1.,5.) : 1.;
+    // Obstacle planners select a safe local gait (often 1) independently
+    // of the user's pace. Scale the extra cadence by the requested pace,
+    // not by that fallback. Auto leaves the full range to the planner.
+    const int Mode=GaitBindings::IndexOf(Navigator,"Pace");
+    return Mode>0 && Mode<4 ? 1.+(Rate-1.)*(Speeds[Mode]/Speeds[4]) : Rate;
+}
+
 // Project onto the shrunken triangle. The .065 reserve is for EACH
 // remaining foot, including at lift-off and just before touchdown.
 static bool Project(FSupport& S,FVector Desired)
@@ -120,14 +167,6 @@ bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Su
     return ((Centers[1]-Origin)|Travel)>0;
 }
 
-struct FDisplay
-{
-    TWeakObjectPtr<AActor> Navigator,Body;
-    FVector Last;
-    double Seconds=0.,Distance=0.,Speed=0.;
-    TWeakObjectPtr<UBeholderEyeControl> Eyes;
-};
-static TMap<TWeakObjectPtr<UWorld>,FDisplay> Displays;
 static FDelegateHandle DrawHandle;
 static const TCHAR* FaceNames[]={TEXT("+X"),TEXT("-X"),TEXT("+Y"),TEXT("-Y"),TEXT("+Z"),TEXT("-Z")};
 static FAutoConsoleCommandWithWorldAndArgs EyeCommand(TEXT("beholder.Eye"),
@@ -150,7 +189,10 @@ void Track(AActor* Navigator,AActor* Host)
     if (GaitStands::OtherBody(Host)) return;
     auto& D=Displays.FindOrAdd(Host->GetWorld());
     if (D.Navigator==Navigator && D.Body==Host) return;
+    const int Selection=D.Selection;
     D={Navigator,Host,Host->GetActorLocation()};
+    D.Selection=Selection;
+    D.ApplySpeed();
     if (auto* Eyes=UBeholderGaitMathLibrary::EyeControl(Host))
     {
         // Show the eye towards the initial spectator, then retain body-local orientation.
@@ -166,7 +208,8 @@ void Tick(UWorld* World,float Dt)
     if (!D) return;
     auto* Nav=D->Navigator.Get();
     auto* Host=D->Body.Get();
-    if (!Nav || !Host) { Displays.Remove(World); return; }
+    // Keep a preselected speed while a stand is streaming in.
+    if (!Nav || !Host) return;
     const FVector P=Host->GetActorLocation();
     D->Distance+=(P-D->Last).Size();
     D->Last=P;
@@ -178,6 +221,11 @@ void Tick(UWorld* World,float Dt)
     }
     auto* Player=World->GetFirstPlayerController();
     if (!Player || !Player->IsLocalController()) return;
+    const FKey Rates[]={EKeys::NumPadOne,EKeys::NumPadTwo,EKeys::NumPadThree,EKeys::NumPadFive,EKeys::NumPadZero};
+    constexpr int Values[]={1,2,3,5,0};
+    for (int I=0;I<UE_ARRAY_COUNT(Rates);++I)
+        if (Player->WasInputKeyJustPressed(Rates[I]))
+            RateOverride.AsVariable()->Set(float(Values[I]),ECVF_SetByConsole);
     const bool Heavy=Player->WasInputKeyJustPressed(EKeys::J);
     if (Heavy || Player->WasInputKeyJustPressed(EKeys::H))
     {
@@ -199,11 +247,6 @@ void Tick(UWorld* World,float Dt)
         if (Player->WasInputKeyJustPressed(EKeys::N))
             Eyes->SetMainEye((Eyes->RequestedFace+1)%6);
     }
-    if (!GaitBindings::Flag(Nav,"Active")) return;
-    const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
-    for (int I=0;I<5;++I)
-        if (Player->WasInputKeyJustPressed(Keys[I]))
-            if (auto* Pace=GaitBindings::Field<FIntProperty>(Nav,"Pace")) Pace->SetPropertyValue_InContainer(Nav,I);
 }
 
 static void Draw(AHUD* Hud,UCanvas* Canvas)
@@ -217,8 +260,9 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const int Active=GaitBindings::Flag(Nav,"Active") ? GaitBindings::IndexOf(Nav,"ActivePace") : 0;
     if (Active<0 || Active>4 || Requested<0 || Requested>4) return;
     const TCHAR* Labels[]={TEXT("Стоп"),TEXT("Осторожный"),TEXT("Обычный"),TEXT("Быстрый"),TEXT("Преследование")};
-    FString Text=FString::Printf(TEXT("%s  |  %s  |  %.1f см/с"),Requested ? *FString::FromInt(Requested) : TEXT("Авто"),Labels[Active],D->Speed);
-    if (D->Body->ActorHasTag("BeholderRollStand")) Text=TEXT("R  Повторить");
+    const FString Preset=D->Selection==5 ? TEXT("5 Макс") : Requested ? FString::FromInt(Requested) : TEXT("Авто");
+    FString Text=FString::Printf(TEXT("%s  |  %s  |  Запрос ×%g  |  %.1f см/с"),*Preset,Labels[Active],MovementRate(D->Body.Get()),D->Speed);
+    if (D->Body->ActorHasTag("BeholderRollStand")) Text=TEXT("6 / R  Повторить");
     if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->MainEyeFace>=0)
     {
         if (Eyes->ProtectingEye())
@@ -227,9 +271,18 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
             Text+=FString::Printf(TEXT("    |    M  Глаз %s %.0f%%    N  Сторона"),
                 FaceNames[Eyes->MainEyeFace],100.*Eyes->MainEyeOpening);
     }
-    Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Canvas->SizeY-90.});
-    Canvas->K2_DrawText(GEngine->GetMediumFont(),Text,{24.,Canvas->SizeY-64.},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("0  Авто     1–4  Темп     5  Скорость     6  Ступени     7  Стена     8  Разрыв     9  Потеря опоры     R  Качение"),{24.,Canvas->SizeY-40.});
+    // Keep the shortcuts legible over the light-coloured test decks.
+    const FString Controls=TEXT("Ctrl+0  Авто     Ctrl+1–4  Темп     Ctrl+5  Максимум ×5     C  Камера     Backspace  Арена");
+    const FString Stands=TEXT("1  Скорость    2  Ступени    3  Стена    4  Разрыв    5  Плитка    6  Качение    7  Трасса    8  Угол    9  Плита    0  Уступ");
+    auto* Small=GEngine->GetSmallFont();
+    const double Width=Canvas->K2_TextSize(Small,Stands).X;
+    const double Scale=FMath::Clamp((Canvas->SizeX-48.)/FMath::Max(1.,Width),.5,1.);
+    const double Bottom=Canvas->SizeY-8.;
+    Canvas->K2_DrawTexture(nullptr,{12.,Bottom-96.},{Width*Scale+24.,96.},{0,0},{1,1},{.008f,.016f,.032f,.78f});
+    Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Bottom-90.});
+    Canvas->K2_DrawText(GEngine->GetMediumFont(),Text,{24.,Bottom-67.},{1.1,1.1},FLinearColor::White);
+    Canvas->K2_DrawText(Small,Controls,{24.,Bottom-43.},{Scale,Scale},{.5f,.9f,1.f});
+    Canvas->K2_DrawText(Small,Stands,{24.,Bottom-23.},{Scale,Scale});
 }
 
 void Forget(UWorld* World) { Displays.Remove(World); GaitStands::Forget(World); GaitFilm::Forget(World); }

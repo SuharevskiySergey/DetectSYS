@@ -9,7 +9,10 @@ Timing and performance measurements on this page describe v14.
 also plan a longer cycle. The search grid and the short-step executor
 still have a 20 cm maximum. `RequestHunt` and the placed demo request 80.
 
-| Key / Pace | Request | Target cm/s | Preferred cycle cm |
+Use **Ctrl+0–4** for the navigator modes below. **Ctrl+5** selects mode 4
+with a ×5 rate request. Plain digits select [stands](BeholderWaypoints.md#play-controls).
+
+| Pace | Request | Target cm/s | Preferred cycle cm |
 | --- | --- | ---: | ---: |
 | 0 | Automatic | selected per cycle | selected per cycle |
 | 1 | Cautious | 30 | 32 |
@@ -20,7 +23,7 @@ still have a 20 cm maximum. `RequestHunt` and the placed demo request 80.
 The numbers are controller inputs. The HUD shows the requested setting,
 the **accepted** mode and actual travel of the body per game second over
 a window of at least 250 ms. A change takes effect at a safe cycle boundary.
-`4` selects a pace; `RequestHunt` selects a moving target. A mode change
+`Ctrl+4` selects a pace; `RequestHunt` selects a moving target. A mode change
 does not switch targets or possess the Beholder.
 
 ## Contact planning
@@ -69,7 +72,12 @@ on a live refusal; this is not a simulation of the subsequent fall.
 
 ## Running the demo
 
-Open `Lvl_ThirdPerson` and press Play. The spectator remains independent.
+Open `Lvl_ThirdPerson` and press **Play → T** for the
+[walking course](BeholderWaypoints.md#walking-course-ue-59).
+**C** toggles the spectator, **Backspace** returns to the arena.
+
+### Historical placed demo
+
 The initial reach to the four support targets is a separate operation:
 the speed controls apply after `EngageStance`. The demonstration navigates
 from X=3200 towards the green marker at X=2001457. There is no stop at
@@ -89,7 +97,7 @@ corner transfers have their own timings.
 
 From the project root, `python tools/profile_beholder_game.py --keys`
 runs the rendered map at 1280×720 in a separate `-game` process. The
-non-shipping profile injects the number-row sequence `1,2,3,4,0` through
+non-shipping profile holds Ctrl and injects the number-row sequence `1,2,3,4,0` through
 the local player controller after X=4700. `requested` records input and
 `pace` the current navigation mode. This exercises the game input handler,
 not a physical keyboard. Add `--hud` for one screenshot after the timed

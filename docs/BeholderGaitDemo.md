@@ -1,5 +1,12 @@
 # Демонстрация на длинной белой дорожке
 
+**Текущий запуск (UE 5.9):** на основном уровне нажать **Play → T**.
+Сама трасса теперь хранится в `/Game/BeholderPrototype/Stands/Lvl_BeholderWalk`.
+**C** — камера, **Backspace** — вернуться на арену.
+[Как устроен отдельный стенд](BeholderWaypoints.md#walking-course-ue-59).
+
+## Исходная демонстрация (история)
+
 На `/Game/ThirdPerson/Lvl_ThirdPerson` размещён **Beholder_Gait_Demo**
 в точке `(3200,180,1414.9979039496104)`, scale0,25. Дорожка — существующий
 `BP_ObjectToSearch5`, верхZ1310, ширина1000см, длина2000000см.

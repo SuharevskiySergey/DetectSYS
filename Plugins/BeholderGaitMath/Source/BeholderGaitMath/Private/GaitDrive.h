@@ -8,6 +8,7 @@ class UWorld;
 namespace GaitDrive
 {
 constexpr double Speeds[]={0.,30.,100.,200.,350.};
+double MovementRate(AActor* Body,AActor* Navigator=nullptr);
 struct FSupport
 {
     FVector Point[4];
@@ -34,6 +35,7 @@ inline FVector Acceleration(FVector A,FVector B,FVector C,double Before,double A
 void Register();
 void Unregister();
 void Track(AActor* Navigator,AActor* Host);
+void SelectSpeed(UWorld* World,int Speed);
 void Tick(UWorld* World,float Dt);
 void Forget(UWorld* World);
 }
