@@ -60,4 +60,4 @@ Source-only подготовлен `tools/beholder_damage_graph_batches.py` / `p
 
 Перед установкой всё ещё нужен разбор актуального editor contract и MathExpression types/pins/SelectInt/Add_IntInt; сохранённые GUID/bindings сами supplied и не удостоверяются helper-ом. Нельзя применять план к существующей реализации, переносить временные IDs или считать caller cursor историей Unreal. Подготовка исходника не разрешает установку/компиляцию/function execution.
 
-Данный шаг не меняет исходные ЛАПА5, body/leg assets, карту или существующие dogleg-библиотеки. Требования: `Task.md` §§6/8/10; source policy: [BeholderDamageTransitionPolicy.md](BeholderDamageTransitionPolicy.md).
+Данный шаг не меняет исходные ЛАПА5, body/leg assets, карту или существующие dogleg-библиотеки. Требования: [§§6, 8 и 10 `boss_fight.md`](../boss_fight.md); source policy: [BeholderDamageTransitionPolicy.md](BeholderDamageTransitionPolicy.md).

@@ -77,7 +77,7 @@ Decision не выбирает лучи, cooldown, опорную физику �
 
 Впоследствии подготовлен `tools/test_beholder_damage_transition_policy.py`: **семь незапущенных test methods** на synthetic snapshots. Предусмотрены 0 HP abort, threshold/drain/latch, missing/new action IDs, повторные/unknown/active completion, новый отказ ранее работоспособной лапы, final Neutralized без auto-recovery и immutable/invalid inputs. Тесты описывают ожидаемую policy, не реальные damage/action events.
 
-**Ни production-модуль, ни тестовый модуль не импортировались/не запускались**; Unreal/PIE/движение не использовались, ассеты не менялись. Прежние passing counts не покрывают новую policy. См. [ownership contract](BeholderLegOwnershipContract.md) и `Task.md` §§6/10.
+**Ни production-модуль, ни тестовый модуль не импортировались/не запускались**; Unreal/PIE/движение не использовались, ассеты не менялись. Прежние passing counts не покрывают новую policy. См. [ownership contract](BeholderLegOwnershipContract.md) и [§§6 и 10 `boss_fight.md`](../boss_fight.md#10-повреждения-нейтрализация-и-регенерация).
 
 ## Source-only assessment выхода из нейтрализации
 
