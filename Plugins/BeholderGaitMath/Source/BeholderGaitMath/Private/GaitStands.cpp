@@ -189,9 +189,13 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Mesh->SetCollisionProfileName(Solid ? TEXT("BlockAll") : TEXT("NoCollision"));
         Mesh->SetCastShadow(false);
         A->SetActorScale3D(Size/100.);
-        // The long two-wrist lever needs a stronger puncture rating than
-        // a four-foot traverse. Other obstacles retain ordinary material.
-        if (Grip) Mesh->ComponentTags.Add(Reinforced ? TEXT("BeholderPierce=12") : TEXT("BeholderPierce=3"));
+        // На стендах известен материал. Выбор манёвра делается после
+        // проверки всех опор в движении, а не по этому числу.
+        if (Grip)
+        {
+            Mesh->ComponentTags.Add(Reinforced ? TEXT("BeholderPierce=12") : TEXT("BeholderPierce=3"));
+            Mesh->GetOwner()->Tags.AddUnique("BeholderKnown");
+        }
         if (auto* M=Mesh->CreateDynamicMaterialInstance(0,Paint)) M->SetVectorParameterValue(TEXT("Color"),Tint);
         return A;
     };

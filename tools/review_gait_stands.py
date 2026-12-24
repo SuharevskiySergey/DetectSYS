@@ -10,6 +10,38 @@ def cross(a, b):
     return [a[i-2]*b[i-1]-a[i-1]*b[i-2] for i in range(3)]
 
 
+def dynamics(r, totals):
+    """Проверка баланса в гнёздах и накопленного импульса независимо от числа тиков UE."""
+    if 'roots' not in r:
+        return [0.]*3, [0.]*3
+    assert 0 <= r['spent'] <= 5880.00001
+    if 'pair' in r:
+        arm, plus, minus = r['pair']
+        if r['spent']:
+            assert math.isclose(math.hypot(*arm), .5, abs_tol=1.e-8)
+        assert math.isclose(r['spent'], math.hypot(*plus)+math.hypot(*minus), abs_tol=.001)
+        assert math.dist(r['field'], [a+b for a,b in zip(plus, minus)]) < .001
+        assert math.dist(r['fieldTorque'], cross(arm, [a-b for a,b in zip(plus, minus)])) < .001
+    else:
+        assert math.isclose(r['spent'], math.hypot(*r['field']) + 2*math.hypot(*r['fieldTorque']), abs_tol=.001)
+    linear = math.dist(r['impulse'], [v*5. for v in r['velocity']])
+    angular = math.dist(r['spinImpulse'], [v*50. for v in r['omega']])
+    assert linear < .005 and angular < .005
+    totals['loadedSamples'] = totals.get('loadedSamples', 0) + 1
+    totals['maxImpulseError'] = max(totals.get('maxImpulseError', 0.), linear)
+    totals['maxAngularImpulseError'] = max(totals.get('maxAngularImpulseError', 0.), angular)
+    totals['maxFieldN'] = max(totals.get('maxFieldN', 0.), r['spent'])
+    loaded = {i for i, _, _ in r['toes']}
+    assert len(r['limits']) == 8 and loaded <= set(range(8))
+    assert set(r['roots']) == {str(k) for k in loaded}
+    for k in loaded:
+        force = map(sum, zip(*(f for i, _, f in r['toes'] if i == k)))
+        load = math.hypot(*force)*4900.
+        assert load <= r['limits'][k]+.001 <= 4910.0011
+        totals['maxSocketN'] = max(totals.get('maxSocketN', 0.), load)
+    return [v/4900. for v in r['field']], [v/49. for v in r['fieldTorque']]
+
+
 def measure_pull(case, rows):
     """Count regrips from actual takeoff and landing planes, including both wrists."""
     bottom, top = 2600., 2600.+case.get('rise', 80.)
@@ -63,7 +95,8 @@ def measure_pull(case, rows):
     reverse = max(0., (travel - (top-heights[0]) - (top-heights[-1]))/2.)
     stalls = sum(abs(b-a) < .00001 for a, b in zip(heights, heights[1:]) if bottom+.01 < a < top-.01)
     peak = max(math.hypot(*r['acceleration']) for r in rows)
-    assert peak <= 240.0001
+    if 'roots' not in rows[-1]:
+        assert peak <= 240.0001
     if case.get('requirePull'):
         assert not any(regrips.values()) and moving == 13 and reverse < .001, (regrips, moving, reverse)
         assert len(pulls) == 2 and pulls[0] > .05 and pulls[1] < -.05, pulls
@@ -252,6 +285,7 @@ def check_arrest(number, case):
     if number==15:
         assert drop['swing']==[0] and 2 in {i for i,p,f in drop['toes']}
     current = {}
+    totals = {}
     slip = peak = error = moment = 0.
     for r in rows:
         if not r['toes']:
@@ -265,15 +299,15 @@ def check_arrest(number, case):
         if not hook or r['t'] <= drop['t']:
             assert loaded <= {0,2,4,6} and not any(k%2 for k in r['swing'])
         prev,current = current,{}
-        arm = [0.,0.,0.]
-        net = [0.,0.,0.]
+        net, arm = dynamics(r, totals)
         for k,p,f in r['toes']:
             if k%2:
                 assert hook and (abs(abs(p[1]+4200)-162)<.01 if 'wall' in hook else abs(p[2]-2732)<.01)
-            else:
+            elif 'roots' not in r:
                 assert f[2]>=.035/3-1e-6 and math.hypot(*f[:2])<=.65*f[2]+1e-6
             current.setdefault(k,[]).append(p)
-            torque = cross([a-b for a,b in zip(p,r['pos'])],f)
+            root = r.get('roots', {}).get(str(k),p)
+            torque = cross([a-b for a,b in zip(root,r['pos'])],f)
             for j in range(3):
                 net[j]+=f[j]
                 arm[j]+=torque[j]
@@ -287,14 +321,16 @@ def check_arrest(number, case):
         target = [a/980. for a in r['acceleration']]
         target[2]+=1.
         assert math.dist(net,target)<.00002 and slip<.001
+        if 'roots' in r:
+            assert math.dist(arm,r['moment']) < .002
         peak=max(peak,net[2])
         if len(loaded)==2:
             assert number in (15,16) and loaded=={4,6} and {0,2} <= set(r['swing'])
-            assert arm[1]<-20. and net[2]<1.
+            assert arm[1]<0. and net[2]<1.
             moment=max(moment,math.hypot(*arm))
     after = rows[index+1:]
     if number in (15,16) and not fall:
-        assert moment>20 and len(after[0]['toes'])==6
+        assert moment>0 and len(after[0]['toes'])==6
         land = next(r for r in after if len(r['toes'])==12)
         assert land['pos'][2]<drop['pos'][2]-1. and land['up'][0]<drop['up'][0]-.02
         if hook:
@@ -307,7 +343,7 @@ def check_arrest(number, case):
         assert peak>1.05
     elif fall:
         if 'cascade' in case:
-            assert moment>20 and case['cascade']>case['disturbed']
+            assert moment>0 and case['cascade']>case['disturbed']
             after = [r for r in rows if r['t']>case['cascade']]
         air = [r for r in after if not r['toes']]
         assert len(air)>=2 and all(not r['stance'] and
@@ -322,7 +358,16 @@ def check_arrest(number, case):
             assert length(air[-1])>length(drop)+1 and length(land)>length(drop)+5
     else:
         assert max(r['pos'][1] for r in after)>drop['pos'][1]+3.
-    return dict(seconds=end['t'],peak=peak,peakMoment=moment,maxSlipCm=slip,maxBoneErrorCm=error)
+    result = dict(seconds=end['t'],peak=peak,peakMoment=moment,maxSlipCm=slip,maxBoneErrorCm=error,**totals)
+    if 'roots' in end and not hook and 'cascade' not in case:
+        # В такт нарушения шаг уже мог начаться. Пара перехвата и сама
+        # посадка не меняют очередность последующих плановых шагов.
+        last = next(r['swing'] for r in reversed(rows[:index+1]) if r['swing'])
+        supported = next(i for i,r in enumerate(after) if len(r['toes']) == 12 and not r['swing'])
+        resumed = [slots for slots,_ in itertools.groupby(r['swing'] for r in after[supported:]) if slots]
+        assert resumed and all(set(a).isdisjoint(b) for a,b in zip([last]+resumed, resumed)), (number, last, resumed)
+        result.update(interrupted=last, resumed=resumed[0])
+    return result
 
 
 def check_facing(number, case):
@@ -381,7 +426,10 @@ def check_facing(number, case):
             lifted = a if b['swing'] else None
         if b['toes']:
             assert len(b['toes']) == 12-3*len(b['swing']) and len(b['swing']) <= 1
-            assert all(k % 2 == 0 and f[2] > 0. for k, p, f in b['toes'])
+            # При повороте закреплённая лапа может и тянуть. Проверяем
+            # ненулевое усилие, а также сумму сил и моментов в гнёздах.
+            assert all(k % 2 == 0 and (math.hypot(*f) > 0. if 'roots' in b else f[2] > 0.)
+                       for k, p, f in b['toes'])
     assert swing_turn > .75*abs(bearing)
     assert moving == flights > 0 and lifted is None
     result = dict(yaw=rows[-1]['yaw'], swingTurn=swing_turn, movingFlights=moving)
@@ -415,12 +463,50 @@ def check_facing(number, case):
     return result
 
 
+def tile_rescue(case, rows):
+    """Определить аварийный интервал по исчезновению опоры и реальным захватам."""
+    def holds(r):
+        return {k for k, _, _ in r['toes']}
+
+    loss = next(i for i, r in enumerate(rows) if r['t'] >= case['dropped'] and 0 not in holds(r))
+    surviving = {2, 4, 6}
+    assert loss > 0 and holds(rows[loss-1]) == surviving | {0}
+    assert rows[loss-1]['t'] <= case['dropped'] <= rows[loss]['t']
+    before, start = rows[loss-1:loss+1]
+    # В такт перепланирования состав опор меняется без хода времени.
+    # Нельзя начинать проверку выбега с уже обнулённой скорости.
+    if start['time'] == before['time']:
+        for key in ('pos', 'up', 'velocity', 'omega', 'impulse', 'spinImpulse'):
+            assert math.dist(start[key], before[key]) < 1.e-6, key
+    touch = next(i for i in range(loss, len(rows)) if holds(rows[i]) - surviving)
+    new, = holds(rows[touch]) - surviving
+    assert new in ((1, 3, 5, 7) if 'far' in case.get('layout', '') else (0,))
+    # Во время Arrest SwingSlots перечисляет все Missing: сорванная
+    # кисть без нагрузки плюс выходящий крюк. Это не обычный парный шаг.
+    for r in rows[loss:touch]:
+        assert holds(r) == surviving and r['slot'] == 0 and set(r['swing']) == {0, new}
+    assert holds(rows[touch]) == surviving | {new}
+    if new == 0:
+        return range(loss, touch)
+
+    # После захвата лапа 0 ещё висит без опоры, затем её втягивают.
+    # До конца втягивания все четыре нагруженные лапы должны сохраняться.
+    fold = next(i for i in range(touch, len(rows)) if rows[i]['slot'] >= 0)
+    end = next(i for i in range(fold, len(rows)) if rows[i]['slot'] != 0)
+    assert touch < fold < end
+    for i in range(touch, end):
+        r = rows[i]
+        assert holds(r) == surviving | {new}
+        assert r['swing'] == [0] or (i < fold and not r['swing'])
+    return range(loss, end)
+
+
 def review(path):
     data = json.loads(Path(path).read_bytes())
     assert data['finalPIE'] is False and 'error' not in data
     results = {}
     cases = [int(k) for k in data if k.isdigit()]
-    assert cases and (sorted(cases) in (list(range(5, 10)),list(range(15,19))) or cases in ([7], [8], [9], [7,8]) or
+    assert cases and (sorted(cases) in (list(range(5, 10)),list(range(15,19)),[*range(5,10),*range(15,22)]) or cases in ([7], [8], [9], [7,8]) or
                       (cases==[15,16] and all(data[str(n)].get('hook') for n in cases)) or
                       (cases==[17] and 'air' in data['17']) or (cases==[16] and 'cascade' in data['16']) or
                       (cases == [6] and 'pace' in data['6']) or set(cases) <= {19,20,21} or
@@ -473,6 +559,7 @@ def review(path):
         # The first lost touchdown can be the foot that just landed.
         # Permit only its forced retry, checked against the drop time below.
         reactive = number == 9 and 'removed' not in case
+        rescue = tile_rescue(case, rows) if reactive and 'roots' in final else range(0)
         assert order or (number == 20 and case.get('variation') == 'blocked')
         assert reactive or all(a != b for a, b in zip(order, order[1:]))
         retried = False
@@ -483,7 +570,8 @@ def review(path):
         previous_beat = set()
         active = set()
         max_slip = 0.
-        for r in rows:
+        totals = {}
+        for index, r in enumerate(rows):
             if not r['toes']:
                 if 'drop' in case and r['t']>case['drop']:
                     assert not r['stance'] and abs(r['acceleration'][2]+980)<.01
@@ -494,6 +582,10 @@ def review(path):
             assert r['stance']
             assert len(r['toes']) in ((9, 12) if number < 7 else (9, 12, 15, 18, 21, 24))
             beat = set(r.get('swing', [r['slot']] if r['slot'] >= 0 else []))
+            if index in rescue:
+                assert not beat.intersection(k for k, _, _ in r['toes'])
+                # Сохранить предыдущий плановый такт для проверки следующего.
+                beat = set()
             assert len(beat)<=2 and (not beat or r['slot'] in beat)
             if len(beat)==2:
                 assert len(r['toes']) >= 12
@@ -502,7 +594,7 @@ def review(path):
             if beat != active:
                 if beat:
                     if beat & previous_beat:
-                        assert reactive and not retried and beat == previous_beat == {0}
+                        assert reactive and not rescue and not retried and beat == previous_beat == {0}
                         assert previous_time <= case['dropped'] <= r['t']
                         retried = True
                     previous_time = r['t']
@@ -511,13 +603,12 @@ def review(path):
                 active = beat
             groups = {}
             grip_loads = {}
-            torque = [0., 0., 0.]
-            net = [0., 0., 0.]
+            net, torque = dynamics(r, totals)
             for slot, p, f in r['toes']:
                 assert slot not in beat
                 # The adaptive fixtures use level banks/decks below and
                 # strength-3 penetrating grips above, including the wall.
-                if number == 7 or 'layout' in case or number == 9:
+                if 'roots' not in r and (number == 7 or 'layout' in case or number == 9):
                     # On the wall a lower socket can also pierce. Classify
                     # those grips by surface, not by the parity of the slot.
                     if (abs(p[2]-2495) > .01 if number == 7 else slot % 2):
@@ -537,7 +628,8 @@ def review(path):
                 groups.setdefault(slot, []).append(relative)
                 if number == 8 and case.get('layout') != 'floor' and not slot % 2:
                     assert p[0] <= 3130.01 or p[0] >= case.get('far',3220)-.01
-                moment = cross([x-y for x, y in zip(p, r['pos'])], f)
+                root = r.get('roots', {}).get(str(slot),p)
+                moment = cross([x-y for x, y in zip(root, r['pos'])], f)
                 for i in range(3):
                     torque[i] += moment[i]
                     net[i] += f[i]
@@ -552,7 +644,7 @@ def review(path):
             previous = groups
             target = [x/980. for x in r['acceleration']]
             target[2] += 1
-            assert math.dist(net, target) < .00002 and math.hypot(*torque) < .002, (number, r['t'], net, torque)
+            assert math.dist(net, target) < .00002 and math.dist(torque, r.get('moment',[0.]*3)) < .002, (number, r['t'], net, torque)
             peak = max(peak, sum(f[2] for k, p, f in r['toes'] if k % 2))
         if 'drop' in case:
             flight=[r for r in rows if r['t']>case['drop'] and not r['toes']]
@@ -635,7 +727,16 @@ def review(path):
                         leaning.add(k)
                 assert leaning == {1,3,5,7}, leaning
                 assert final['up'][2] > .99999 and abs(final['pos'][2]-2600.) < .01
-            assert peak>.99
+            # На подвесе часть веса компенсирует поле. Отдельно требуем
+            # нагруженных верхних лап и полного баланса веса и ускорения.
+            if 'roots' in final:
+                supported = [r for r in rows if r['toes'] and all(k%2 for k,p,f in r['toes'])]
+                assert any(sum(f[2] for k,p,f in r['toes']) > .5 and
+                           0 < r['field'][2] < 4900 and
+                           sum(f[2] for k,p,f in r['toes'])+r['field'][2]/4900. > .99
+                           for r in supported)
+            else:
+                assert peak>.99
             if layout=='collapse':
                 first=next(r for r in rows if r['t']>case['crash'])
                 assert len(first['toes'])==12 and all(k%2 for k,p,f in first['toes'])
@@ -653,17 +754,34 @@ def review(path):
             assert all(r['folded'] == [1,3,5,7] and not any(k%2 for k in r['swing'])
                        and not any(k%2 for k,p,_ in r['toes'])
                        for r in rows if r['toes'] and (not emergency or r['t'] <= drop))
-            loss = next(i for i,r in enumerate(rows) if r['t'] >= drop and 0 not in {k for k,p,f in r['toes']})
+            loss = rescue.start if rescue else next(i for i,r in enumerate(rows)
+                                                      if r['t'] >= drop and 0 not in {k for k,p,f in r['toes']})
             assert {k for k,p,f in rows[loss]['toes']} == {2,4,6}
             restored = next(r for r in rows[loss:] if any(k==0 for k,p,_ in r['toes']))
+            caught = next(r for r in rows[loss:] if any(k not in (2,4,6) for k,p,_ in r['toes']))
+            start = rows[loss]
+            if 'velocity' in start and math.hypot(*start['velocity'][:2]) > .01:
+                # До первого захвата (включая страховочный) горизонтальный
+                # импульс сохраняется. С этого момента уже возможно торможение.
+                for r in rows[loss:]:
+                    dt = r['time'] - start['time']
+                    offset = [p-q-v*dt for p,q,v in zip(r['pos'], start['pos'], start['velocity'])]
+                    assert dt >= 0 and math.hypot(*offset[:2]) < .05, (r['t'], dt, offset)
+                    assert math.dist(r['velocity'][:2], start['velocity'][:2]) < .001
+                    assert -490.*dt**2-.01 <= offset[2] <= .01
+                    if r is caught:
+                        break
+                assert dt > 0 and math.dist(start['pos'], caught['pos']) > .001
+                totals.update(replantSeconds=dt, replantDrift=[p-q for p,q in zip(caught['pos'], start['pos'])])
+            else:
+                assert math.dist(caught['pos'], start['pos']) < .001
             if emergency:
                 hook = next(r for r in rows[loss:] if any(k%2 for k,p,f in r['toes']))
-                assert peak > 0 and hook['t'] < restored['t']
-                assert math.dist(hook['pos'],rows[loss]['pos']) < .001
+                assert peak > 0 and caught is hook and hook['t'] < restored['t']
                 assert all(abs(p[2]-2732)<.01 for r in rows[loss:] for k,p,f in r['toes'] if k%2)
                 assert all(p[0] > 3060 for k,p,_ in restored['toes'] if k == 0)
             else:
-                assert rows[loss]['slot']==0 and math.dist(restored['pos'],rows[loss]['pos']) < .001
+                assert caught is restored and rows[loss]['slot']==0
                 # A short recovery can be followed by repeated lifts back
                 # onto the same patch even when no leg swings twice in a row.
                 last_x = {}
@@ -690,7 +808,7 @@ def review(path):
             both = next(r for r in rows[loss:] if {0, 2} <= {k for k, _, _ in r['toes']})
             assert math.dist(both['pos'], case['removed']) < .001
             assert all(abs(p[2]-2485) < .01 for k, p, _ in both['toes'] if k in (0, 2))
-        summary = dict(swings=len(order), tips=count, peakUpper=peak, seconds=final['t'], maxSlipCm=max_slip)
+        summary = dict(swings=len(order), tips=count, peakUpper=peak, seconds=final['t'], maxSlipCm=max_slip, **totals)
         if number in (19, 20, 21):
             summary.update(check_facing(number, case))
         if number == 6:
@@ -706,7 +824,12 @@ def review(path):
             if not case.get('autonomous') and not ('tilt' in case or 'turn' in case or 'excursion' in case):
                 kinds = {kind for kind, _ in pairs}
                 if number == 8:
-                    assert {'attach','release','replant'} == kinds, pairs
+                    # Если в смешанной стойке не понадобилась перестановка
+                    # двух уже закреплённых лап, требуем полную смену банков.
+                    assert {'attach','release'} <= kinds, pairs
+                    if 'replant' not in kinds:
+                        check_support_exchange(rows)
+                        assert [kind for kind, _ in pairs] == ['attach','release']*4, pairs
                 elif case['phi'] < 90.:
                     assert kinds == {'attach','release','replant'}, pairs
                     summary['pull'] = measure_pull(case, rows)

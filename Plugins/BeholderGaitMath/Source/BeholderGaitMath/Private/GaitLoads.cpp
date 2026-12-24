@@ -62,12 +62,12 @@ bool GaitSurface::ResolveLoads(FVector Center,const TArray<FVector>& Contacts,
         for (int I=0; I<N; ++I)
         {
             if (Grip[I]>0)
-                F[I]=F[I].GetClampedToMaxSize(.8*Grip[I]);
+                F[I]=F[I].GetClampedToMaxSize(Grip[I]);
             else
             {
-                // Unanchored feet may push, never pull. Keep a load reserve.
-                const double Pressure=FMath::Max(.035,F[I]|Normals[I]);
-                F[I]=Normals[I]*Pressure+FVector::VectorPlaneProject(F[I],Normals[I]).GetClampedToMaxSize(.65*Pressure);
+                // Геометрический прогноз стойки предпочитает сжатие.
+                // Закреплённые когти не имеют конуса трения корпуса.
+                F[I]+=Normals[I]*FMath::Max(0.,.035-(F[I]|Normals[I]));
             }
             Net+=F[I];
             Moment+=(Contacts[I]-Center)^F[I];

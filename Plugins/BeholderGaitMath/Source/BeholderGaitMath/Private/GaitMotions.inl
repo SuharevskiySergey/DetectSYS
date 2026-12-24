@@ -1,0 +1,768 @@
+// Команды дерева желаний. Планы используют те же позы, проверки сцены,
+// гнёзда, распределитель нагрузки и публикацию, что и навигатор.
+struct FMotionOrder
+{
+    struct FGoal
+    {
+        FBeholderMotionGoal Value;
+        TWeakObjectPtr<AActor> Reference;
+        int Index=INDEX_NONE;
+        bool Relative=false;
+        bool World(FBeholderMotionGoal& Out) const
+        {
+            Out=Value;
+            if (!Relative) return true;
+            if (!Reference.IsValid()) return false;
+            const auto T=Reference->GetActorTransform();
+            Out.Center=T.TransformPositionNoScale(Value.Center);
+            Out.Orientation=(T.GetRotation()*Value.Orientation.Quaternion()).Rotator();
+            return true;
+        }
+    };
+    TArray<FGoal> Goals;
+    FBeholderMotionGoal Target;
+    int Selected=INDEX_NONE;
+    double Started=0.,Scheduled=0.;
+    FName Method;
+    bool Reached=false,Continue=false,Reconsider=false,Recovering=false;
+};
+
+namespace Motion
+{
+using namespace GaitDynamics;
+using FGoal=FBeholderMotionGoal;
+
+static int Holds(const FSample& Pose)
+{
+    int Count=0;
+    for (int K=0;K<Pose.Count();++K) Count+=Pose.Loaded(K);
+    return Count;
+}
+
+static bool UpperSeats(FPlan& P);
+
+static TSharedPtr<FPlan> From(const FPlan& Source)
+{
+    auto Plan=Source.Continuation(Source.Route[Source.Cursor]);
+    auto& S=Plan->Route[0];
+    Plan->Directed=true;
+    Plan->Dynamics=Source.Dynamics;
+    Plan->Credit=Source.Directed ? Source.Credit : 0.;
+    Plan->Assist=!S.Upper.IsEmpty();
+    Plan->Owner=Source.Host;
+    Plan->Serial=Source.Serial;
+    Plan->Reactions=Source.Reactions;
+    S.RollIndex=INDEX_NONE;
+    S.ExitVelocity=Source.Dynamics.Velocity;
+    S.PushFeet=0;
+    S.RimPivot=S.Arrest=S.Ballistic=false;
+    S.VerticalThrust=0;
+    S.OpenBeforeLoad=S.MidSwing=false;
+    S.Unload=S.SettlingFoot=INDEX_NONE;
+    S.Acceleration=S.Moment=FVector::ZeroVector;
+    // В паузе свободный глаз мог навестись независимо от навигатора.
+    // Переходим от измеренной формы, а не от копии до начала наведения.
+    if (!Plan->Assist)
+        for (int I=1;I<8;I+=2)
+        {
+            const auto* Actual=Chain(Plan->Legs[I].Get());
+            if (Actual && !Actual->IsEmpty() && !Actual->Last().IsZero())
+            {
+                if (!UpperSeats(*Plan)) return nullptr;
+                break;
+            }
+        }
+    for (int K=0;K<S.Count();++K)
+        if (S.Loaded(K) && (!Plan->Current(S.Foot(K)) ||
+            Conditions.FindChecked(Plan->Host).Health[FSample::Slot(K)]<=0.)) S.Missing|=1<<K;
+    return Plan;
+}
+
+static bool Validate(FPlan& P)
+{
+    if (P.Route.Num()<2) return false;
+    FSweepBatch Batch;
+    for (int J=P.Cursor+1;J<P.Route.Num();++J)
+    {
+        if (!P.Clear(P.Route[J-1],P.Route[J],Batch,true))
+        {
+            UE_LOG(LogTemp,Display,TEXT("Motion sweep %d/%d slot %d: %s"),J,P.Route.Num(),Batch.Slot,
+                Batch.Obstruction ? Batch.Obstruction : TEXT("геометрия"));
+            return false;
+        }
+    }
+    P.Checked=P.Route.Num()-1;
+    P.End=P.Route.Last().Body;
+    return P.PrepareDynamics(P.Checked);
+}
+
+static double Duration(const FPlan& P)
+{
+    double T=0.;
+    for (int J=P.Cursor+1;J<P.Route.Num();++J) T+=P.Route[J].Seconds;
+    return T;
+}
+
+// Управляющая кривая с независимыми граничными скоростями. Поворот
+// в мировой системе: на обоих концах производная задана самим желанием.
+struct FArc
+{
+    FState A,B;
+    double T;
+    FQuat Attitude(double U) const
+    {
+        const double V=1.-U;
+        const FQuat Q=FQuat::Slerp(A.Orientation,B.Orientation,U*U*(1.+2.*V));
+        return (FQuat::MakeFromRotationVector((A.Omega*V-B.Omega*U)*(U*V*T))*Q).GetNormalized();
+    }
+    FState At(double U) const
+    {
+        if (U<=0.) return A;
+        if (U>=1.) return B;
+        FState S;
+        const double V=1.-U;
+        S.Center=FMath::Lerp(A.Center,B.Center,U*U*(1.+2.*V))+
+            (A.Velocity*V-B.Velocity*U)*(T*U*V);
+        S.Velocity=(B.Center-A.Center)*(6.*U*V/T)+A.Velocity*(V*(1.-3.*U))+B.Velocity*(U*(3.*U-2.));
+        S.Orientation=Attitude(U);
+        constexpr double H=.00001;
+        S.Omega=Turn(Attitude(U+H),Attitude(U-H))/(2.*H*T);
+        return S;
+    }
+};
+
+static FSample& Append(FPlan& P,const FSample& Base,const FState& State,double Dt)
+{
+    auto& S=P.Route.Add_GetRef(Base);
+    P.Orient(S,State.Orientation,State.Center);
+    S.Seconds=Dt;
+    S.Swing=S.Partner=-1;
+    S.OpenBeforeLoad=S.MidSwing=S.Falling=S.Ballistic=false;
+    S.VerticalThrust=0;
+    P.RatesOfBody.Add({State.Velocity,State.Omega});
+    return S;
+}
+
+static void Begin(FPlan& P)
+{
+    P.Prescribed=true;
+    P.Levitating=false;
+    P.TimedThrough=P.Checked=0;
+    P.Route.SetNum(1,EAllowShrinking::No);
+    P.RatesOfBody.Reset();
+    P.RatesOfBody.Add({P.Dynamics.Velocity,P.Dynamics.Omega});
+}
+
+// У почти закрытого века три точки обода перестают задавать плоскость
+// с точностью материала. Планируем точное закрытие ещё до проверки
+// траектории. При повторном складывании исходный угол уже может быть мал.
+static FVector FreeAngles(FVector Angles)
+{
+    return Angles.GetMax()<.08 ? FVector::ZeroVector : Angles;
+}
+
+// Пока кисть держит опору, её мировая система неподвижна. После
+// разгрузки сначала выводим когти по нормали, затем складываем секции.
+static bool Withdraw(const FPlan& P,const FSample& A,FSample& B,int K,double U)
+{
+    const int I=FSample::Slot(K);
+    const auto Frame=P.Roots[I]*B.Body;
+    const auto& Old=A.Foot(K);
+    auto& Foot=B.Foot(K);
+    const auto& Seed=A.Points[I];
+    auto& Points=B.Points[I];
+    const auto& Seat=Conditions.FindChecked(P.Host).Seats[I];
+    const auto Axis=FVector::ForwardVector;
+    const auto Rest=Seat ? Seat.GetValue() :
+        (FQuat::FindBetweenNormals(A.Last[I].GetAxisZ(),Axis)*A.Last[I]).GetNormalized();
+    B.Missing|=1<<K;
+    Foot=FAnchor();
+    if (Seed.Last().IsZero() || U>=1.)
+    {
+        B.Last[I]=Seed.Last().IsZero() ? A.Last[I] : Rest;
+        Points.Init(FVector::ZeroVector,Seed.Num());
+        Foot.Point=Frame.GetLocation();
+        Foot.Rotation=Frame.GetRotation()*B.Last[I];
+        return true;
+    }
+    const double Lift=Smooth(U/.28);
+    const double Fold=Smooth((U-.22)/.62);
+    const double Shrink=1.-Smooth((U-.55)/.45);
+    // При отмене посадки свободная кисть уже летит вместе с гнездом.
+    // Отвод по нормали есть только у фактической опоры: у короткой
+    // выдвигающейся лапы он развернул бы секции обратно через корень.
+    const bool Free=A.Falling && !Old.Tripod && Old.Grip<=0.;
+    const FVector Delta=Free ? FVector::ZeroVector :
+        Frame.InverseTransformPosition(Old.Head()+Old.Normal*(16.*Lift))-Seed.Last();
+    const double Span=FMath::Min(95.,Seed.Last().Size());
+    const auto Start=Free ? A.Last[I] : (Frame.GetRotation().Inverse()*Old.Rotation).GetNormalized();
+    B.Last[I]=FQuat::Slerp(Start,Rest,Fold);
+    for (int J=1;J<Points.Num();++J)
+    {
+        const double W=double(J)/(Points.Num()-1);
+        Points[J]=FMath::Lerp(Seed[J]+Delta*(W*W*(3.-2.*W)),Rest.GetAxisZ()*(Span*W),Fold)*Shrink;
+    }
+    const double Link=FMath::Lerp((Seed.Last()-Seed.Last(1)).Size(),Span/(Points.Num()-1),Fold)*Shrink;
+    Points.Last(1)=Points.Last()-B.Last[I].GetAxisZ()*Link;
+    for (int J=1;J<Points.Num();++J)
+        if ((Points[J]-Points[J-1]).Size()>P.Limits[I]) return false;
+    Foot.Point=Frame.TransformPosition(Points.Last());
+    Foot.Rotation=Frame.GetRotation()*B.Last[I];
+    Foot.Normal=Old.Normal;
+    if (U<.22 && Old.Grip>0.) { Foot.Grip=Old.Grip; Foot.Offset=-Old.Normal*.8; }
+    Foot.Angles=FreeAngles(Old.Angles*(1.-Smooth((U-.22)/.48)));
+    return true;
+}
+
+static bool Track(FPlan& P,const FGoal& Goal,bool Air)
+{
+    const FSample Initial=P.Route[0];
+    const FState End{Goal.Center,Goal.Velocity,Goal.AngularVelocity,Goal.Orientation.Quaternion()};
+    const double Limit=100.*MaxLevitationSpeed.GetValueOnGameThread();
+    if (Air && (!(Limit>0.) || Goal.Velocity.Size()>Limit)) return false;
+    if (!Air && Holds(Initial)<3) return false;
+    double T=FMath::Max(.05,Goal.Seconds);
+    const double Range=(End.Center-P.Dynamics.Center).Size();
+    if (Air) T=FMath::Max(T,Range/Limit);
+    else if (Range>65.) return false;
+    bool Folding=false;
+    for (int K=0;K<Initial.Count();++K)
+        Folding|=(Air || !Initial.Loaded(K)) && !Initial.Points[FSample::Slot(K)].Last().IsZero();
+    if (Folding) T=FMath::Max(T,.40);
+    for (int Trial=0;Trial<24 && T<=120.;++Trial,T*=1.28)
+    {
+        const FArc Arc{P.Dynamics,End,T};
+        const int Count=FMath::Clamp(FMath::CeilToInt(60.*T),Folding ? 64 : 8,7200);
+        const double Dt=T/Count;
+        Begin(P);
+        P.Levitating=Air;
+        bool Safe=true;
+        for (int J=1;J<=Count && Safe;++J)
+        {
+            const double U=double(J)/Count;
+            auto State=Arc.At(U);
+            if ((Air && State.Velocity.Size()>FMath::Max(Limit,P.Dynamics.Velocity.Size())+.0001) ||
+                State.Omega.Size()>MaxAngularSpeed.GetValueOnGameThread()) { Safe=false; break; }
+            auto& S=Append(P,Initial,State,Dt);
+            if (Air)
+            {
+                const double Fold=FMath::Min(1.,J/64.);
+                for (int K=0;K<S.Count();++K)
+                    if (!Withdraw(P,Initial,S,K,Fold)) { Safe=false; break; }
+                S.OpenBeforeLoad=J==56;
+            }
+            else
+            {
+                S.Missing=Initial.Missing;
+                for (int K=0;K<Initial.Count();++K) if (!Initial.Loaded(K)) S.Missing|=1<<K;
+                Safe=Arrest::Fit(P,Initial,S);
+                for (int K=0;K<Initial.Count() && Safe;++K)
+                    if (!Initial.Loaded(K)) Safe=Withdraw(P,Initial,S,K,FMath::Min(1.,J/64.));
+                S.OpenBeforeLoad=Folding && J==56;
+            }
+        }
+        if (!Safe || !P.PrepareDynamics(Count)) continue;
+        return Validate(P);
+    }
+    return false;
+}
+
+static bool Walk(FPlan& P,const FGoal& Goal,bool& More)
+{
+    if (P.Assist && Holds(P.Route[0])==4)
+    {
+        auto& Base=P.Route[0];
+        for (int K=4;K<Base.Count();++K)
+            if (Base.Loaded(K) || !Base.Points[FSample::Slot(K)].Last().IsZero() ||
+                !Base.Foot(K).Angles.IsZero()) return false;
+        P.Assist=false;
+        Base.Upper.Reset();
+        Base.Missing&=15;
+    }
+    const FSample A=P.Route[0];
+    if (Holds(A)!=4 || P.Assist || A.Up().Z<.9999 || A.Swing>=0) return false;
+    const FVector Delta=Goal.Center-P.Dynamics.Center;
+    if (FMath::Abs(Delta.Z)>.01 || !Goal.Orientation.Quaternion().GetAxisZ().Equals(FVector::UpVector,.001))
+        return false;
+    const double Distance=Delta.Size2D();
+    const double Yaw=HeadingError(A.Body.GetRotation().GetAxisX(),Goal.Orientation.Quaternion().GetAxisX());
+    const int Mode=Goal.Stealth ? 1 : 3;
+    P.Intent=FTransform(Goal.Orientation,Goal.Center);
+    P.Route[0].ExitVelocity=P.Dynamics.Velocity;
+    if (FMath::Abs(Yaw)>.005)
+    {
+        if (!P.PivotStep(Yaw,Mode)) return false;
+    }
+    else
+    {
+        if (Distance<1.) return false;
+        const FVector Along=Delta.GetSafeNormal2D();
+        if (!P.Cruise(Along,Distance,80.,Mode))
+        {
+            bool Fits=false;
+            for (double Span:{105.,91.,78.})
+            {
+                P.Route.SetNum(1,EAllowShrinking::No);
+                if (P.LocalStep(Along*FMath::Min(24.,Distance),Span)) { Fits=true; break; }
+            }
+            if (!Fits) return false;
+        }
+    }
+    More=!P.Center(P.Route.Last()).Equals(Goal.Center,.001) ||
+        !P.Route.Last().Body.GetRotation().Equals(Goal.Orientation.Quaternion(),.0001);
+    const double Moved=(P.Center(P.Route.Last())-P.Dynamics.Center).Size();
+    if (More && Moved<.01 && P.Route.Last().Body.GetRotation().Equals(A.Body.GetRotation(),.0001)) return false;
+    if (!More) P.FinalSpeed=FSpeed{Goal.Velocity,Goal.AngularVelocity};
+    const double Requested=Goal.Seconds*(More ? Moved/FMath::Max(1.,Distance) : 1.);
+    const double Stretch=FMath::Max(1.,Requested/FMath::Max(.001,Duration(P)));
+    for (int J=1;J<P.Route.Num();++J) P.Route[J].Seconds*=Stretch;
+    if (More && !P.Route.Last().ExitVelocity.IsNearlyZero())
+        P.FinalSpeed=FSpeed{P.Route.Last().ExitVelocity/Stretch,FVector::ZeroVector};
+    return Validate(P);
+}
+
+// Тот же поиск кромки и посадок, что и на маршруте навигатора.
+// Ориентация целевого корпуса независима от нормали принимающей грани.
+static bool Cross(FPlan& P,const FGoal& Goal)
+{
+    if (Holds(P.Route[0])!=4 || P.Route[0].Swing>=0 || !UpperSeats(P)) return false;
+    const auto Destination=Goal.Center-(P.Center(P.Route[0])-P.Route[0].Body.GetLocation());
+    const auto Normal=P.TerminalFace(Goal.Center);
+    if (Normal.IsZero()) return false;
+    P.Intent=FTransform(Goal.Orientation,Destination);
+    P.EdgePass=true;
+    P.Pace=1;
+    P.RequestedPace=Goal.Stealth ? 1 : 0;
+    P.FinalSpeed=FSpeed{Goal.Velocity,Goal.AngularVelocity};
+    if (!P.CrossEdge(Destination,Normal)) return false;
+    const auto& Last=P.Route.Last();
+    if (!P.Center(Last).Equals(Goal.Center,.001) ||
+        !Last.Body.GetRotation().Equals(Goal.Orientation.Quaternion(),1.e-5)) return false;
+    const double Scale=FMath::Max(1.,Goal.Seconds/FMath::Max(.001,Duration(P)));
+    for (int J=1;J<P.Route.Num();++J) P.Route[J].Seconds*=Scale;
+    return Validate(P);
+}
+
+// Вход в опорный ход на лету. Пока кисти раскрываются, действует только
+// поле; до касания они не помогают разгонять и тормозить корпус.
+static bool TouchDown(FPlan& P,const FGoal& Goal)
+{
+    const auto Base=P.Route[0];
+    if (Holds(Base) || Goal.Orientation.Quaternion().GetAxisZ().Z<.999) return false;
+    for (int K=0;K<Base.Count();++K)
+        if (!Base.Points[FSample::Slot(K)].Last().IsZero()) return false;
+    FAnchor Feet[4];
+    for (int K=0;K<4;++K)
+    {
+        if (Conditions.FindChecked(P.Host).Health[2*K]<=0.) return false;
+        const auto Offset=Goal.Orientation.Quaternion().RotateVector(P.Roots[2*K].GetLocation()).GetSafeNormal2D();
+        if (!P.FindFoot(K,Goal.Center+Offset*122.,140.,Feet[K],true) ||
+            FMath::Abs(Goal.Center.Z-Feet[K].Point.Z-105.)>5.) return false;
+    }
+    if (!Track(P,Goal,true)) return false;
+    FaceStride::FPlanner Rig(P);
+    const int End=P.Route.Num()-1;
+    const int N=FMath::Min(End,64);
+    for (int J=End-N+1;J<=End;++J)
+    {
+        auto& S=P.Route[J];
+        for (int K=0;K<4;++K)
+            if (!Arrest::ReachHook(Rig,Base,S,K,Feet[K],double(J-End+N)/N)) return false;
+        if (J==End-1) S.OpenBeforeLoad=true;
+        if (J==End) S.Missing&=~15;
+    }
+    P.TimedThrough=0;
+    return Validate(P);
+}
+
+// Взлёт и касание — границы интервалов. В полёте даже последний
+// интервал до новой посадки проходит под действием одной тяжести.
+static bool Jump(FPlan& P,const FGoal& Goal)
+{
+    const FSample A=P.Route[0];
+    const FState Start=P.Dynamics;
+    const FVector Up=FVector::UpVector,Delta=Goal.Center-Start.Center;
+    if (Goal.Seconds>120. || Holds(A)!=4 || P.Assist || A.Up().Z<.9999 || !Start.Orientation.Equals(Goal.Orientation.Quaternion(),.0001) ||
+        FMath::Abs(Delta|Start.Orientation.GetAxisY())>.1 || (Delta|Start.Orientation.GetAxisX())<-.01 ||
+        Delta.Size2D()>220. || FMath::Abs(Delta.Z)>50.) return false;
+    FSample Land=A;
+    for (int K=0;K<4;++K)
+    {
+        const auto At=A.Feet[K].Point+Delta;
+        auto& Site=Land.Feet[K];
+        Site=FAnchor();
+        if (!P.Probe(At+Up*6.,At-Up*6.,Site) || Site.Normal.Z<.999 || !P.Plant(A.Feet[K],Site)) return false;
+    }
+    const double Air=.36,Thrust=.21,Brake=.24;
+    const double Crouch=FMath::Max(.32,.5*(Goal.Seconds-Air-Thrust-Brake));
+    const FVector V=Delta/(Air+.5*(Thrust+Brake));
+    const FVector Flat(V.X,V.Y,0.);
+    FState Low=Start;
+    Low.Center-=Up*18.;
+    Low.Velocity=Low.Omega=FVector::ZeroVector;
+    FState Launch=Low;
+    Launch.Velocity=Flat+Up*(490.*Air+Delta.Z/Air);
+    Launch.Center=Start.Center+Flat*(.5*Thrust);
+    FState Touch=Launch;
+    Touch.Advance({},Air);
+    FState Bend=Low;
+    Bend.Center+=Delta;
+    const FState End{Goal.Center,Goal.Velocity,Goal.AngularVelocity,Goal.Orientation.Quaternion()};
+    Begin(P);
+    auto OnFeet=[&](const FSample& Base,const FArc& Arc)
+    {
+        const int N=FMath::CeilToInt(Arc.T*100.);
+        for (int J=1;J<=N;++J)
+        {
+            auto& S=Append(P,Base,Arc.At(double(J)/N),Arc.T/N);
+            if (!Arrest::Fit(P,A,S)) return false;
+        }
+        return true;
+    };
+    if (!OnFeet(A,{Start,Low,Crouch}) || !OnFeet(A,{Low,Launch,Thrust})) return false;
+    P.Route.Last().OpenBeforeLoad=true;
+    for (int J=1;J<=64;++J)
+    {
+        const double U=J/64.;
+        FState Fly=Launch;
+        Fly.Advance({},Air*U);
+        auto& S=Append(P,Land,Fly,Air/64.);
+        S.Ballistic=true;
+        S.Falling=J<64;
+        S.OpenBeforeLoad=J==63 || J==64;
+        if (S.Falling) for (int K=0;K<4;++K)
+        {
+            auto& Foot=S.Feet[K];
+            Foot.Tripod=false;
+            Foot.Point=FMath::Lerp(A.Feet[K].Point,Land.Feet[K].Point,U)+Up*(4.*U*(1.-U)*22.);
+            Foot.Angles=FMath::Lerp(A.Feet[K].Angles,Land.Feet[K].Angles,U);
+            Foot.Rotation=FQuat::Slerp(A.Feet[K].Rotation,Land.Feet[K].Rotation,U);
+            Foot.Offset=FMath::Lerp(A.Feet[K].Offset,Land.Feet[K].Offset,U);
+        }
+        if (!Arrest::Fit(P,A,S)) return false;
+    }
+    return OnFeet(Land,{Touch,Bend,Brake}) && OnFeet(Land,{Bend,End,Crouch}) && Validate(P);
+}
+
+static bool Drop(FPlan& P,const FGoal& Goal);
+
+static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Result)
+{
+    const auto& Status=Conditions.FindChecked(Source.Host);
+    if (Status.Neutralized()) return false;
+    for (const auto& Item:Order.Goals)
+    {
+        FGoal Goal;
+        if (!Item.World(Goal)) continue;
+        const double Elapsed=Source.Simulated-Order.Started;
+        Goal.Seconds=FMath::Max(.05,Goal.Seconds-Elapsed);
+        const FVector Delta=Goal.Center-Source.Dynamics.Center;
+        const bool Ground=Holds(Source.Route[Source.Cursor])>=3;
+        const bool Precise=FMath::Abs(Delta.Z)>.01 || !Goal.AngularVelocity.IsZero() || !Goal.Velocity.IsZero();
+        auto Try=[&](FName Method)
+        {
+            auto P=From(Source);
+            if (!P) return false;
+            bool More=false;
+            if (Method=="Walk")
+            {
+                if (!Ground || !Walk(*P,Goal,More))
+                {
+                    if (Goal.Stealth) UE_LOG(LogTemp,Display,TEXT("Шаг недоступен: захватов %d, верх %d, перенос %d, смещение %s, поз %d"),
+                        Holds(P->Route[0]),P->Assist,P->Route[0].Swing,*Delta.ToString(),P->Route.Num());
+                    return false;
+                }
+            }
+            else if (Method=="Jump")
+            {
+                if (!Ground || !Jump(*P,Goal)) return false;
+            }
+            else if (Method=="Drop")
+            {
+                if (!Ground || Status.Suppressed || !Drop(*P,Goal)) return false;
+            }
+            else if (Method=="Climb")
+            {
+                if (!Ground || !Cross(*P,Goal)) return false;
+            }
+            else if (Method=="Land")
+            {
+                if (Status.Suppressed || !TouchDown(*P,Goal)) return false;
+            }
+            else if (Method=="Roll")
+            {
+                if (!Ground || FMath::Abs(Delta.Z)>.01 || P->Assist) return false;
+                auto Stowed=P->Route[0];
+                Stowed.Upper.SetNum(4);
+                for (int K=0;K<8;++K)
+                {
+                    const int I=FSample::Slot(K);
+                    if (!Status.Seats[I] || !Status.Health[I]) return false;
+                    Stowed.Last[I]=Status.Seats[I].GetValue();
+                    Stowed.Points[I].Init(FVector::ZeroVector,41);
+                    const auto Frame=P->Roots[I]*Stowed.Body;
+                    Stowed.Foot(K)=FAnchor();
+                    Stowed.Foot(K).Point=Frame.GetLocation();
+                    Stowed.Foot(K).Rotation=Frame.GetRotation()*Stowed.Last[I];
+                }
+                auto Start=P->Route[0];
+                if (Start.Count()!=4 || Holds(Start)!=4) return false;
+                Start.Upper=Stowed.Upper;
+                for (int I=1;I<8;I+=2) Start.Last[I]=Stowed.Last[I];
+                P->Assist=true;
+                P->Route[0]=Stowed;
+                P->Route.Add(Start);
+                P->Intent=FTransform(Goal.Orientation,Goal.Center);
+                if (!P->BuildRoll()) return false;
+                P->Cursor=1;
+                if (!Validate(*P)) return false;
+                More=true;
+            }
+            else if (Method=="Levitate")
+            {
+                if (Status.Suppressed || !Track(*P,Goal,true)) return false;
+            }
+            else if (!Ground || !Track(*P,Goal,false)) return false;
+            Order.Target=Goal;
+            Order.Selected=Item.Index;
+            Order.Method=Method;
+            Order.Scheduled=Elapsed+Duration(*P);
+            Order.Reached=Order.Reconsider=false;
+            Order.Continue=More;
+            Result=P;
+            return true;
+        };
+        if (Goal.Drop)
+        {
+            if (!Goal.Jump && Try("Drop")) return true;
+            continue;
+        }
+        if (Goal.Jump)
+        {
+            if (Try("Jump")) return true;
+            continue;
+        }
+        const double Range=Delta.Size();
+        if (!Ground && Goal.Stealth && Try("Land")) return true;
+        if (Ground && Range<=35. && Try("Stance")) return true;
+        const double FlightSpeed=100.*MaxLevitationSpeed.GetValueOnGameThread();
+        const double FlightTime=Status.Suppressed || FlightSpeed<=0. ? BIG_NUMBER :
+            FMath::Max(1.5*Range/FlightSpeed,FMath::Sqrt(6.*FMath::Abs(Delta.Z)/196.));
+        // Оцениваем время вместе с подготовкой, разгоном и возвращением
+        // опор. Оценка определяет порядок проб; каждую попытку проверяем
+        // с реальными опорами, ограничениями сил и объёмами препятствий.
+        const double RollTime=5.+Range/120.;
+        const double Turns=Range/(2.*UE_DOUBLE_PI*Source.Radius*1.04);
+        const bool Fast=Range/Goal.Seconds>FlightSpeed || Status.Suppressed;
+        if (Ground && !Goal.Stealth && !Precise && Fast && Turns>=2.5 && Turns<12.5 &&
+            RollTime<FlightTime && Try("Roll")) return true;
+        const bool Obstacle=Ground && FMath::Abs(Delta.Z)>=32. && Range<=600.;
+        if (Obstacle && (Goal.Stealth || FlightTime>Goal.Seconds) && Try("Climb")) return true;
+        if (Ground && (Goal.Stealth || !Precise) && Try("Walk")) return true;
+        if (Try("Levitate")) return true;
+        if (Obstacle && !Goal.Stealth && FlightTime<=Goal.Seconds && Try("Climb")) return true;
+        if (Ground && Precise && !Goal.Stealth && Try("Walk")) return true;
+    }
+    return false;
+}
+
+static void Install(AActor* Body,const TSharedPtr<FPlan>& Plan,const TSharedPtr<FMotionOrder>& Order)
+{
+    auto& P=*Plan;
+    P.Running=true;
+    P.Serial=IndexOf(Body,"GaitCommandSerial")+1;
+    SetIndex(Body,"GaitCommandSerial",P.Serial);
+    SetIndex(Body,"GaitResult",1);
+    SetFlag(Body,"GaitActive",true);
+    for (auto D:P.Drivers) SetFlag(D.Get(),"ClockOwned",true);
+    Plans.Add(Body,Plan);
+    Conditions.FindChecked(Body).Order=Order;
+    Refusals.Remove(Body);
+    // Смена команды не расходует времени. В частности, освобождённая
+    // или исчезнувшая кисть не может сохранять силу из предыдущей фазы.
+    if (P.Cursor<P.Checked)
+    {
+        auto Probe=P.Dynamics;
+        FForces Last;
+        if (P.Integrate(P.Cursor+1,Probe,Last,&P.Effort))
+        {
+            const auto& Pose=P.Route[P.Cursor];
+            P.Reactions.Init(FVector::ZeroVector,Pose.Count());
+            auto* Shares=Field<FArrayProperty>(Body,"FootShares");
+            double Total=0.;
+            for (const auto& F:P.Effort.Feet) Total+=F.Size();
+            auto* Values=Shares && CastField<FDoubleProperty>(Shares->Inner) ?
+                Shares->ContainerPtrToValuePtr<TArray<double>>(Body) : nullptr;
+            if (Values) Values->Init(0.,8);
+            bool Held=false;
+            for (int K=0;K<Pose.Count();++K)
+            {
+                P.Reactions[K]=P.Effort.Feet[K]/Weight;
+                const bool Locked=!P.Reactions[K].IsZero();
+                Held|=Locked;
+                if (Values && Locked) (*Values)[FSample::Slot(K)]=P.Effort.Feet[K].Size()/Total;
+                auto* Driver=P.Drivers[FSample::Slot(K)].Get();
+                SetFlag(Driver,"FootLocked",Locked);
+                SetFlag(Driver,"Leg7ZCarrying",Locked);
+            }
+            SetFlag(Body,"StanceValid",Held);
+        }
+    }
+    if (auto* Eyes=Body->FindComponentByClass<UBeholderEyeControl>())
+    {
+        if (Eyes->ChargingCount() && P.Assist)
+            for (int K=4;K<8;++K)
+            {
+                const int I=FSample::Slot(K);
+                if (!P.RollPath.IsEmpty() || P.Route.ContainsByPredicate([&](const FSample& S)
+                    { return S.Loaded(K) || S.Points[I]!=P.Route[P.Cursor].Points[I]; }))
+                    Eyes->ReleaseEye(I);
+            }
+        if (Eyes->ProtectingEye() && P.RollPath.IsEmpty() && P.Dynamics.Omega.IsNearlyZero()) Eyes->FinishRoll();
+    }
+}
+
+#include "GaitRecovery.inl"
+
+// Если закрытая кисть у пола мешает начать тормозной вылет, разрешить
+// не более 50 мс проверенного качения до следующей попытки. Сам путь
+// шара проверяем на 1,2 с вперёд, пока есть место для выбега.
+constexpr double BrakeWindow=.05;
+static bool RollBlocked(const FPlan& P)
+{
+    if (!P.OnTrack() || P.Dynamics.Velocity.Size2D()<1.) return false;
+    const auto Ball=FCollisionShape::MakeSphere(P.Radius+.05);
+    auto From=P.Dynamics.Center;
+    double Look=0.;
+    for (int J=P.Cursor+1;J<=P.Checked && Look<1.2;++J)
+    {
+        Look+=P.Route[J].Seconds;
+        if ((J-P.Cursor)%16 && J<P.Checked && Look<1.2) continue;
+        const auto To=P.Center(P.Route[J]);
+        if (P.Host->GetWorld()->SweepTestByObjectType(From,To,FQuat::Identity,
+            P.Filters[0],Ball,P.BoundsQuery)) return true;
+        From=To;
+    }
+    return false;
+}
+
+static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
+{
+    if (!P.Live(Body) || !P.PrepareDynamics(P.Checked)) return false;
+    const bool Obstacle=RollBlocked(P);
+    if (Obstacle && Recover(Body,P)) return true;
+    P.Credit+=Dt;
+    if (Obstacle) P.Credit=FMath::Min(P.Credit,BrakeWindow);
+    int Next=P.Cursor;
+    while (Next<P.Checked && P.Credit+1.e-9>=P.Route[Next+1].Seconds)
+    {
+        const auto& A=P.Route[Next];
+        const auto& B=P.Route[Next+1];
+        if (Next>P.Cursor && (A.Swing!=B.Swing || A.Partner!=B.Partner || A.Falling!=B.Falling)) break;
+        bool Touch=false,Seat=false;
+        for (int K=0;K<B.Count();++K)
+        {
+            // При нулевой длине секция сохраняет последнюю фактическую
+            // ориентацию. На редком кадре нельзя пропускать выравнивание
+            // только что втянутой кисти перед посадкой в гнездо.
+            const int I=FSample::Slot(K);
+            if (Next>P.Cursor && B.Points[I].Last().IsZero() && !A.Points[I].Last().IsZero() &&
+                !B.Last[I].Equals(P.Route[P.Cursor].Last[I],1.e-7)) Seat=true;
+            if (B.Loaded(K) && !A.Loaded(K))
+            {
+                if (!P.Current(B.Foot(K))) return false;
+                Touch=true;
+            }
+        }
+        if (Seat) break;
+        ++Next;
+        P.Credit-=B.Seconds;
+        if (Touch || B.OpenBeforeLoad || (A.Swing>=0 && B.Swing<0)) break;
+    }
+    if (Next>P.Cursor)
+    {
+        auto* Eyes=Body->FindComponentByClass<UBeholderEyeControl>();
+        if (!P.RollPath.IsEmpty())
+        {
+            if (!Eyes) return false;
+            if (!P.RollPath[P.Cursor].ProtectEye && P.RollPath[Next].ProtectEye &&
+                !Eyes->BeginRoll(P.End.GetLocation()-P.Dynamics.Center)) return false;
+            if (P.RollPath[Next].ProtectEye && !P.RollPath[Next].Omega.IsNearlyZero(1.e-10) && !Eyes->RollReady())
+            { P.Credit=0.; return true; }
+        }
+        if (!P.CommitChecked(Body,Next)) return false;
+        if (Eyes && Eyes->ProtectingEye())
+        {
+            if (P.RollPath.IsValidIndex(P.Cursor) && P.RollPath[P.Cursor].ProtectEye) Eyes->TrackRoll(P.Dynamics.Velocity);
+            else if (P.Dynamics.Omega.IsNearlyZero()) Eyes->FinishRoll();
+        }
+    }
+    if (P.Cursor==P.Checked)
+    {
+        if (Order.Continue) Order.Reconsider=true;
+        else Order.Reached=true;
+    }
+    return true;
+}
+}
+
+void TickMotions(UWorld* World,double Seconds)
+{
+    const auto Snapshot=Plans;
+    for (const auto& Pair:Snapshot)
+    {
+        auto* Body=Pair.Key.Get();
+        auto Plan=Pair.Value;
+        if (!Body || Body->GetWorld()!=World || Plans.FindRef(Body)!=Plan) continue;
+        if (!Plan->Running)
+        {
+            // В стойке после завершения маршрута нет очередного вызова
+            // навигатора. Отслеживаем только реально занятые контакты.
+            if (IndexOf(Body,"GaitResult")==2 && !Flag(Body,"GaitActive") &&
+                IndexOf(Body,"GaitCommandSerial")==Plan->Serial && !Plan->Deploying)
+            {
+                const auto& Held=Plan->Route[Plan->Cursor];
+                for (int K=0;K<Held.Count();++K)
+                    if (Held.Loaded(K) && !Plan->Current(Held.Foot(K)))
+                    {
+                        if (!Motion::Recover(Body,*Plan)) Plan->Stance(Body);
+                        break;
+                    }
+            }
+            continue;
+        }
+        if (!Plan->Directed) continue;
+        auto Order=Conditions.FindChecked(Body).Order;
+        if (!Order) continue;
+        if (Plan->AirBlocked)
+        {
+            if (!Plan->Live(Body,false)) { Plan->Stop(Body,-1); continue; }
+            if (World->GetTimeSeconds()<Plan->RetryTime) continue;
+        }
+        if (!Order->Recovering) for (const auto& Item:Order->Goals)
+        {
+            if (Item.Index!=Order->Selected || !Item.Relative) continue;
+            FBeholderMotionGoal Now;
+            if (!Item.World(Now) || !Now.Center.Equals(Order->Target.Center,.01) ||
+                !Now.Orientation.Equals(Order->Target.Orientation,.01)) Order->Reconsider=true;
+        }
+        if (Order->Reconsider || (Order->Reached && (!Plan->Live(Body) ||
+            !Plan->Dynamics.Velocity.IsNearlyZero() || !Plan->Dynamics.Omega.IsNearlyZero())))
+        {
+            TSharedPtr<FPlan> Next;
+            if (Order->Reconsider && !Order->Recovering && Motion::Select(*Plan,*Order,Next))
+            {
+                Motion::Install(Body,Next,Order);
+                Plan=Next;
+            }
+            else
+            {
+                if (!Motion::Recover(Body,*Plan)) { Plan->Stop(Body,-2); continue; }
+                Plan=Plans.FindRef(Body);
+                Order=Conditions.FindChecked(Body).Order;
+            }
+        }
+        if (Order->Reached || Plan->AirBlocked) continue;
+        if (!Motion::Run(Body,*Plan,*Order,Seconds) && !Motion::Recover(Body,*Plan)) Plan->Stop(Body,-2);
+    }
+}

@@ -45,17 +45,6 @@ bool FPlan::FindFoot(int K,FVector Ray,double Depth,FAnchor& Site,bool Initial) 
 bool FPlan::SettleClock()
 {
     double Scale=1./Tempo;
-    for (int J=1;J<Route.Num();++J)
-    {
-        const auto& A=Route[J-1];
-        const auto& B=Route[J];
-        for (int I=0;I<8;I+=2)
-        {
-            const double Roll=FMath::RadiansToDegrees(A.Last[I].AngularDistance(B.Last[I]));
-            const double Turn=FMath::Max(Roll,PeakTurn(A.Points[I],B.Points[I]));
-            Scale=FMath::Max(Scale,1.05*Turn/(Rates[I]*B.Seconds));
-        }
-    }
     for (;Scale<=6.;Scale*=1.35)
     {
         bool Safe=true;
@@ -66,7 +55,7 @@ bool FPlan::SettleClock()
             if (J+1<Route.Num())
                 S.Acceleration=GaitDrive::Acceleration(Center(Route[J-1]),C,Center(Route[J+1]),
                     Scale*S.Seconds,Scale*Route[J+1].Seconds);
-            if (S.Acceleration.Size()>230. || !Balance(S,C,S.Swing) ||
+            if (S.Acceleration.Size()>StrideComfort-10. || !Balance(S,C,S.Swing) ||
                 (S.Swing<0 && Route[J-1].Swing>=0 && !Balance(S,C,Route[J-1].Swing)))
             { Safe=false; break; }
         }
@@ -103,12 +92,12 @@ bool FPlan::LocalStep(FVector Travel,double Span)
     }
     Uneven|=Span<105.;
     End=Start.Body;
-    End.AddToTranslation(Travel+Up*(Floor+105.-C.Z));
+    End.AddToTranslation(Travel+Up*(Directed ? Floor-Start.Feet[0].Point.Z : Floor+105.-C.Z));
     if (Host->GetWorld()->SweepTestByChannel(C,(Shell*End).GetLocation(),FQuat::Identity,
         ECC_Visibility,FCollisionShape::MakeSphere(Radius+.5),ContactQuery)) return false;
     CrossHeight=9.;
     Pace=1;
-    RequestedPace=IndexOf(Owner.Get(),"Pace");
+    RequestedPace=Directed ? Pace : IndexOf(Owner.Get(),"Pace");
     Flow=true;
     Route.Reserve(545);
     return Build(.72) && (Tempo>1. || SettleClock());

@@ -7,6 +7,70 @@
 
 class UBeholderEyeControl;
 
+/** Полное конечное состояние. Для Reference≠null центр и ориентация
+ * заданы относительно объекта, обе скорости — в мировых осях. */
+USTRUCT(BlueprintType)
+struct FBeholderMotionGoal
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") FVector Center=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") FRotator Orientation=FRotator::ZeroRotator;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") FVector Velocity=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") FVector AngularVelocity=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double Seconds=0.;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") TObjectPtr<AActor> Reference=nullptr;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") int32 Priority=0;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Stealth=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Jump=false;
+    /** Отпустить потолок, разогнаться вниз, затормозить и встать на пол. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Drop=false;
+};
+
+USTRUCT(BlueprintType)
+struct FBeholderMotionState
+{
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector Velocity=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector AngularVelocity=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldForce=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldTorque=FVector::ZeroVector;
+    /** Две силы (Н) приложены в точках ±FieldArm (м от центра, мировые оси). */
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldArm=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldPositive=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldNegative=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double FieldSpent=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector ContactForce=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector ContactTorque=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<double> LegLimits;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SocketForces;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double Elapsed=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector LinearImpulse=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector AngularImpulse=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector FieldImpulse=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FName Method=NAME_None;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double ScheduledSeconds=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") int32 SelectedGoal=INDEX_NONE;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") bool Reached=false;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") bool Suppressed=false;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") bool Neutralized=false;
+};
+
+UINTERFACE(BlueprintType)
+class UBeholderContactReceiver : public UInterface
+{
+    GENERATED_BODY()
+};
+
+class BEHOLDERGAITMATH_API IBeholderContactReceiver
+{
+    GENERATED_BODY()
+public:
+    /** Воздействие на опору в мировой точке UE: средняя сила (Н) и
+     * импульс (Н·с) за завершённый интервал, отдельно для каждого когтя. */
+    UFUNCTION(BlueprintNativeEvent, Category="Beholder|Gait")
+    void ReceiveBeholderLoad(UPrimitiveComponent* Surface,FVector Point,FVector Force,FVector Impulse);
+};
+
 UENUM(BlueprintType)
 enum class EBeholderFacing : uint8
 {
@@ -22,6 +86,27 @@ class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
+    /** Скорости — см/с и рад/с, силы и моменты — Н и Н·м. */
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static FBeholderMotionState GaitMotion(AActor* Body);
+
+    /** Выбрать первое достижимое желание по приоритету. Время в секундах от команды. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool RequestGaitMotion(AActor* Body,const TArray<FBeholderMotionGoal>& Goals);
+
+    /** Относительная работоспособность 0..1. Ноль немедленно снимает опорную реакцию. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool SetGaitLegHealth(AActor* Body,int32 Slot,double Fraction);
+
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static double GaitForceLimit(const TArray<FVector>& Chain,double SectionLimit,FVector Direction);
+
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool SuppressTelekinesis(AActor* Body,bool Suppressed);
+
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static bool KnowsSupport(AActor* Body,AActor* Surface);
+
     /** Auto-plant from the current sockets: -1 refused, 0 deploying, 1 planted.
      *  Goals is retained for existing Blueprint pins; world markers are ignored. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
@@ -64,11 +149,11 @@ public:
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static bool RollMotion(AActor* Body, FVector& Velocity, FVector& AngularVelocity, double& Slip, int32& Pushes);
 
-    /** World preview acceleration in cm/s^2, including crouch and rise. */
+    /** Фактическое ускорение центра, см/с². */
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static FVector DriveAcceleration(AActor* Body);
 
-    /** Required moment about the shell centre, in body weights times cm. */
+    /** Суммарный момент относительно центра шара, в весах тела · см. */
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static FVector DriveMoment(AActor* Body);
 

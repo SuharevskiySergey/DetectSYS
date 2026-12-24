@@ -14,12 +14,17 @@ bool FPlan::BuildRoll()
     const FSample Stowed=Route[0],Start=Route.Last();
     const auto Deck=Start.Feet[0].Claws[0];
     const FVector Origin=Center(Start),Up=FVector::UpVector;
+    const auto Initial=Start.Body.GetRotation();
+    const auto Lane=(Intent.GetLocation()-Origin).GetSafeNormal2D();
+    const auto Across=Up^Lane;
     if (!Deck.Component.IsValid() || Deck.Normal.Z<.99999 || Uneven || Start.Count()!=8 ||
-        !Origin.Equals(Start.Body.GetLocation(),.001) || !Start.Body.GetRotation().IsIdentity()) return false;
+        !Origin.Equals(Start.Body.GetLocation(),.001) || Initial.GetAxisZ().Z<.99999 || Lane.IsZero()) return false;
+    if (!Dynamics.Omega.IsNearlyZero() || (Dynamics.Velocity|Lane)<-.001 ||
+        (Dynamics.Velocity|Lane)>70. || FVector::VectorPlaneProject(Dynamics.Velocity,Lane).Size()>.01) return false;
     const double Floor=Deck.Point.Z;
-    const double Steer=FMath::Clamp(double(RollSteer.GetValueOnGameThread()),-1.,1.);
+    const double Steer=Directed ? 0. : FMath::Clamp(double(RollSteer.GetValueOnGameThread()),-1.,1.);
     const double Gravity=-Host->GetWorld()->GetGravityZ();
-    const FSurface Ground{Radius,Gravity,FMath::Clamp(double(RollGrip.GetValueOnGameThread()),.05,1.)};
+    const FSurface Ground{Radius,Gravity,FMath::Max(0.,double(RollGrip.GetValueOnGameThread()))};
     if (Gravity<=0. || Radius<1.) return false;
     constexpr int Hz=144;
     constexpr double Dt=1./Hz;
@@ -41,20 +46,40 @@ bool FPlan::BuildRoll()
         }
         for (int D=0;D<3;++D)
             for (int V=0;V<4;++V)
-                Corners.Add(Eye.Head()-Origin+Eye.Rotation.RotateVector(Vertex(D,V,0.,LidScale)));
+                Corners.Add(Initial.UnrotateVector(Eye.Head()-Origin+Eye.Rotation.RotateVector(Vertex(D,V,0.,LidScale))));
     }
     auto Height=[&](const FQuat& Q,FVector* Pivot=nullptr)
     {
         const FVector Down=Q.UnrotateVector(-Up);
-        double H=Radius;
-        if (Pivot) *Pivot=-Up*Radius;
-        for (const FVector& V:Corners)
-            if ((V|Down)>H)
-            {
-                H=V|Down;
-                if (Pivot) *Pivot=Q.RotateVector(V);
-            }
-        return H;
+        // Сначала выбрать по одной нижней вершине каждой кисти. Три
+        // почти совпадающих острия не должны утроить жёсткость контакта.
+        // Для двух нижних гнёзд порядок обхода не влияет на центр давления.
+        FVector Low=FVector::ZeroVector,Other=Low;
+        for (int K=0;K<8;++K)
+        {
+            FVector V=Corners[K*12];
+            for (int J=1;J<12;++J)
+                if ((Corners[K*12+J]|Down)>(V|Down)) V=Corners[K*12+J];
+            if ((V|Down)>(Low|Down)) { Other=Low; Low=V; }
+            else if ((V|Down)>(Other|Down)) Other=V;
+        }
+        // C²-огибающая: вне перехода совпадает с большей высотой.
+        // Производная по высоте каждой детали даёт долю её реакции.
+        // В точке равенства запас 3/16 ширины, а не вся ширина.
+        auto Blend=[](FVector A,FVector B,double Width)
+        {
+            const double Gap=A.Z-B.Z;
+            if (Gap>=Width) return B;
+            if (Gap<=-Width) return A;
+            const double U=.5*(1.+Gap/Width);
+            auto Point=FMath::Lerp(A,B,U*U*(3.-2.*U));
+            Point.Z=A.Z-Width*U*U*U*(2.-U);
+            return Point;
+        };
+        const auto Tips=Blend(Q.RotateVector(Low),Q.RotateVector(Other),4.);
+        const auto Contact=Blend(-Up*Radius,Tips,4.8);
+        if (Pivot) *Pivot=Contact;
+        return -Contact.Z;
     };
 
     // An index range denotes an actual stationary tripod. The forces used
@@ -67,6 +92,10 @@ bool FPlan::BuildRoll()
     TArray<FPlant> Plants;
     FMotion M;
     M.Position=Origin;
+    M.Orientation=Initial;
+    M.Velocity=Dynamics.Velocity;
+    M.Omega=Dynamics.Omega;
+    GaitDynamics::FWrench Traction;
     int Pushes=0;
     const int Base=Route.Num()-1;
     Route.Last().OpenBeforeLoad=true;
@@ -84,6 +113,9 @@ bool FPlan::BuildRoll()
         Info.Omega=M.Omega;
         Info.Pushes=Pushes;
         Info.Slip=M.Slip;
+        Info.Ground=Traction;
+        Info.Friction=Ground.Friction;
+        Traction={};
         if (OnDeck)
         {
             FVector Feature;
@@ -98,14 +130,21 @@ bool FPlan::BuildRoll()
     };
     auto Offset=[&](int K)
     {
-        return Stowed.Foot(K).Head()-Origin;
+        return Initial.UnrotateVector(Stowed.Foot(K).Head()-Origin);
     };
     for (int K=0;K<4;++K) Plants.Add({K,Base,Base,Start.Feet[K]});
     // Close the iris while still supported. The first nonzero angular
     // impulse is gated by the actual iris endpoint in DeployStand.
     constexpr int Ready=Hz/3;
+    const auto Entry=M.Velocity;
+    const auto Exit=Entry.GetClampedToMaxSize(8.);
     for (int J=1;J<=Ready;++J)
+    {
+        const FMotion Before=M;
+        M.Velocity=FMath::Lerp(Entry,Exit,Smooth(double(J)/Ready));
+        M.Advance(Before,Dt);
         Emit(TEXT("Подготовка к толчку"),false,J==Ready);
+    }
     Route.Last().OpenBeforeLoad=true;
     for (int K=0;K<4;++K) RollPath.Last().Reaction[K]=Up*.25;
 
@@ -123,19 +162,21 @@ bool FPlan::BuildRoll()
     const double Det=XX*YY-XY*XY;
     if (Det<1.) return false;
     const double Drop=Origin.Z-Floor-Radius-Clearance;
-    constexpr int Tuck=Hz*6/5;
+    // Передние кисти должны сесть в гнёзда до первого подъёма на
+    // огибающую когтей. Задняя пара начинает толчок, пока ещё есть ход.
+    constexpr int Tuck=Hz/2;
     for (int J=1;J<=Hz;++J)
     {
         const double T=(J-.5)*Dt;
         const double Normal=1.-Drop*60.*T*(1.-T)*(1.-2.*T)/Gravity;
-        const double Thrust=10.*6.*T*(1.-T)/Gravity;
-        const FVector COP=M.Position-Mean-FVector::ForwardVector*((M.Position.Z-Floor+IBody/Radius)*Thrust/Normal);
+        const double Thrust=(10.-(Exit|Lane))*6.*T*(1.-T)/Gravity;
+        const FVector COP=M.Position-Mean-Lane*((M.Position.Z-Floor+IBody/Radius)*Thrust/Normal);
         const FVector Weight((COP.X*YY-COP.Y*XY)/Det,(COP.Y*XX-COP.X*XY)/Det,0.);
         FImpulse Feet;
         FVector Forces[4];
         for (int K=0;K<4;++K)
         {
-            Forces[K]=FVector(Thrust,0.,Normal)*(.25+((Start.Feet[K].Point-Mean)|Weight));
+            Forces[K]=(Lane*Thrust+Up*Normal)*(.25+((Start.Feet[K].Point-Mean)|Weight));
             Feet.Add(Start.Feet[K].Point-M.Position,Forces[K]*(Gravity*Dt));
         }
         const auto Before=M;
@@ -150,9 +191,9 @@ bool FPlan::BuildRoll()
     for (auto& P:Plants) P.Last=Touch;
     auto Coast=[&]()
     {
-        M=Ground.Step(M,FImpulse{},Dt,Height);
+        M=Ground.Step(M,FImpulse{},Dt,Height,Traction);
         Emit(TEXT("Качение по инерции"),true);
-        if (M.Velocity.X>1. && M.Omega.Y>0. && Route.Num()<Hz*55) return true;
+        if ((M.Velocity|Lane)>1. && (M.Omega|Across)>0. && Route.Num()<Hz*55) return true;
         UE_LOG(LogTemp,Warning,TEXT("Roll stalled at %.2f: %s %s"),M.Angle,*M.Velocity.ToString(),*M.Omega.ToString());
         return false;
     };
@@ -167,7 +208,7 @@ bool FPlan::BuildRoll()
     {
         Point.Z=Floor;
         FAnchor Seed=Stowed.Foot(K),Site;
-        Seed.Rotation=M.Orientation*Seed.Rotation;
+        Seed.Rotation=M.Orientation*Initial.Inverse()*Seed.Rotation;
         if (!Probe(Point+Up,Point-Up,Site) || Site.Component!=Deck.Component ||
             !FitClaws(Seed,Site,LidRadius*LidScale+Clearance,false)) return false;
         Plants.Add({K,Route.Num()-1,Route.Num()-1,Site});
@@ -221,7 +262,7 @@ bool FPlan::BuildRoll()
             Forces[L]=(Up-R.GetSafeNormal2D()*.12)*(L ? Right : Left);
             Feet.Add(R,Forces[L]*(Gravity*Dt));
         }
-        FMotion Next=Ground.Step(M,Feet,Dt,Height);
+        FMotion Next=Ground.Step(M,Feet,Dt,Height,Traction);
         if (Brake && (Next.Velocity|M.Velocity)<=0.)
         {
             // Dissipative stop: the final substep ends at rest rather
@@ -231,8 +272,21 @@ bool FPlan::BuildRoll()
                 UE_LOG(LogTemp,Warning,TEXT("Roll brake residual %.2f: %s %s"),M.Angle,*Next.Velocity.ToString(),*Next.Omega.ToString());
                 return false;
             }
-            Next.Omega=Next.Velocity=FVector::ZeroVector;
-            Next.Slip=0.;
+            // Запрос последнего ограниченного тормозного импульса. Проверка
+            // совместно с опорами и трением выполняется в PrepareDynamics.
+            const FVector BrakeForce=-Next.Velocity*(GaitDynamics::Mass*.01/Dt);
+            const FVector BrakeTorque=-Next.Omega*(GaitDynamics::Inertia/Dt);
+            GaitDynamics::FField BrakeField;
+            BrakeField.Supply(BrakeForce,BrakeTorque,GaitDynamics::FieldLimit);
+            if (!BrakeField.Applied.Force.Equals(BrakeForce,1.e-6) ||
+                !BrakeField.Applied.Torque.Equals(BrakeTorque,1.e-7)) return false;
+            const FVector V=Next.Velocity+BrakeForce*(100.*Dt/GaitDynamics::Mass);
+            const FVector W=Next.Omega+BrakeTorque*(Dt/GaitDynamics::Inertia);
+            Next=M;
+            Next.Velocity=V;
+            Next.Omega=W;
+            Next.Advance(M,Dt);
+            Next.Slip=Next.Velocity.Size();
         }
         M=Next;
         auto& Info=Emit(Phase,true);
@@ -242,12 +296,12 @@ bool FPlan::BuildRoll()
             Info.Reaction[P.K]=Forces[L];
             P.Last=Route.Num()-1;
         }
-        return M.Velocity.X>=0. && M.Omega.Y>=0.;
+        return (M.Velocity|Lane)>=-1.e-8 && (M.Omega|Across)>=-1.e-8;
     };
 
-    const double Turns=FMath::RoundToDouble((Intent.GetLocation().X-Origin.X)/(2.*UE_DOUBLE_PI*Radius*1.04));
+    const double Turns=FMath::RoundToDouble((Intent.GetLocation()-Origin).Size2D()/(2.*UE_DOUBLE_PI*Radius*1.04));
     if (Turns<3. || Turns>12.) return false;
-    const double StopAngle=360.*Turns+(RollInvert.GetValueOnGameThread() ? 180. : 0.);
+    const double StopAngle=360.*Turns+(!Directed && RollInvert.GetValueOnGameThread() ? 180. : 0.);
     for (int Beat=0;Beat<Turns;++Beat)
     {
         int Ids[2]={0,1};
@@ -270,11 +324,16 @@ bool FPlan::BuildRoll()
         }
         else
         {
+            Ids[0]=Ids[1]=INDEX_NONE;
             for (int K=0;K<4;++K)
-                if (Offset(K).X<0.) Ids[Offset(K).Y>0.]=K;
+            {
+                const auto R=Initial.RotateVector(Offset(K));
+                if ((R|Lane)<-10. && FMath::Abs(R|Across)>10.) Ids[(R|Across)>0.]=K;
+            }
+            if (Ids[0]<0 || Ids[1]<0) return false;
         }
         const double Demand=Steer*.14*FMath::Sin(2.*UE_DOUBLE_PI*Beat/(Turns-1.));
-        const FVector Heading(FMath::Cos(Demand),FMath::Sin(Demand),0.);
+        const FVector Heading=Lane*FMath::Cos(Demand)+Across*FMath::Sin(Demand);
         ++Pushes;
         Route.Last().OpenBeforeLoad=true;
         for (int J=0;Energy()<DesiredEnergy;++J)
@@ -310,7 +369,7 @@ bool FPlan::BuildRoll()
     Route.Last().OpenBeforeLoad=true;
     // Brake by the work still needed to exhaust the kinetic and downhill
     // energy. A finite lever and friction limit determine the stopping pose.
-    for (int J=0;!M.Velocity.IsZero();++J)
+    for (int J=0;!M.Velocity.IsNearlyZero(1.e-8) || !M.Omega.IsNearlyZero(1.e-8);++J)
     {
         if (J>=Hz*2) return false;
         const FVector Arm=(Plants[BrakeIds[0]].Site.Point+Plants[BrakeIds[1]].Site.Point)*.5-M.Position;
@@ -495,11 +554,7 @@ bool FPlan::RollContact(const FSample& S) const
     for (int K=0;K<S.Count();++K)
     {
         if (S.Loaded(K) && !Current(S.Foot(K))) return false;
-        if (!Info.Reaction[K].IsZero())
-        {
-            FVector Forces[3];
-            if (!S.Loaded(K) || !TripodForces(S.Foot(K),Info.Reaction[K],Forces)) return false;
-        }
+        if (!Info.Reaction[K].IsZero() && !S.Loaded(K)) return false;
     }
     return true;
 }
@@ -507,20 +562,21 @@ bool FPlan::RollContact(const FSample& S) const
 bool FPlan::RollSupport(AActor* Body)
 {
     const auto& S=Route[Cursor];
-    const auto& Info=RollPath[Cursor];
     auto* FieldShares=Field<FArrayProperty>(Body,"FootShares");
-    if (!FieldShares || !CastField<FDoubleProperty>(FieldShares->Inner) || !RollContact(S)) return false;
+    if (!FieldShares || !CastField<FDoubleProperty>(FieldShares->Inner)) return false;
+    const bool Valid=RollContact(S);
+    if (!Valid) Effort={};
     auto& Shares=*FieldShares->ContainerPtrToValuePtr<TArray<double>>(Body);
     Shares.Init(0.,8);
     Reactions.Init(FVector::ZeroVector,8);
     for (int K=0;K<8;++K)
     {
         const int I=FSample::Slot(K);
-        Reactions[K]=Info.Reaction[K];
+        Reactions[K]=Effort.Feet[K]/GaitDynamics::Weight;
         Shares[I]=Reactions[K].Z;
         SetFlag(Drivers[I].Get(),"FootLocked",Shares[I]>0.);
         SetFlag(Drivers[I].Get(),"Leg7ZCarrying",Shares[I]>0.);
     }
     SetFlag(Body,"StanceValid",false);
-    return true;
+    return Valid;
 }

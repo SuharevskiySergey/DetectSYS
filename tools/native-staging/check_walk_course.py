@@ -42,6 +42,7 @@ def stand(w, number, state):
 
 def tick(dt):
     global phase, body, nav, arena, ctrl, original, target, last, slot, join, previous, camera, goal, planted, tile
+    global released
     try:
         w = editor.get_game_world()
         if phase == 'exit':
@@ -129,8 +130,9 @@ def tick(dt):
             camera = pc.get_view_target()
             assert camera.get_class().get_name() == 'CameraActor'
             planted = {}
+            released = {}
             report['runs'].append(dict(actors=len(built), level=goal.get_path_name(), swings=0,
-                                       begun=since, times={}, maxSlip=0.,
+                                       begun=since, times={}, maxSlip=0., beats=[],
                                        start=previous.to_tuple(), maxDelta=0., events=[], pads=[]))
             slot, last, phase = -1, -1., 'walk'
             return
@@ -168,7 +170,12 @@ def tick(dt):
             run['cursor'] = cursor
             acceleration = u.BeholderGaitMathLibrary.drive_acceleration(body)
             load = u.Vector(0, 0, 1)+acceleration/980.
-            error = (sum(forces, u.Vector())-load).length()
+            state = u.BeholderGaitMathLibrary.gait_motion(body)
+            assert state.field_spent <= 5880.00001
+            assert all(f.length() <= cap+.001 <= 4910.0011 for f,cap in zip(state.socket_forces,state.leg_limits))
+            assert (state.linear_impulse-state.velocity*5.).length() < .005
+            assert (state.angular_impulse-state.angular_velocity*50.).length() < .005
+            error = (sum(forces, (state.field_force+state.contact_force)/4900.)-load).length()
             run['forceError'] = max(run.get('forceError', 0.), error)
             assert error < .00002, (error, p, moving)
             current = {}
@@ -182,9 +189,23 @@ def tick(dt):
             assert len(swing) <= 2 and not set(current).intersection(swing)
             if moving != slot and moving >= 0:
                 assert moving in swing
-                if len(swing) == 2 or len(run.get('lastBeat', [])) == 2:
+                rescue = (swing == [0] and 'onTile' in run and 'loss' not in run['events']
+                          and not tile.get_actor_enable_collision() and set(current) == {2, 4, 6})
+                if not rescue:
                     assert not set(swing).intersection(run.get('lastBeat', []))
-                run['lastBeat'] = swing
+                    run['lastBeat'] = swing
+                # Различаем короткое продвижение центра и повторный захват
+                # на месте. Для этого сравниваем сами три точки до и после.
+                beat = dict(x=x, slots=swing, rescue=rescue, displacement={})
+                run['beats'].append(beat)
+                for k in swing:
+                    released[k] = (beat, planted.get(k))
+            for k in list(released):
+                if k in swing:
+                    continue
+                beat, before = released.pop(k)
+                if before and k in current:
+                    beat['displacement'][k] = (sum(current[k], u.Vector())-sum(before, u.Vector())).length()/3.
             pair = run.get('inFlight')
             if pair:
                 held = set(pair['held'])
@@ -284,9 +305,21 @@ def tick(dt):
             if ('loss' not in events and 'onTile' in run and 4480 < x < 4540
                     and not tile.get_actor_enable_collision() and moving == 0 and set(ids) == {2,4,6}):
                 run['hold'] = p.to_tuple()
+                run['lossSpeed'] = state.velocity.to_tuple()
+                run['lossTime'] = state.elapsed
                 event('loss')
             if 'loss' in events and 'replant' not in events and 0 in current:
-                assert (p-u.Vector(*run['hold'])).length() < .001 and len(ids)==12
+                # На ходу до новой посадки остаётся импульс корпуса.
+                # При перехвате на трёх опорах проверяем горизонтальный
+                # выбег и амортизацию, а не принудительную фиксацию позы.
+                dt_loss = state.elapsed-run['lossTime']
+                delta = p-u.Vector(*run['hold'])
+                drift = delta-u.Vector(*run['lossSpeed'])*dt_loss
+                assert len(ids)==12 and set(ids)=={0,2,4,6} and dt_loss > 0.
+                assert math.hypot(drift.x, drift.y) < .05, (delta, drift, dt_loss)
+                assert -490.*dt_loss**2-.01 <= drift.z <= .01, (delta, drift, dt_loss)
+                run['replantSeconds'] = dt_loss
+                run['replantDrift'] = delta.to_tuple()
                 # Depending on the incoming stride, either a lower deck
                 # or the solid edge ahead may be the closest full tripod.
                 run['caught'] = [t.to_tuple() for t in current[0]]
@@ -319,7 +352,11 @@ def tick(dt):
             if abs(x-6100) < 2.:
                 assert all(abs(n.z) > .999 for n in normals)
                 center = body.get_editor_property('Shell').get_world_location()
-                torque = sum(((t-center).cross(f) for t,f in zip(tips,forces)), u.Vector())
+                torque = (state.field_torque+state.contact_torque)/49.
+                for i in set(ids):
+                    leg = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor').get_editor_property('Leg7ZLeg')
+                    root = leg.get_editor_property('LegRoot').get_world_location()
+                    torque += (root-center).cross(sum((f for k,f in zip(ids,forces) if k==i),u.Vector()))
                 error = (torque-u.BeholderGaitMathLibrary.drive_moment(body)).length()
                 run['sheetTorqueError'] = max(run.get('sheetTorqueError',0.), error)
                 assert error < .001

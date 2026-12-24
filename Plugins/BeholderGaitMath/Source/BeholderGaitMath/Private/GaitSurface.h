@@ -11,7 +11,8 @@ namespace GaitSurface
 double PeakTurn(TConstArrayView<FVector> Before,TConstArrayView<FVector> After);
 
 bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector Up,
-    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended=false,double FoldScale=1.);
+    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended=false,
+    double FoldScale=1.,double FoldTurn=0.);
 
 // Called only inside CaptureBodyShiftState / RestoreBodyShiftState.
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);
@@ -19,6 +20,8 @@ void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
 int32 DeployStand(AActor* Controller,AActor* Body);
 void ForgetStand(AActor* Body);
+bool OwnsMotion(AActor* Body);
+void TickMotions(UWorld* World,double Seconds);
 bool GazeDirection(AActor* Body,FVector Origin,FVector& Direction);
 bool ResolveLoads(FVector Center,const TArray<FVector>& Contacts,const TArray<FVector>& Normals,
     const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions,FVector Moment=FVector::ZeroVector);

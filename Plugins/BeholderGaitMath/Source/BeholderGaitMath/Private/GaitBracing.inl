@@ -247,20 +247,8 @@ bool FPlan::Transfer(int K,const FAnchor& Goal,FVector Travel,int Partner,const 
             }
         }
     }
-    // Keep both per-slice limits and a uniform fallback for moving loads.
-    double Period=FMath::Sqrt(6.*Travel.Size()/235.)/Count;
-    for (int J=Base;J<Route.Num();++J)
-    for (int I=0;I<8;++I)
-    {
-        if (Travel.IsZero() && I!=Slot && (Partner<0 || I!=FSample::Slot(Partner))) continue;
-        auto& B=Route[J];
-        const auto& Prev=Route[J-1];
-        const double Roll=FMath::RadiansToDegrees(Prev.Last[I].AngularDistance(B.Last[I]));
-        const double Turn=FMath::Max(Roll,PeakTurn(Prev.Points[I],B.Points[I]));
-        const double Limit=1.01*Turn/Rates[I];
-        B.Seconds=FMath::Max(B.Seconds,Limit);
-        Period=FMath::Max(Period,Limit);
-    }
+    // Длительность опорного такта задаёт движение центра масс.
+    double Period=FMath::Sqrt(6.*Travel.Size()/(StrideComfort-5.))/Count;
     if (Travel.IsZero())
     {
         // No change in load, including during a mid-air repair.
@@ -445,10 +433,6 @@ bool FPlan::ReleaseBraces()
             B.Swing=J<Count ? K : -1;
             if (J==Count) { B.LastLanding=K; B.LastPartner=-1; }
             if (!Balance(B,Center(B),-1)) return false;
-            const auto& Prev=Route.Last(1);
-            const double TurnBound=FMath::Max(PeakTurn(Prev.Points[I],Points),
-                FMath::RadiansToDegrees(Prev.Last[I].AngularDistance(B.Last[I])));
-            Period=FMath::Max(Period,1.01*TurnBound/Rates[I]);
         }
         for (int J=Base;J<Route.Num();++J) Route[J].Seconds=Period;
     }
@@ -562,6 +546,8 @@ bool FPlan::Rescue()
     }
     Route=MoveTemp(Repair->Route);
     Landings=MoveTemp(Repair->Landings);
+    Route.Last().LastLanding=Held.Swing>=0 ? Held.Swing : Held.LastLanding;
+    Route.Last().LastPartner=Held.Swing>=0 ? Held.Partner : Held.LastPartner;
     End=Held.Body;
     Cursor=0;
     Checked=Route.Num()-1;

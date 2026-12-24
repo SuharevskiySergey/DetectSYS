@@ -34,6 +34,8 @@ bool FPlan::StrikeRoute()
     Slots.Sort([&](int I,int J){return Distance(I)<Distance(J);});
     for (int I:Slots)
     {
+        if (Route[0].Loaded(4+I/2) || Flag(Drivers[I].Get(),"FootLocked") ||
+            Conditions.FindChecked(Host).Health[I]<=0.) continue;
         const auto& Socket=Route[0].Upper[I/2];
         const FVector Axis=(Aim-Socket.Head()).GetSafeNormal();
         if (!Socket.Angles.IsZero() || (Axis|Socket.Rotation.GetAxisZ())<.15 ||
@@ -92,9 +94,6 @@ bool FPlan::StrikeWindow(int Slot,FVector Contact)
         const FVector EndPoint=Frame.InverseTransformPosition(Head.Point);
         if (EndPoint.Size()>40.*Limits[Slot]) return false;
         for (int M=1;M<=40;++M) Points[M]=EndPoint*(M/40.);
-        const auto& Prev=Route[J-1];
-        const double Roll=FMath::RadiansToDegrees(Prev.Last[Slot].AngularDistance(B.Last[Slot]));
-        Period=FMath::Max(Period,1.02*FMath::Max(Roll,PeakTurn(Prev.Points[Slot],Points))/Rates[Slot]);
     }
     FHitResult Hit;
     if (!TipHit(Hit)) return false;

@@ -1,5 +1,10 @@
 # Body motion and surface routes (UE 5.9)
 
+Текущий расчёт сил и моментов, интерфейс желаний, контакты и испытания —
+в [описании исполнителя движения](BeholderDynamics.md). Углы, времена и
+модели нагрузок ниже относятся к указанным контрольным сборкам. Требования
+к сравнению с `leadB` приведены в [movmetnt.md](../movmetnt.md).
+
 ## Double pivot on reinforced sheets (leadB)
 
 `9` / `G` and the thin sheet on `T` use `BeholderPierce=12`. The planner

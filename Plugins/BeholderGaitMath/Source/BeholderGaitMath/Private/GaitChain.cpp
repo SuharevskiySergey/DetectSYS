@@ -119,7 +119,7 @@ void UBeholderGaitMathLibrary::FitWalkingArch(const TArray<FVector>& Seed, const
 }
 
 bool GaitSurface::Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector Up,
-    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended,double FoldScale)
+    double Limit, double Blend, double Swing, TArray<FVector>& Pose,bool Extended,double FoldScale,double FoldTurn)
 {
     constexpr int Tip = Points-2;
     if (Seed.Num()!=Points || Shift.ContainsNaN() || Terminal.ContainsNaN() || Up.ContainsNaN() ||
@@ -166,8 +166,11 @@ bool GaitSurface::Arch(const TArray<FVector>& Seed, FVector Shift, FVector Termi
         // A short but straight reach does not need a return loop. Avoid
         // overshooting the eye and coming back through the previous links.
         const double Straight=FMath::Clamp(((Start|Axis)/Span-.72)/.2,0.,1.);
-        const FVector ReachBow=FMath::Lerp(Bow*Height,
+        FVector ReachBow=FMath::Lerp(Bow*Height,
             (Start/Span-End/Span*.55).GetSafeNormal()*(FoldScale*FMath::Lerp(5.*Limit,.23*Span,Straight)),Fold);
+        // Отвести середину сжатой цепи в сторону, сохраняя обе концевые
+        // касательные. Угол один для всей фазы, на её краях Blend гасит отвод.
+        if (FoldTurn!=0.) ReachBow=FQuat(Axis,FoldTurn).RotateVector(ReachBow);
         Curve[0]=A;
         for (int I=1;I<=N;++I)
         {

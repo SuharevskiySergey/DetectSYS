@@ -134,6 +134,17 @@ def tick(dt):
                    seg=nav.get_editor_property('CompletedSegments'), result=nav.get_editor_property('Result'),
                    toes=[(i, p.to_tuple(), f.to_tuple()) for i,p,f in zip(ids,tips,forces)])
         rows.append(row)
+        if ids:
+            state = u.BeholderGaitMathLibrary.gait_motion(body)
+            roots = {}
+            for i in set(ids):
+                leg = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor').get_editor_property('Leg7ZLeg')
+                roots[i] = leg.get_editor_property('LegRoot').get_world_location().to_tuple()
+            row.update(roots=roots, field=state.field_force.to_tuple(), fieldTorque=state.field_torque.to_tuple(),
+                       pair=[x.to_tuple() for x in (state.field_arm, state.field_positive, state.field_negative)],
+                       velocity=state.velocity.to_tuple(), omega=state.angular_velocity.to_tuple(), spent=state.field_spent,
+                       limits=list(state.leg_limits), moment=u.BeholderGaitMathLibrary.drive_moment(body).to_tuple(),
+                       time=state.elapsed, impulse=state.linear_impulse.to_tuple(), spinImpulse=state.angular_impulse.to_tuple())
         if number in (19, 20, 21):
             row['yaw'] = body.get_actor_rotation().yaw
             if ids:

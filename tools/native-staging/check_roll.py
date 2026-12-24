@@ -8,8 +8,10 @@ from pathlib import Path
 import unreal as u
 
 home = Path(__file__).parent
+block_at = {'block': 170., 'block_up': 179., 'block_top': 201., 'block_down': 212.}
+obstacle = case in block_at
 assert (home/'StrideParity.uproject').exists() and case in (
-    'roll', 'render', 'block', 'slow', 'screen', 'mirror', 'straight', 'slip', 'invert')
+    'roll', 'render', *block_at, 'slow', 'screen', 'mirror', 'straight', 'slip', 'invert')
 level = u.get_editor_subsystem(u.LevelEditorSubsystem)
 editor = u.get_editor_subsystem(u.UnrealEditorSubsystem)
 assert not level.is_in_play_in_editor() and not editor.get_game_world()
@@ -17,7 +19,7 @@ until = time.monotonic()+320
 phase = 'boot'
 key = None
 last_time = -1.
-report = dict(rows=[], push=0, brake=0, coast=0, minEye=100., minToe=100., rotation=0.,
+report = dict(case=case, rows=[], push=0, brake=0, coast=0, minEye=100., minToe=100., rotation=0.,
               minRollEye=100., minRollToe=100., maxSlip=0., minSeatedToe=100., minSeatedEye=100.,
               closing=0, opening=0, guarded=0, observers=[], detections=0,
               lateral=[0., 0.], heading=[0., 0.], maxSkid=0., maxOmega=0., strokes={},
@@ -98,7 +100,12 @@ def check_sight(now, rotating):
         # The stopped body retains its actual yaw. Either side can win
         # with a screen in front; the inverted body's forward face is -X.
         assert now-report['closed'] >= 1.
-        assert face in ((2, 3) if case == 'screen' else (int(case == 'invert'),))
+        if obstacle:
+            stopped = u.BeholderGaitMathLibrary.gait_motion(body)
+            assert stopped.velocity.length() < .001 and stopped.angular_velocity.length() < .001
+            assert face in (2, 3)  # После неполного оборота проём сбоку от преграды.
+        else:
+            assert face in ((2, 3) if case == 'screen' else (int(case == 'invert'),))
         assert cone == (aperture == 1.)
         report.setdefault('reopened', now)
         if aperture < 1.:
@@ -188,12 +195,44 @@ def tick(dt):
         ids, tips, normals, forces = u.BeholderGaitMathLibrary.claw_contacts(body)
         _, _, _, _, cur = u.BeholderGaitMathLibrary.surface_contacts(body)
         report['rows'].append([now, x, h, report['rotation'], cur, sorted(set(ids))])
-        if body.actor_has_tag('StandFailed') and case != 'block':
+        if body.actor_has_tag('StandFailed') and not obstacle:
             raise AssertionError(('stand refused', now, cur, x))
         state = u.BeholderGaitMathLibrary.roll_motion(body)
         v, omega, skid, pushes = state[-4:] if state else (u.Vector(), u.Vector(), 0., 0)
         speed = v.length()
-        rotating = omega.length() > 0.
+        rotating = omega.length() > 1.e-7
+        motion = u.BeholderGaitMathLibrary.gait_motion(body)
+        if obstacle and 'injected' in report:
+            # При передаче управления тормозному манёвру RollMotion уже
+            # пуст, а фактические скорости продолжаются в GaitMotion.
+            assert str(motion.method) != 'Blocked' and now-report['at'] < 5.
+            assert x+50. < report['wall']
+            prev = report['runout'][-1]
+            step = motion.elapsed-prev[0]
+            assert step >= -1.e-8
+            if abs(step) < 1.e-8:
+                assert math.dist(prev[1], loc.to_tuple()) < .001
+                assert math.dist(prev[2], motion.velocity.to_tuple()) < .001
+                assert math.dist(prev[3], motion.angular_velocity.to_tuple()) < .0001
+            report['runout'].append([motion.elapsed, loc.to_tuple(), motion.velocity.to_tuple(),
+                                     motion.angular_velocity.to_tuple(), str(motion.method)])
+        if obstacle and str(motion.method) == 'Brake':
+            report.setdefault('brakeAt', [x, motion.elapsed, motion.velocity.length(), motion.angular_velocity.length()])
+            assert motion.velocity.length() < report['brakeAt'][2]+.01
+            if motion.angular_velocity.length() > .001:
+                assert not body.get_component_by_class(u.BeholderEyeControl).is_antimagic_active()
+        if motion.elapsed:
+            assert (motion.linear_impulse-motion.velocity*5.).length() < .005
+            assert (motion.angular_impulse-motion.angular_velocity*50.).length() < .005
+            assert motion.field_spent <= 5880.00001
+            assert all(f.length() <= n+.001 <= 4910.0011 for f,n in zip(motion.socket_forces,motion.leg_limits))
+            ground = motion.contact_force
+            grip = u.SystemLibrary.get_console_variable_float_value('beholder.RollGrip')
+            assert ground.z >= 0 and math.hypot(ground.x,ground.y) <= grip*ground.z+.001
+            report['peakForceN'] = max(report.get('peakForceN',0.), *(f.length() for f in motion.socket_forces))
+            report['peakFieldN'] = max(report.get('peakFieldN',0.), motion.field_spent)
+            if ground.z > 0.:
+                report['peakGrip'] = max(report.get('peakGrip',0.),math.hypot(ground.x,ground.y)/ground.z)
         check_sight(now, rotating)
         y = loc.y + 4200.
         report['rows'][-1].append([y, v.to_tuple(), omega.to_tuple(), skid, pushes])
@@ -229,8 +268,14 @@ def tick(dt):
         last_sites.clear()
         last_sites.update(sites)
         if body.actor_has_tag('StandFailed'):
-            assert case == 'block' and 'injected' in report and report['injected'] <= x < 365
+            assert obstacle and report['injected'] <= x
+            bx, bt, bv, bw = report['brakeAt']
+            assert bx < x < report['wall']-50. and bv > 1. and bw > .01 and motion.elapsed > bt
+            assert motion.velocity.length() < .001 and motion.angular_velocity.length() < .001
+            assert report['fixedTipError'] < .001
             report['halted'] = x
+            report['clearance'] = report['wall']-x-50.
+            report['brakeTime'] = motion.elapsed-bt
             press(w, 'BackSpace')
             phase = 'return'
             return
@@ -283,17 +328,31 @@ def tick(dt):
                 for leg in legs:
                     assert all(p == u.Vector() for p in leg.get_editor_property('Points'))
                 report['coast'] += 1
-        if case in ('block', 'screen') and x > 170 and 'injected' not in report:
+        if (obstacle or case == 'screen') and x > block_at.get(case, 170.) and 'injected' not in report:
             assert 'UEDPIE_' in cube.get_path_name()
             cube.static_mesh_component.set_mobility(u.ComponentMobility.MOVABLE)
             cube.set_actor_scale3d(u.Vector(.3, 8, 2))
             offset = cube.get_actor_bounds(True)[0]-cube.get_actor_location()
-            cube.set_actor_location(u.Vector(3365 if case == 'block' else 6170, -4200, 2595)-offset, False, True)
+            # Одинаковый запас пути перед стеной в различных фазах оборота.
+            wall = 350.+block_at.get(case, 170.)-170.
+            cube.set_actor_location(u.Vector(3015.+wall if obstacle else 6170, -4200, 2595)-offset, False, True)
             report['injected'] = x
+            if obstacle:
+                center, extent = cube.get_actor_bounds(True)
+                assert abs(center.x-extent.x-3000.-wall) < .001
+                assert v.x > 90. and omega.y > 1. and not ids
+                if case == 'block_up':
+                    assert v.z > 20.
+                elif case == 'block_down':
+                    assert v.z < -10.
+                elif case == 'block_top':
+                    assert abs(v.z) < 6. and h > 54.
+                report.update(at=now, wall=wall, angleAt=report['rotation'],
+                              runout=[[motion.elapsed, loc.to_tuple(), v.to_tuple(), omega.to_tuple(), str(motion.method)]])
         if not body.actor_has_tag('StandComplete'):
             return
         inverted = case == 'invert'
-        assert case != 'block' and abs(h-105.) < .01 and abs(up.z-(-1 if inverted else 1)) < .01
+        assert not obstacle and abs(h-105.) < .01 and abs(up.z-(-1 if inverted else 1)) < .01
         assert (3050 < x < 3180) if inverted else (2750 < x < 3050)
         assert abs(report['rotation']-(3420 if inverted else 3240)) < 12
         assert report['minEye'] > .19 and report['minToe'] > -.01
@@ -313,7 +372,9 @@ def tick(dt):
             assert report['detections'] and abs(report['screenSeen'][0]-6155) < .1
         if rendered:
             assert report['maxBoneError'] < .01
-            assert .18 < report['minSeatedToe'] < .3 and report['minSeatedEye'] > 3.
+            # Скруглённая огибающая над сложенными когтями добавляет
+            # зазор в зоне перехода. Он должен укладываться в её ширину.
+            assert .18 < report['minSeatedToe'] < .21+1.15 and report['minSeatedEye'] > 3.
             # Compare world displacement against independently observed velocity,
             # including turning, coasting, and frame boundaries at touchdown.
             moving = [(a, b) for a, b in zip(report['rows'], report['rows'][1:]) if b[1] > a[1]]

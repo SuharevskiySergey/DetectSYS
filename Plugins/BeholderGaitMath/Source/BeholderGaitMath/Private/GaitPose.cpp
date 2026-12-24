@@ -240,6 +240,24 @@ bool UBeholderGaitMathLibrary::WalkingEyeClear(AActor* Body, FVector Head, doubl
     return !Types.IsEmpty() && !UKismetSystemLibrary::SphereOverlapComponents(Driver,Head,Radius+.1,Types,nullptr,Ignore,Hits);
 }
 
+// Время изменения формы не ограничено. Длины и углы проверяются
+// независимо от скорости, в том числе в старом пошаговом интерфейсе.
+static bool FitsSections(AActor* Driver,TConstArrayView<FVector> Points,double Limit)
+{
+    const double Bend=GaitBindings::Scalar(Driver,"Leg7ZMaxBend");
+    if (!(Limit>0.) || !(Bend>0.)) return false;
+    FVector Prior=FVector::ZeroVector;
+    for (int K=1;K<Points.Num();++K)
+    {
+        const auto Link=Points[K]-Points[K-1];
+        if (Link.ContainsNaN() || Link.Size()>Limit) return false;
+        const auto Axis=Link.GetSafeNormal();
+        if (!Prior.IsZero() && !Axis.IsZero() && FMath::RadiansToDegrees(FMath::Acos(Prior|Axis))>Bend) return false;
+        Prior=Axis;
+    }
+    return true;
+}
+
 void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const TArray<AActor*>& Ignore,
     bool& Ready, TArray<FVector>& Candidate)
 {
@@ -257,8 +275,7 @@ void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const 
     if (!Chain || !Flag(Driver,"ClockOwned") || !Swing || Swing->Num()!=97*41 || !Delta ||
         Delta->ContainsNaN() || Delta->Size()<.5 || !Types || Types->Inner->GetSize()!=1) return;
     const double Limit=Scalar(Chain,"RuntimeMaxLength"), Width=Scalar(Chain,"RuntimeDiameter");
-    const double Budget=Scalar(Body,"BalanceSeconds")*Scalar(Driver,"Leg7ZJointDegreesPerSecond")/32.;
-    if (!(Limit>0 && Width>0 && Budget>0)) return;
+    if (!(Limit>0 && Width>0)) return;
     const TArray<FVector>* Paths[8];
     FTransform Frames[8];
     TArray<double> Tubes, Eyes;
@@ -297,7 +314,6 @@ void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const 
             auto& P=Candidate[J*41+K];
             const auto& Q=(*Swing)[(J-Start)*41+K];
             P=J==32 ? Q : P+(Q-(*Swing)[K]);
-            if (K && (P-Candidate[J*41+K-1]).Size()>Limit) return;
         }
         Previous.Reset(41);
         Next.Reset(41);
@@ -306,7 +322,7 @@ void UBeholderGaitMathLibrary::BuildJoinedLift(AActor* Body, int32 Start, const 
         double Turn=0;
         bool Safe=false;
         GaitFilm::Evaluate(Previous,Next,Width,Safe,Turn,Pair,GaitFilm::IsTracked(Driver));
-        if (!Safe || Turn>Budget) return;
+        if (!Safe || !FitsSections(Driver,Next,Limit)) return;
         Before.Reset();
         After.Reset();
         const FVector A=Offset(J-1), B=Offset(J);
@@ -369,7 +385,7 @@ void UBeholderGaitMathLibrary::CheckLiveFoot(AActor* Driver, int32 First,
             Seed.Append(Route->GetData()+First*41,41);
             Pose.Append(Route->GetData()+(First+1)*41,41);
             GaitFilm::Evaluate(Seed,Pose,Diameter,Valid,Turn,Pair,Tapered);
-            if (!Valid || Turn>Scalar(Driver,"FootStepSeconds")/96.*Scalar(Driver,"Leg7ZJointDegreesPerSecond")) return;
+            if (!Valid || !FitsSections(Driver,Pose,Scalar(Leg,"RuntimeMaxLength"))) return;
             for (int K=0; K<41; ++K)
             {
                 From.Add(Frame.TransformPosition(Seed[K]));
@@ -400,6 +416,9 @@ bool UBeholderGaitMathLibrary::FollowGaitShell(AActor* Body, const TArray<AActor
     auto* Shell=ObjectField<USceneComponent>(Body,"Shell");
     if (!Shell || Shell->GetOwner()!=Body) return false;
     const FTransform Old=Body->GetActorTransform(), Visual=Shell->GetComponentTransform();
+    // Коррекция старого пошагового прототипа не должна подгонять корень
+    // под визуальную оболочку между двумя физическими манёврами.
+    if (GaitSurface::OwnsMotion(Body)) return Visual.Equals(Old,1.e-6);
     const double Angle=Old.GetRotation().AngularDistance(Visual.GetRotation());
     const double Fraction=Angle>0 ? FMath::Min(1.,FMath::DegreesToRadians(2.)/Angle) : 1.;
     const FTransform Next(FQuat::Slerp(Old.GetRotation(),Visual.GetRotation(),Fraction),
@@ -505,7 +524,7 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     }
     for (const auto& Limb:Batch)
         if (!Limb.Changes.IsEmpty() && !Limb.Commit(true)) return false;
-    if (!Body->SetActorTransform(Transform,false,nullptr,ETeleportType::TeleportPhysics)) return false;
+    if (!Body->SetActorTransform(Transform,false,nullptr,ETeleportType::None)) return false;
     // SceneComponent converts the quaternion back to an Euler rotator when
     // storing relative transforms. Use its exact setter at a pitch pole and
     // propagate the corrected orientation to attached eyes and claws.
@@ -514,7 +533,7 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         if (!C) return false;
         if (!C->GetRelativeRotation().Quaternion().Equals(Q,1.e-8))
         {
-            C->SetRelativeRotationExact(FTransform(Q).ToMatrixNoScale().Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
+            C->SetRelativeRotationExact(FTransform(Q).ToMatrixNoScale().Rotator(),false,nullptr,ETeleportType::None);
             C->UpdateComponentToWorld();
         }
         return C->GetRelativeRotation().Quaternion().Equals(Q,1.e-7);

@@ -104,7 +104,7 @@ bool FPlan::Deflect(FVector Velocity)
     int Finish=Cursor;
     const double Window=FMath::Max(.86,Velocity.Size()/32.);
     while (Finish<Last && Duration<Window && Finish-Cursor<360) Duration+=Route[++Finish].Seconds;
-    if (Duration<.16 || Finish-Cursor<6 || 6.*Velocity.Size()>240.*Duration) return false;
+    if (Duration<.16 || Finish-Cursor<6 || 6.*Velocity.Size()>StrideComfort*Duration) return false;
     TArray<FSample> Revised;
     Revised.Reserve(Finish-Cursor);
     double Time=0.;
@@ -141,6 +141,9 @@ bool FPlan::Deflect(FVector Velocity)
         if (!Balance(B,Center(B),B.Swing) || !Clear(A,B,Batch,true)) return false;
     }
     for (int I=0;I<Revised.Num();++I) Route[Cursor+1+I]=MoveTemp(Revised[I]);
+    Dynamics.Velocity+=Velocity;
+    Impulse+=Velocity*(GaitDynamics::Mass*.01);
+    TimedThrough=0;
     UE_LOG(LogTemp,Display,TEXT("Beholder impulse %s over %.3f s"),*Velocity.ToString(),Duration);
     return true;
 }
@@ -153,7 +156,7 @@ bool FPlan::CatchDrop()
 {
     const auto& Held=Route[Cursor];
     if (Held.Falling || Held.Missing || Held.Swing>=0 || !Held.Upper.IsEmpty() ||
-        !Held.ExitVelocity.IsNearlyZero() || !Held.Acceleration.IsNearlyZero() ||
+        !Dynamics.Velocity.IsNearlyZero() || !Dynamics.Omega.IsNearlyZero() ||
         !DeckVelocity.IsNearlyZero() || !Flow || Held.Body.GetRotation().GetAxisZ().Z<.99999) return false;
     const FVector Up=FVector::UpVector;
     const double Gravity=-Host->GetWorld()->GetGravityZ();
@@ -231,6 +234,7 @@ bool FPlan::CatchDrop()
     Handoff=-1;
     Landings.Reset();
     Route=MoveTemp(Path);
+    TimedThrough=0;
     End=Route.Last().Body;
     Checked=Route.Num()-1;
     Cursor=0;
@@ -240,9 +244,9 @@ bool FPlan::CatchDrop()
     return Stance(Host.Get());
 }
 
-// A step stays in one material frame per foot, also while airborne.
-// Use the common rigid motion when possible. Between separate carriers,
-// move the shell by their mean and absorb differential motion in the spans.
+// Привязка кистей меняется в момент получения новых координат площадок.
+// Невесомые секции принимают смещение. Корпус продолжает движение в
+// мировой системе за счёт реакций, в том же такте, что и обычный шаг.
 bool FPlan::Ride(AActor* Body,double Dt)
 {
     const auto& A=Route[Cursor];
@@ -250,7 +254,7 @@ bool FPlan::Ride(AActor* Body,double Dt)
     FTransform Motion[4],Now[4];
     FVector Shift=FVector::ZeroVector;
     const FVector Origin=Center(A);
-    bool Rigid=true,Changed=false;
+    bool Changed=false;
     for (int K=0;K<4;++K)
     {
         const FAnchor& Goal=Goals[K];
@@ -270,11 +274,9 @@ bool FPlan::Ride(AActor* Body,double Dt)
         for (const auto P:{Origin,A.Feet[K].Head(),Goal.Head()})
             if ((Motion[K].TransformPosition(P)-P).Size()>FMath::Min(6.,Dt*45.)) return false;
         Shift+=(Motion[K].TransformPosition(Origin)-Origin)*.25;
-        Rigid&=Motion[0].Equals(Motion[K],1.e-8);
     }
     if (!Changed && DeckVelocity.IsZero() && DeckAcceleration.IsZero()) return true;
     if (!Live(Body,false)) return false;
-    const FTransform ShellMove=Rigid ? Motion[0] : FTransform(Shift);
     const FVector Velocity=Shift/Dt;
     const FVector Acc=(Velocity-DeckVelocity)/Dt;
     if (Acc.Size()>125.) return false;
@@ -293,19 +295,14 @@ bool FPlan::Ride(AActor* Body,double Dt)
     };
     auto Carry=[&](FSample& S)
     {
-        const auto Before=S.Body;
-        S.Body=Before*ShellMove;
-        S.ExitVelocity=ShellMove.TransformVector(S.ExitVelocity);
-        S.Acceleration=ShellMove.TransformVector(S.Acceleration);
         for (int K=0;K<4;++K)
         {
             auto& Foot=S.Feet[K];
             if (Foot.Tripod && (Foot.Component!=Goals[K].Component ||
                 Algo::AnyOf(Foot.Claws,[&](const FPatch& P){return P.Component!=Foot.Component;}))) return false;
             TransformFoot(Foot,Motion[K]);
-            if (Rigid) continue;
             const int I=2*K;
-            const auto Old=Roots[I]*Before*Motion[K],Frame=Roots[I]*S.Body;
+            const auto Frame=Roots[I]*S.Body,Old=Frame*Motion[K];
             auto& P=S.Points[I];
             double Length[40]={};
             for (int J=2;J<=39;++J) Length[J]=Length[J-1]+(P[J]-P[J-1]).Size();
@@ -321,11 +318,10 @@ bool FPlan::Ride(AActor* Body,double Dt)
         return true;
     };
     auto Moving=Continuation(A);
+    Moving->Running=Running;
     auto& B=Moving->Route.Add_GetRef(A);
-    B.Seconds=Dt;
-    B.Acceleration-=DeckAcceleration;
+    B.Seconds=0.;
     if (!Carry(B)) return false;
-    B.Acceleration+=Acc;
     if (!Balance(B,Center(B),B.Swing)) return false;
     for (auto& Foot:B.Feet) if (Foot.Tripod && !Current(Foot)) return false;
     FAnchor MovedGoals[4];
@@ -365,8 +361,9 @@ bool FPlan::Ride(AActor* Body,double Dt)
     for (int J=Cursor+1;J<Route.Num();++J) if (!Carry(Route[J])) return false;
     for (auto& Pose:LeanTrial.Poses) if (!Carry(Pose)) return false;
     if (!Moving->CommitChecked(Body,1,StaticWorld.Get())) return false;
+    Effort=Moving->Effort;
+    TimedThrough=0;
     for (int K=0;K<4;++K) Goals[K]=MovedGoals[K];
-    End=End*ShellMove;
     Route[Cursor]=MoveTemp(B);
     Reactions=MoveTemp(Moving->Reactions);
     DeckVelocity=Velocity;

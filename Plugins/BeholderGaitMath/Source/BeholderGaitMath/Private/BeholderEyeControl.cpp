@@ -305,6 +305,8 @@ bool UBeholderEyeControl::ReleaseEye(int32 Slot)
     if (!Upper(Slot)) return false;
     StopCharge(Slot);
     auto& Watch=Watches[Slot];
+    Watch.Driver.Reset();
+    Watch.Stamp=-1;
     Watch.Candidates.Reset();
     Eyes[Slot].Target=nullptr;
     Eyes[Slot].Visible=false;

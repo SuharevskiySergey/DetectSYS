@@ -402,13 +402,35 @@ def tick(dt):
                               .get_editor_property('Leg7ZLeg').get_editor_property('HeadMount')
                               .get_world_location().to_tuple() for i in swings]
                     run['motion'][-1].append(wrists)
-            net = u.Vector()
-            torque = u.Vector()
-            for pos, force in zip(tips, forces):
+            state = u.BeholderGaitMathLibrary.gait_motion(body)
+            assert state.field_spent <= 5880.00001
+            net = (state.field_force+state.contact_force)/4900.
+            torque = (state.field_torque+state.contact_torque)/49.
+            roots = {}
+            for i in set(ids):
+                leg = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor').get_editor_property('Leg7ZLeg')
+                frame = leg.get_editor_property('LegRoot').get_world_transform()
+                roots[i] = frame.translation
+                force = sum((f for k, f in zip(ids,forces) if k==i), u.Vector())
+                assert (force*4900.-state.socket_forces[i]).length() < .001
+                assert force.length()*4900. <= state.leg_limits[i]+.001 <= 4910.0011
                 net += force
-                torque += (pos-center).cross(force)
+                torque += (roots[i]-center).cross(force)
+                run['maxForceN'] = max(run.get('maxForceN',0.), force.length()*4900.)
+                if number in sheets and len(ids)==12 and min(n.z for n in normals)<0<max(n.z for n in normals):
+                    run['exchangeN'] = max(run.get('exchangeN',0.), force.length()*4900.)
+                    if force.length() > 1.e-6:
+                        # Отдельно измеряем цилиндр по реальным точкам в мире.
+                        axis = force / force.length()
+                        points = leg.get_editor_property('Points')
+                        length = leg.get_editor_property('RuntimeMaxLength')*(len(points)-1)*frame.scale3d.x
+                        arm = max((frame.transform_location(v)-roots[i]).cross(axis).length() for v in points)
+                        assert force.length()*4900. <= 4910*max(0.,1.-arm/length)+.01
+            run['maxFieldN'] = max(run.get('maxFieldN',0.), state.field_spent)
+            assert (state.linear_impulse-state.velocity*5.).length() < .005
+            assert (state.angular_impulse-state.angular_velocity*50.).length() < .005
             run['forceError'] = max(run['forceError'], (net-load).length())
-            demand = u.BeholderGaitMathLibrary.drive_moment(body) if number in sheets or number == 35 else u.Vector()
+            demand = u.BeholderGaitMathLibrary.drive_moment(body)
             run['torqueError'] = max(run['torqueError'], (torque-demand).length())
             now_at = {}
             for i, pos in zip(ids, tips):
@@ -499,7 +521,7 @@ def tick(dt):
                     run[direction+'PeakTorque'] = max(demand.y*(-1 if back else 1),run.get(direction+'PeakTorque',0.))
                     moment = 0.
                     for slot in rear:
-                        port = sum((t for k,t in zip(ids,tips) if k==slot), u.Vector())/3.
+                        port = roots[slot]
                         force = sum((f for k,f in zip(ids,forces) if k==slot), u.Vector())
                         moment += (port-center).cross(force).y*(-1 if back else 1)
                         target = center+u.Vector(0,0,-35 if back else 35)
@@ -511,7 +533,7 @@ def tick(dt):
                     run.setdefault(direction+'Catch',pose)
                     if not back:
                         run.setdefault('hookX', p.x)
-                    assert len(ids) == 12 and not moving and abs(progress-250.) < 4.01
+                    assert len(ids) == 12 and not moving and 245.99 <= progress <= 256.01
                     run.setdefault(direction+'Exchange', []).append(progress)
                     weakest = min(sum(f.length() for i,f in zip(ids,forces) if i == k) for k in near | far)
                     assert weakest > .01, (direction, weakest)
@@ -745,11 +767,18 @@ def tick(dt):
             if number == 28 and not run.get('dropped') and set(u.BeholderGaitMathLibrary.swing_slots(body)) == {5,7}:
                 assert set(ids) == {0,2,4,6}
                 run['dropped'] = p.to_tuple()
+                run['entry'] = [state.elapsed, state.velocity.to_tuple(), state.angular_velocity.to_tuple()]
                 tile.set_actor_enable_collision(False)
             if number == 35 and not run.get('dropped') and set(u.BeholderGaitMathLibrary.swing_slots(body)) == {5,7}:
                 assert pivot and set(ids) == {4,6} and up.z < -.99
                 run['dropped'] = p.to_tuple()
+                run['entry'] = [state.elapsed, state.velocity.to_tuple(), state.angular_velocity.to_tuple()]
                 tile.set_actor_enable_collision(False)
+            if number in (28,35) and run.get('dropped'):
+                assert set(ids) == ({4,6} if number == 35 else {0,2,4,6})
+                assert run['slip'] < .01 and state.field_spent <= 5880.00001
+                run.setdefault('stop', []).append([state.elapsed, *p.to_tuple(), *state.velocity.to_tuple(),
+                                                   *state.angular_velocity.to_tuple()])
             if number == 31:
                 swing = set(u.BeholderGaitMathLibrary.swing_slots(body))
                 if not run.get('dropped') and swing == {5,7}:
@@ -858,16 +887,22 @@ def tick(dt):
                 run['passed'] = bool(failed and not run['hands'] and run['maxDelta'] < .001
                                      and body.get_editor_property('StanceValid')
                                      and len(u.BeholderGaitMathLibrary.claw_contacts(body)[0]) == 12)
-            if number == 28:
+            if number in (28, 35):
+                # Пропала будущая опора. Тормозим, сохраняя импульс в
+                # момент срыва, до полной остановки на старых кистях.
+                final = u.BeholderGaitMathLibrary.gait_motion(body)
+                t0, entry, spin = run['entry']
+                duration = final.elapsed-t0
+                stop = u.Vector(*run['dropped'])+u.Vector(*entry)*(.5*duration)
+                run.update(stopSeconds=duration, stopCm=math.dist(run['dropped'],p.to_tuple()))
                 run['passed'] = bool(failed and run.get('dropped') and not run['hands']
-                                     and math.dist(p.to_tuple(), run['dropped']) < .001
-                                     and body.get_editor_property('StanceValid')
-                                      and set(u.BeholderGaitMathLibrary.claw_contacts(body)[0]) == {0,2,4,6})
-            if number == 35:
-                run['passed'] = bool(failed and run.get('dropped') and not run['hands']
-                                     and math.dist(p.to_tuple(), run['dropped']) < .001
-                                     and body.get_editor_property('StanceValid')
-                                     and set(u.BeholderGaitMathLibrary.claw_contacts(body)[0]) == {4,6})
+                                      and 0. < duration < 1. and run['stopCm'] > .001
+                                      and (stop-p).length() < .002 and str(final.method) == 'Brake'
+                                      and final.velocity.length() < .001 and final.angular_velocity.length() < .00001
+                                      and final.reached and run['forceError'] < .00001 and run['torqueError'] < .001
+                                      and body.get_editor_property('StanceValid')
+                                      and set(u.BeholderGaitMathLibrary.claw_contacts(body)[0]) ==
+                                      ({4,6} if number == 35 else {0,2,4,6}))
             if number == 30 and run['passed'] and 'motion' in run:
                 check_pairs(run)
                 assert {p['kind'] for p in run['pairs']} == {'attach','release','replant'}

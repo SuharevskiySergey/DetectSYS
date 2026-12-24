@@ -2,6 +2,7 @@
 #include "GaitBindings.h"
 #include "GaitMeter.h"
 #include "GaitDrive.h"
+#include "GaitSurface.h"
 #include "GaitFilm.h"
 #include "Misc/ScopeExit.h"
 #include "Misc/FileHelper.h"
@@ -107,6 +108,7 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
     static TWeakObjectPtr<AActor> Demo;
     static FString Rows = TEXT("time,dt,clock_ms,plan_ms,sweep_ms,pose_ms,skin_ms,demo,result,gait,pair,executing,index,body,orders,x,y,z,phase,foot,cursor,forecast,serial,join_start,surface,swing,pace,segments,requested,surface_ms\n");
     GaitDrive::Tick(World,Dt);
+    GaitSurface::TickMotions(World,Dt);
     // Integrate the visual envelope once per frame, even after gait motion stops.
     ON_SCOPE_EXIT { GaitFilm::Tick(World,Dt); };
     if (Clocks.IsEmpty() && !Profile)

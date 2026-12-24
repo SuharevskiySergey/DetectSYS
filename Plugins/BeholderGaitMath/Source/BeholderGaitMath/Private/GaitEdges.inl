@@ -28,8 +28,8 @@ struct FPlanner
     int StartPush=0;
     double Takeoff=0.,Runout=0.,LandingCarry=0.;
     static constexpr double Degree=UE_DOUBLE_PI/180.;
-    static constexpr double LaunchRoll=44.*Degree,ReachRoll=180.*Degree,ExchangeRoll=250.*Degree;
-    static constexpr double UnwindRoll=300.*Degree,BrakeRoll=342.*Degree;
+    double LaunchRoll=44.*Degree,ReachRoll=180.*Degree,ExchangeRoll=250.*Degree;
+    double UnwindRoll=300.*Degree,BrakeRoll=342.*Degree;
     double CatchAngle=0.,EntryDistance=0.,PushDistance=0.;
     double ArcRadius=0.,InsetArc=0.,GripDistance=0.;
     static constexpr double ExitInset=105.;
@@ -394,7 +394,7 @@ struct FPlanner
                 Foot=FAnchor();
                 const double Turn=Smooth((T-.22)/.56);
                 Foot.Rotation=FQuat::Slerp(Old.Rotation,Target.Rotation,Turn);
-                if (Flip && (Extend || Fold))
+                if (Flip && (Extend || Fold || (!Thin && !Via.IsZero() && !Guides.IsEmpty())))
                 {
                     // Guide the wrist sideways between the planted shafts.
                     const auto Outward=Side*FMath::Sign(((Extend ? Target.Head() : Old.Head())-Lip)|Side);
@@ -497,16 +497,11 @@ struct FPlanner
                     const double Blend=Advancing && Fold ? Smooth(FMath::Min(1.,T/.22)) : Prepare ? W : 1.;
                     if (!Shape(S,L,A,Blend)) return Fail(TEXT("reach"),L,J);
                 }
-                const auto& Prev=P.Route.Last(1);
-                const double Joint=FMath::Max(PeakTurn(Prev.Points[Slot],S.Points[Slot]),
-                    FMath::RadiansToDegrees(Prev.Last[Slot].AngularDistance(S.Last[Slot])));
-                const double Limit=1.025*Joint/P.Rates[Slot];
-                S.Seconds=FMath::Max(S.Seconds,Limit);
-                Period=FMath::Max(Period,Limit);
             }
-            // The pull clock can stretch intervals again when fitting the
-            // moving sockets. Leave headroom for that second pass.
-            if (Stride>1 && S.Seconds>((Inside || Vault) ? 1./180. : .012))
+            // Пространственная дискретизация дуги кисти не ограничивает
+            // скорость деформации: дробим путь и время одной долей.
+            if (Stride>1 && (S.Seconds>((Inside || Vault) ? 1./180. : .012) ||
+                (!Thin && !Inside && (S.Foot(K).Head()-P.Route.Last(1).Foot(K).Head()).Size()>2.)))
             {
                 P.Route.Pop(EAllowShrinking::No);
                 Stride/=2;
@@ -837,11 +832,7 @@ struct FPlanner
         if (SocketBias.Num()!=End-Start) return false;
         for (int I=Start+1;I<=End;++I) Route[I].Seconds*=PaceScale;
 
-        // Integrate the real clock, including slow wrist rotations, then
-        // refit the shell against that time. A tight bend must not stall
-        // the shell for the duration of an entire swing.
-        TArray<double> Required,Scale;
-        Required.SetNumUninitialized(End-Start+1);
+        TArray<double> Scale;
         double Stretch=1.;
         for (int Pass=0;Pass<6;++Pass)
         {
@@ -887,7 +878,6 @@ struct FPlanner
                     Foot.Point+=(P.Center(S)-Was)*Bias;
                 }
                 const double Blend=I<Prepared ? Smooth(double(I-Start)/(Prepared-Start)) : 1.;
-                double MinTime=0.;
                 for (int K=0;K<8;++K)
                 {
                     const int Slot=FSample::Slot(K);
@@ -899,17 +889,7 @@ struct FPlanner
                         continue;
                     }
                     if (!Shape(S,K,Initial,Blend)) return Fail(TEXT("stroke reach"),K,I);
-                    const double AngleChange=FMath::Max(PeakTurn(Last.Points[Slot],S.Points[Slot]),
-                        FMath::RadiansToDegrees(Last.Last[Slot].AngularDistance(S.Last[Slot])));
-                    MinTime=FMath::Max(MinTime,1.025*AngleChange/P.Rates[Slot]);
                 }
-                Required[I-Start]=MinTime;
-                // In a roll all feet are locked. The motion of a joint
-                // is then driven by the shell itself. Slowing a single
-                // slice makes the next fit travel farther in that slice,
-                // so price the whole span instead.
-                if (I>Prepared && S.Swing<0 && Last.Swing<0)
-                    Scale[Section]=FMath::Max(Scale[Section],MinTime/S.Seconds);
                 if (I>Start+1)
                 {
                     auto& Previous=Route[I-1];
@@ -922,25 +902,23 @@ struct FPlanner
                         const FVector W1=(S.Body.GetRotation()*Q.Inverse()).ToRotationVector()/S.Seconds;
                         // Solid sphere, unit mass. The interval between
                         // the two velocity midpoints is half their sum.
-                        const double Inertia=.4*P.Radius*P.Radius;
+                        const double Inertia=1.e4*GaitDynamics::Inertia/GaitDynamics::Mass;
                         const double Dt=.5*(Previous.Seconds+S.Seconds);
                         Previous.Moment=(W1-W0)*(Inertia/(980.*Dt));
                     }
                     const double Factor=FMath::Sqrt(Previous.Acceleration.Size()/215.);
                     Scale[Section]=FMath::Max(Scale[Section],Factor);
                 }
-                Stretch=FMath::Max3(Stretch,MinTime/S.Seconds,Scale[Section]);
+                Stretch=FMath::Max(Stretch,Scale[Section]);
                 if (I==Guides[Section].Index) ++Section;
             }
             if (Stretch<=1. || Pass==5) break;
-            // A free wrist can instead use a longer individual interval.
             for (int J=1;J<Guides.Num();++J)
             {
                 for (int I=Guides[J-1].Index+1;I<=Guides[J].Index;++I)
                 {
                     auto& Dt=Route[I].Seconds;
                     Dt*=Scale[J];
-                    if (Required[I-Start]>Dt) Dt=Required[I-Start]*1.04;
                 }
             }
         }
@@ -957,9 +935,25 @@ struct FPlanner
                 S.Seconds*=Stretch;
                 S.Acceleration/=Stretch*Stretch;
                 if (Thin) S.Moment/=Stretch*Stretch;
-                if (Fits && !Balance(S,P.Center(S),S.Swing))
+                if (!Fits) continue;
+                if (Thin && Thickness<240.)
                 {
-                    Fits=false;
+                    // Плечи сил меняются на протяжении дуги. Не заменять
+                    // гнёзда центрами кистей и не требовать, чтобы пара
+                    // без помощи поля создавала момент вокруг своей оси.
+                    GaitDynamics::FForces Reactions;
+                    const GaitDynamics::FWrench Demand{
+                        (FVector::UpVector+S.Acceleration/980.)*GaitDynamics::Weight,
+                        S.Moment*(GaitDynamics::Weight*.01)};
+                    Fits=(!S.RimPivot || RimContacts(S)) &&
+                        P.Resolve(S,&Route[I-1],Demand,Reactions);
+                    if (Fits && S.RimPivot)
+                        for (int K=0;K<S.Count();++K)
+                            if (S.Loaded(K) && Route[I-1].Loaded(K) && Reactions.Feet[K].IsNearlyZero()) Fits=false;
+                }
+                else Fits=Balance(S,P.Center(S),S.Swing);
+                if (!Fits)
+                {
                     if (Pass==4) return Fail(TEXT("stroke load"),S.Swing,I);
                 }
             }
@@ -1076,7 +1070,14 @@ struct FPlanner
     bool DoublePivot(FVector Mid)
     {
         Vault=true;
-        InsetArc=.38*P.Radius;
+        const double Approach=FMath::Clamp((P.Dynamics.Velocity|D)/100.,-1.,1.);
+        const double Spin=FMath::Clamp(P.Dynamics.Omega|Side,-1.,1.);
+        const double Extra=FMath::Clamp((Thickness-24.)/12.,0.,1.);
+        InsetArc=.38*P.Radius-1.5*Approach;
+        LaunchRoll+=(Spin-Approach)*Degree;
+        ExchangeRoll+=(Extra+Spin-Approach)*Degree;
+        UnwindRoll+=Extra*Degree;
+        BrakeRoll-=(Extra+FMath::Max(0.,Approach))*Degree;
         const double Depth=FMath::Min(Thickness*.5+72.,102.-Thickness*.5);
         ArcRadius=FMath::Sqrt(FMath::Square(InsetArc+37.)+Depth*Depth);
         ArcOrigin=Mid-D*InsetArc;
@@ -1087,7 +1088,7 @@ struct FPlanner
         LandingCarry=M.Z>.999 ? 25. : 0.;
         Runout=UE_DOUBLE_PI*ArcRadius+82.+LandingCarry-InsetArc;
         auto At=[&](double Roll){return OnArc(VaultDistance(Roll));};
-        const double Lock=4.*Degree;
+        const double Lock=(4.+Extra+FMath::Abs(Spin))*Degree;
         Guide(OnArc(Takeoff-35.)-N*14.);
         StartPush=Guides.Num();
         if (!Move(At(LaunchRoll),LaunchRoll)) return false;
@@ -1116,7 +1117,7 @@ struct FPlanner
         return CarryThrough();
     }
 
-    bool RoundSheet()
+    bool RoundSheet(bool ShortExchange=true)
     {
         // A static, beat-by-beat retry would bypass the fitted circle
         // and stop at every station. Only retry with a full stroke.
@@ -1136,11 +1137,9 @@ struct FPlanner
             if (!Pair(Rear,Lip-D*190.,N,86.,true)) return false;
             Guide(From+D*48.-N*14.);
         }
-        const bool Strong=Initial.Foot(Lead[0]).Component.IsValid() &&
-            Capacity(Initial.Foot(Lead[0]).Component.Get())>=10.;
-        if (!Pair(Lead,Lip-D*(Strong ? 31. : 54.),N,86.,true)) return false;
+        if (!Pair(Lead,Lip-D*(ShortExchange ? 31. : 54.),N,86.,true)) return false;
         const FVector Mid=(Lip+Far)*.5;
-        if (Strong) return DoublePivot(Mid);
+        if (ShortExchange) return DoublePivot(Mid);
         const FVector Rim=Mid+D*39.;
         // Fit a circle through the six-foot pose, leaving a tangent
         // approach on each broad face. Start rotating on the approach.
@@ -1434,7 +1433,19 @@ bool FPlan::CrossEdge(FVector Destination,FVector Normal,bool Continuous)
         Edge::FPlanner Last(*this,Continuous);
         if (!Last.Detect(Destination,Normal) || (Last.Flip && !Last.Move(Last.From)) || !Last.Wrap()) return false;
     }
-    else if (!Planner.Move(Center(Route[0])) || !(Planner.Rise>0. ? Planner.Step(Normal) : Planner.Wrap())) return false;
+    else if (!Planner.Move(Center(Route[0])) || !(Planner.Rise>0. ? Planner.Step(Normal) : Planner.Wrap()))
+    {
+        // Если узкая смена опор не проходит, заново проверить вариант
+        // с более ранним зацепом и длительным удержанием прежней пары.
+        if (!Continuous || !Planner.Thin || !Planner.Vault || Cursor) return false;
+        Route.SetNum(1,EAllowShrinking::No);
+        Landings.Reset();
+        Checked=TimedThrough=0;
+        ChangingFeet=false;
+        Edge::FPlanner Overlap(*this,true);
+        if (!Overlap.Detect(Destination,Normal) || !Overlap.Move(Center(Route[0])) ||
+            !Overlap.RoundSheet(false)) return false;
+    }
     End=Route.Last().Body;
     return true;
 }

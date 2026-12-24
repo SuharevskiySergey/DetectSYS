@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GaitDynamics.h"
 
 namespace GaitRoll
 {
@@ -51,7 +52,7 @@ struct FImpulse
 struct FSurface
 {
     double Radius,Gravity,Friction;
-    double Inertia() const { return .4*Radius*Radius; }
+    double Inertia() const { return 1.e4*GaitDynamics::Inertia/GaitDynamics::Mass; }
     static constexpr double Resistance=.0075;
 
     // A compliant rolling contact. Normal travel follows the lowest
@@ -60,7 +61,8 @@ struct FSurface
     // The sticking impulse cancels relative velocity, not world velocity.
     // When saturated, the residual skid carries into the following step.
     template<typename Envelope>
-    FMotion Step(const FMotion& A,const FImpulse& Feet,double Dt,Envelope&& Height) const
+    FMotion Step(const FMotion& A,const FImpulse& Feet,double Dt,Envelope&& Height,
+        GaitDynamics::FWrench& Contact) const
     {
         const double I=Inertia(),H=Height(A.Orientation);
         const FVector Arm(0.,0.,-H);
@@ -71,11 +73,17 @@ struct FSurface
         const double Delta=FMath::Max(.00001,B.Omega.Size2D()*Dt);
         const double Rise=Height(FQuat(Roll,Delta)*A.Orientation)-H;
         const double Loss=FMath::Min(Resistance*H*Gravity*Dt,I*B.Omega.Size2D());
-        B.Omega-=Roll*((Gravity*Dt*Rise/Delta+Loss)/I);
+        B.Omega-=Roll*(Gravity*Dt*Rise/Delta/I);
+        const FVector Free=B.Omega;
+        B.Omega-=Roll*(Loss/I);
         // Torsional friction opposes yaw without flipping its sign.
         B.Omega.Z-=FMath::Clamp(B.Omega.Z,-.025*Normal/Radius,.025*Normal/Radius);
+        // Только сопротивление качению и скручиванию. Момент нормали
+        // и трения исполнитель вычислит по фактической точке контакта.
+        Contact.Torque=(B.Omega-Free)*(GaitDynamics::Inertia/Dt);
         const FVector Drift=B.Velocity+(B.Omega^Arm);
         const FVector Grip=(-Drift/(1.+H*H/I)).GetClampedToMaxSize(Friction*Normal);
+        Contact.Force=Grip*(.01*GaitDynamics::Mass/Dt);
         B.Velocity+=Grip;
         B.Omega+=(Arm^Grip)/I;
         B.Slip=(B.Velocity+(B.Omega^Arm)).Size2D();
