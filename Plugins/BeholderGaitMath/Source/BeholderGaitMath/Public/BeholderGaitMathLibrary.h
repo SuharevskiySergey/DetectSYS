@@ -7,6 +7,15 @@
 
 class UBeholderEyeControl;
 
+UENUM(BlueprintType)
+enum class EBeholderFacing : uint8
+{
+    Fixed,
+    Travel,
+    TurnInPlace,
+    Combat
+};
+
 UCLASS()
 class BEHOLDERGAITMATH_API UBeholderGaitMathLibrary : public UBlueprintFunctionLibrary
 {
@@ -21,6 +30,11 @@ public:
     /** Navigator phase 0: -1 refused, 0 ordinary navigation, 1 working, 2 segment, 3 at goal. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static int32 AdvanceSurfaceGait(AActor* Navigator, AActor* Body, AActor* Goal);
+
+    /** Set before RequestNavigate. TurnInPlace uses the goal as a bearing only.
+     *  Combat tracks Focus independently of the destination. Fixed clears the request. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static bool SetGaitFacing(AActor* Body, EBeholderFacing Mode, AActor* Focus=nullptr);
 
     /** Velocity impulse (world cm/s). False if there is no safe recovery window. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
@@ -53,6 +67,10 @@ public:
     /** World preview acceleration in cm/s^2, including crouch and rise. */
     UFUNCTION(BlueprintPure, Category="Beholder|Gait")
     static FVector DriveAcceleration(AActor* Body);
+
+    /** Required moment about the shell centre, in body weights times cm. */
+    UFUNCTION(BlueprintPure, Category="Beholder|Gait")
+    static FVector DriveMoment(AActor* Body);
 
     /** Cycle-entry forecast. Choice: 0 straight, 1 slow, 2 faster, 3/4 left/right, 5 yield.
      * 6: scheduled route only, from current pose up to the last checked sample.

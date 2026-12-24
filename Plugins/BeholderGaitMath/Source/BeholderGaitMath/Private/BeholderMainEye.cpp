@@ -1,5 +1,6 @@
 #include "BeholderEyeControl.h"
 #include "GaitBindings.h"
+#include "GaitSurface.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -252,6 +253,20 @@ void UBeholderEyeControl::LookAround(double Dt)
     // and a private stream: looking around must not change beam dispersion.
     if (MainEyeOpening==1. && RequestedFace==MainEyeFace && RequestedOpening==1.)
     {
+        FVector Direction;
+        if (MainEyeFace==0 && GaitSurface::GazeDirection(GetOwner(),Globe->GetComponentLocation(),Direction))
+        {
+            // Keep the iris inside its ordinary socket excursion. The
+            // stance planner, not the eyeball, handles larger corrections.
+            FRotator Aim=MainEyeMesh->GetComponentQuat().UnrotateVector(Direction).Rotation();
+            Aim.Yaw=FMath::Clamp(Aim.Yaw,-19.,19.);
+            Aim.Pitch=FMath::Clamp(Aim.Pitch,-11.,11.);
+            const auto Look=FMath::RInterpConstantTo(Globe->GetRelativeRotation(),Aim,Dt,95.);
+            Globe->SetRelativeRotation(Look);
+            GazeFrom=GazeTo={Look.Yaw,Look.Pitch};
+            GazeTime=GazeDuration=Fixation=0.;
+            return;
+        }
         GazeTime+=Dt;
         if (GazeTime>=GazeDuration+Fixation)
         {

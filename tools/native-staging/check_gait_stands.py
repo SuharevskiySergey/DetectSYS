@@ -134,6 +134,23 @@ def tick(dt):
                    seg=nav.get_editor_property('CompletedSegments'), result=nav.get_editor_property('Result'),
                    toes=[(i, p.to_tuple(), f.to_tuple()) for i,p,f in zip(ids,tips,forces)])
         rows.append(row)
+        if number in (19, 20, 21):
+            row['yaw'] = body.get_actor_rotation().yaw
+            if ids:
+                eye = body.get_component_by_class(u.BeholderEyeControl)
+                row['face'] = eye.main_eye_face
+                row['opening'] = eye.main_eye_opening
+                globe, = [m for m in body.get_components_by_class(u.ProceduralMeshComponent)
+                          if m.component_has_tag('BeholderGlobe')]
+                row['gaze'] = globe.get_forward_vector().to_tuple()
+                row['eye'] = globe.get_world_location().to_tuple()
+            if isolated and globals().get('render') and ids:
+                for index, angle in enumerate({19: (30, 85), 20: (80, 170), 21: (15, 43)}[number]):
+                    if abs(row['yaw']) >= angle and index not in check.setdefault('shots', []):
+                        check['shots'].append(index)
+                        target = Path(output).with_suffix('').as_posix()+'_'+str(number)+'_'+str(index)+'.png'
+                        u.SystemLibrary.execute_console_command(w, 'Shot -nosuffix filename='+target)
+                        break
         if number == 6:
             row['mode'] = nav.get_editor_property('ActivePace')
         if hasattr(u.BeholderGaitMathLibrary, 'swing_slots'):

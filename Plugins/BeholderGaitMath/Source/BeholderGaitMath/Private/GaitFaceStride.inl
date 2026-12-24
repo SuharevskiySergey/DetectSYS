@@ -33,9 +33,8 @@ struct FPlanner : Edge::FPlanner
         return {K,Seat};
     }
 
-    // Reversing at a corner may call for both wrists we just folded.
-    // Step one retained foot along the old face first; do not erase the
-    // preceding contact event or count a body shift as another footfall.
+    // Last resort if a direct cross-face step cannot balance on three
+    // hooks. A body shift does not count as another footfall.
     bool OpenLane(const int (&Selected)[4])
     {
         if (Algo::AnyOf(Selected,[&](int K){return !Initial.Loaded(K) && !Initial.Repeated(K);})) return true;
@@ -59,38 +58,76 @@ struct FPlanner : Edge::FPlanner
         return false;
     }
 
-    // Four original holds -> six -> four old/new holds while the middle
-    // pair crosses -> six -> four. Fit the same clock as an outside turn.
-    bool PairStroke(const int (&Selected)[4],const FAnchor (&Sites)[4][8])
+    struct FStance
     {
-        TArray<FReach,TInlineAllocator<2>> Add,Keep,Remove;
-        for (int J=0;J<4;++J)
-        {
-            const int K=Selected[J];
-            if (!Initial.Loaded(K)) Add.Add({K,Sites[J][K]});
-            else if (!Initial.Foot(K).SameSupport(Sites[J][K])) Keep.Add({K,Sites[J][K]});
-        }
-        for (int K=0;K<8;++K)
-            if (Initial.Loaded(K) && !Algo::AnyOf(Selected,[K](int L){return L==K;})) Remove.Add(Reach(K,{}));
-        if (Add.Num()!=2 || Keep.Num()!=2 || Remove.Num()!=2) return false;
+        int Selected[4];
+        FAnchor Sites[4];
+        FQuat Facing;
+        bool Home;
+    };
 
-        const FVector Delta=To-From;
+    struct FHoldWindow
+    {
+        FVector Start,Finish;
+        bool Split;
+    };
+
+    bool BeginStroke()
+    {
         D=FVector::VectorPlaneProject(-M,N).GetSafeNormal();
         Side=N^D;
         if (!D.IsUnit()) return false;
         Guides.Add({P.Route.Num()-1,From,0.});
-        if (!Move(From) || !TryPair(Add[0],Add[1])) return false;
-        // Even an in-place change of face has a small compression and pull.
-        const bool Pivot=Delta.Size()<10.;
-        Guide(From+Delta*.25-(Pivot ? N*4. : FVector::ZeroVector));
-        if (!TryPair(Keep[0],Keep[1])) return false;
-        Guide(From+Delta*.75-(Pivot ? M*4. : FVector::ZeroVector));
-        if (!TryPair(Remove[0],Remove[1])) return false;
-        Guide(To);
-        return CarryThrough() && P.ClearBeat(Guides[0].Index+1);
+        return Move(From);
     }
 
-    bool PlanStep(FVector Travel,FVector Normal,bool Exchange)
+    // The local assignment supplies the wrists. The clock may span more
+    // than one exchange; only fit the body after the last one succeeds.
+    bool AppendExchange(const FStance& Stance,FPlanner& Clock,FVector Start,FVector Finish,bool Mirror=false)
+    {
+        TArray<FReach,TInlineAllocator<2>> Add,Keep,Remove;
+        for (int J=0;J<4;++J)
+        {
+            const int K=Stance.Selected[J];
+            const auto& Site=Stance.Sites[J];
+            if (!Initial.Loaded(K)) Add.Add({K,Site});
+            else if (!Initial.Foot(K).SameSupport(Site)) Keep.Add({K,Site});
+        }
+        for (int K=0;K<8;++K)
+            if (Initial.Loaded(K) && !Algo::AnyOf(Stance.Selected,[K](int L){return L==K;}))
+                Remove.Add(Reach(K,{}));
+        if (Add.Num()!=2 || Keep.Num()!=2 || Remove.Num()!=2) return false;
+
+        const FVector Delta=Finish-Start;
+        const bool Pivot=Delta.Size()<10.;
+        if (Initial.Repeated(Add[0].K) || Initial.Repeated(Add[1].K))
+        {
+            // On reversal the new pair may have just folded. Instead of
+            // shuffling on the old face, take one of the two necessary
+            // cross-face steps early. Only three hooks remain for this lift.
+            const auto& A=Keep[Mirror ? 1 : 0];
+            const auto& B=Keep[Mirror ? 0 : 1];
+            if (!Balance(Initial,From,A.K) || !Clock.Beat(A.K,A.Site,{},FQuat::Identity)) return false;
+            Clock.Guide(Start+Delta*.2-(Pivot ? N*4. : FVector::ZeroVector));
+            if (!Clock.TryPair(Add[0],Add[1])) return false;
+            Clock.Guide(Start+Delta*.45-(Pivot ? (N+M)*3. : FVector::ZeroVector));
+            if (!Clock.Beat(B.K,B.Site,{},FQuat::Identity)) return false;
+        }
+        else
+        {
+            if (!Clock.TryPair(Add[0],Add[1])) return false;
+            // Pull only after the new hooks have actually seated.
+            Clock.Guide(Start+(Delta*.25).GetClampedToMaxSize(5.)-(Pivot ? N*4. : FVector::ZeroVector));
+            if (!Clock.TryPair(Keep[0],Keep[1])) return false;
+        }
+        Clock.Guide(Start+Delta*.75-(Pivot ? M*4. : FVector::ZeroVector));
+        if (!Clock.TryPair(Remove[0],Remove[1])) return false;
+        Clock.Guide(Finish);
+        P.Route.Last().SupportNormal=Stance.Home ? FVector::ZeroVector : M;
+        return true;
+    }
+
+    bool FindStance(FVector Travel,FVector Normal,bool Exchange,FStance& Stance,const FHoldWindow* Hold=nullptr)
     {
         From=P.Center(Initial);
         To=From+Travel;
@@ -141,24 +178,39 @@ struct FPlanner : Edge::FPlanner
                 if (!FindSite(K,Surface.Point+Offset,M,false,A)) continue;
                 // Prefer near sockets. Break ties by extension reserve and
                 // angular departure from the socket, keeping lanes distinct.
-                Costs[J][K]=((Root-Surface.Point)|M)+SupportCost(P,Initial,EndPose,K,A);
+                double Cost=SupportCost(P,Initial,EndPose,K,A);
+                if (Hold)
+                {
+                    // A grip cheap to reach at mid-stroke may run out of
+                    // extension before the next face can take the load.
+                    if (A.SplitGrip()) continue;
+                    auto Preview=EndPose;
+                    for (FVector At:{Hold->Start,Hold->Finish})
+                    {
+                        P.Orient(Preview,Facing,At);
+                        Cost=FMath::Max(Cost,SupportCost(P,Initial,Preview,K,A));
+                    }
+                }
+                Costs[J][K]=((Root-Surface.Point)|M)+Cost;
             }
         }
         // Joint assignment avoids spending the only feasible socket for
         // a narrow landing on an earlier, unconstrained lane.
-        int Selected[4]={},Candidate[4]={};
+        int Candidate[4]={};
         double Best=BIG_NUMBER;
         auto Assign=[&](auto&& Self,int J,int Mask,double Cost)->void
         {
             if (J==4)
             {
                 if (Exchange && !Algo::AnyOf(Candidate,[&](int K){return !Initial.Loaded(K);})) return;
+                if (Hold && Algo::CountIf(Candidate,[&](int K){return Initial.Loaded(K);})!=2) return;
                 auto Test=EndPose;
                 Test.Missing=uint8(~Mask);
                 for (int L=0;L<4;++L) Test.Foot(Candidate[L])=Sites[L][Candidate[L]];
                 if (!Balance(Test,To,-1)) return;
+                if (Hold && (!Balance(Test,Hold->Start,-1) || !Balance(Test,Hold->Finish,-1))) return;
                 Best=Cost;
-                for (int L=0;L<4;++L) Selected[L]=Candidate[L];
+                for (int L=0;L<4;++L) Stance.Selected[L]=Candidate[L];
                 return;
             }
             for (int K=0;K<8;++K)
@@ -170,25 +222,70 @@ struct FPlanner : Edge::FPlanner
         };
         Assign(Assign,0,0,0.);
         if (Best==BIG_NUMBER) return false;
+        for (int J=0;J<4;++J) Stance.Sites[J]=Sites[J][Stance.Selected[J]];
+        Stance.Facing=Facing;
+        Stance.Home=Home;
+        return true;
+    }
+
+    // Stake out a single footprint between two corners. The contact
+    // changes and four-foot pull share velocity and acceleration at every
+    // guide. The centre crosses the middle station without a second setup.
+    bool Link(FVector Middle,FVector Normal,const FHoldWindow& Hold,const FWaypoint& Exit,bool Mirror)
+    {
+        FStance Entry,Leave;
+        if (!FindStance(Middle-P.Center(Initial),Normal,true,Entry,&Hold) || !BeginStroke() ||
+            !AppendExchange(Entry,*this,From,Hold.Start,Mirror) || !Move(Middle)) return false;
+        if (Hold.Split)
+        {
+            // Keep all four contacts. A long pull needs two travel windows,
+            // not a release and regrip at the boundary. Aim the exit wrists
+            // from the far station, once the sockets have caught up.
+            Guide((Hold.Start+Hold.Finish)*.5);
+            if (!Move(Hold.Finish)) return false;
+        }
+        Guide(Hold.Finish);
+        FPlanner Next(P);
+        if (!Next.FindStance(Exit.Point-P.Center(Next.Initial),Exit.Normal,true,Leave) ||
+            !Next.AppendExchange(Leave,*this,Hold.Finish,Exit.Point) || !CarryThrough() || !P.ClearBeat(1)) return false;
+        P.End=P.Route.Last().Body;
+        return true;
+    }
+
+    bool PlanStep(FVector Travel,FVector Normal,bool Exchange)
+    {
+        FStance Stance;
+        if (!FindStance(Travel,Normal,Exchange,Stance)) return false;
+        const auto& Selected=Stance.Selected;
+        const auto& Sites=Stance.Sites;
+        const auto& Facing=Stance.Facing;
 
         if (Exchange)
         {
-            if (!OpenLane(Selected)) return false;
-            const int Base=P.Route.Num(),Marks=P.Landings.Num(),Pace=P.Pace;
-            FPlanner Stroke(P);
-            Stroke.From=From;
-            Stroke.To=To;
-            Stroke.N=N;
-            Stroke.M=M;
-            if (Stroke.PairStroke(Selected,Sites))
+            auto TryStroke=[&](bool Mirror)
             {
-                P.Route.Last().SupportNormal=Home ? FVector::ZeroVector : M;
-                P.End=P.Route.Last().Body;
-                return true;
-            }
-            P.Route.SetNum(Base,EAllowShrinking::No);
-            P.Landings.SetNum(Marks,EAllowShrinking::No);
-            P.Pace=Pace;
+                const int Base=P.Route.Num(),Marks=P.Landings.Num(),Pace=P.Pace;
+                FPlanner Stroke(P);
+                Stroke.From=From;
+                Stroke.N=N;
+                Stroke.M=M;
+                if (Stroke.BeginStroke() && Stroke.AppendExchange(Stance,Stroke,From,To,Mirror) &&
+                    Stroke.CarryThrough() && P.ClearBeat(Base))
+                {
+                    P.End=P.Route.Last().Body;
+                    return true;
+                }
+                P.Route.SetNum(Base,EAllowShrinking::No);
+                P.Landings.SetNum(Marks,EAllowShrinking::No);
+                P.Pace=Pace;
+                return false;
+            };
+            if (TryStroke(false)) return true;
+            if (Algo::AnyOf(Selected,[&](int K){return !Initial.Loaded(K) && Initial.Repeated(K);}) &&
+                TryStroke(true)) return true;
+            const int Before=P.Route.Num();
+            if (!OpenLane(Selected)) return false;
+            if (P.Route.Num()>Before && TryStroke(false)) return true;
         }
         if (Initial.SupportNormal.IsZero() && !Beat(-1,FAnchor(),From,Initial.Body.GetRotation())) return false;
         // Land and load all newly deployed hooks first, then reposition
@@ -202,17 +299,17 @@ struct FPlanner : Edge::FPlanner
             {
                 const int K=Selected[J];
                 if (Initial.Loaded(K)!=Replant) continue;
-                if (Replant && Initial.Foot(K).SameSupport(Sites[J][K])) continue;
+                if (Replant && Initial.Foot(K).SameSupport(Sites[J])) continue;
                 Pending.Add(J);
             }
             Pending.StableSort([&](int L,int R)
             {
-                return ((Sites[L][Selected[L]].Point-Sites[R][Selected[R]].Point)|Travel)>0.;
+                return ((Sites[L].Point-Sites[R].Point)|Travel)>0.;
             });
             if (Pending.Num()==2)
             {
                 const int L=Pending[0],R=Pending[1];
-                if (TryPair({Selected[L],Sites[L][Selected[L]]},{Selected[R],Sites[R][Selected[R]]})) continue;
+                if (TryPair({Selected[L],Sites[L]},{Selected[R],Sites[R]})) continue;
             }
             while (!Pending.IsEmpty())
             {
@@ -224,7 +321,7 @@ struct FPlanner : Edge::FPlanner
                 if (Index<0) return Fail(TEXT("transfer"),-1,0);
                 const int J=Pending[Index],K=Selected[J];
                 Pending.RemoveAt(Index);
-                if (!Beat(K,Sites[J][K],{},FQuat::Identity)) return false;
+                if (!Beat(K,Sites[J],{},FQuat::Identity)) return false;
             }
         }
         if (!Exchange && (!Travel.IsNearlyZero() || !Facing.Equals(Initial.Body.GetRotation())) &&
@@ -240,7 +337,7 @@ struct FPlanner : Edge::FPlanner
             for (const auto& R:Release)
                 if (!Beat(R.K,R.Site,{},FQuat::Identity)) return false;
         auto& Held=P.Route.Last();
-        Held.SupportNormal=Home && !Held.Upper.ContainsByPredicate([](const FAnchor& A){return A.Tripod;}) ?
+        Held.SupportNormal=Stance.Home && !Held.Upper.ContainsByPredicate([](const FAnchor& A){return A.Tripod;}) ?
             FVector::ZeroVector : M;
         P.End=Held.Body;
         return true;
@@ -608,22 +705,79 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
     return false;
 }
 
+static bool BeginFaceTrial(const FPlan& Source,FPlan& Trial,int Mode,bool Exchange)
+{
+    Trial.Owner=Source.Owner;
+    Trial.Target=Source.Target;
+    Trial.Intent=Source.Intent;
+    Trial.Traffic=Source.Traffic;
+    Trial.Recent=Source.Recent;
+    Trial.Assist=Trial.EdgePass=Trial.Spatial=true;
+    Trial.ChangingFeet=Exchange;
+    Trial.Pace=Mode ? Mode : 1;
+    Trial.RequestedPace=Mode;
+    return Trial.Init(Source.Host.Get(),&Source.Route[0]) && Trial.PrepareUpperRigs();
+}
+
+bool FPlan::LinkFaces(double Limit,int Speed)
+{
+    // Waypoints are stored in reverse. Only cross a short, straight
+    // run between stationary exchanges. Keep the rest for the next plan.
+    if (!(Limit>20. && Limit<=80.) || Route[0].Missing) return false;
+    const FVector Normal=Waypoints.Last().Normal;
+    int Exit=Waypoints.Num()-2;
+    while (Exit>=0 && (Waypoints[Exit].Normal|Normal)>.999)
+    {
+        if (Waypoints.Num()-Exit>8) return false;
+        --Exit;
+    }
+    if (Exit<0 || !NeedsExchange(Normal,Waypoints[Exit].Normal)) return false;
+    const auto& Finish=Waypoints[Exit];
+    const FVector From=Center(Route[0]),Delta=Finish.Point-From;
+    const double Distance=Delta.Size();
+    if (!Finish.Point.Equals(Waypoints[Exit+1].Point,.01) ||
+        Distance<25. || FMath::Abs(Normal|Delta)>Limit*.5) return false;
+    // Bound the lookahead in travel units as well as grid points. The two
+    // exchanges get one window each, the fixed holds at most two.
+    const FVector Advance=(Delta*.375).GetClampedToMaxSize(Limit);
+    const double Pull=Distance-2.*Advance.Size();
+    if (Pull>2.*Limit) return false;
+    for (int I=Exit+1;I<Waypoints.Num()-1;++I)
+        if (((Waypoints[I].Point-Waypoints[I+1].Point)|Delta)<=0. ||
+            FMath::PointDistToSegment(Waypoints[I].Point,From,Finish.Point)>12.) return false;
+    if (Host->GetWorld()->SweepTestByChannel(From,Finish.Point,FQuat::Identity,ECC_Visibility,
+        FCollisionShape::MakeSphere(Radius+2.),ContactQuery)) return false;
+
+    const FaceStride::FPlanner::FHoldWindow Hold{From+Advance,Finish.Point-Advance,Pull>Limit};
+    FPlan Trial;
+    if (!BeginFaceTrial(*this,Trial,Speed,true)) return false;
+    const auto& Start=Trial.Route[0];
+    const bool Reversing=Start.LastLanding>=0 && !Start.Loaded(Start.LastLanding);
+    for (double Fraction:{.5,.375,.625})
+    for (bool Mirror:{false,true})
+    {
+        if (Mirror && !Reversing) continue;
+        FaceStride::FPlanner Stroke(Trial);
+        if (Stroke.Link(From+Delta*Fraction,Normal,Hold,Finish,Mirror))
+        {
+            Trial.Waypoints.Append(Waypoints.GetData(),Exit);
+            *this=MoveTemp(Trial);
+            return true;
+        }
+        Trial.Route.SetNum(1,EAllowShrinking::No);
+        Trial.Landings.Reset();
+        Trial.Pace=Speed ? Speed : 1;
+    }
+    return false;
+}
+
 bool FPlan::FaceStride(FVector Travel,FVector Normal,bool Exchange)
 {
     // A rejected candidate must not leave partial swings or near-face
     // landings in the plan when SelectFace tries the next plane.
     FPlan Trial;
-    Trial.Owner=Owner;
-    Trial.Target=Target;
-    Trial.Intent=Intent;
-    Trial.Traffic=Traffic;
-    Trial.Recent=Recent;
-    Trial.Assist=Trial.EdgePass=Trial.Spatial=true;
-    Trial.ChangingFeet=Exchange;
     const int Mode=IndexOf(Owner.Get(),"Pace");
-    Trial.Pace=Mode ? Mode : 1;
-    Trial.RequestedPace=Mode;
-    if (!Trial.Init(Host.Get(),&Route[0]) || !Trial.PrepareUpperRigs()) return false;
+    if (!BeginFaceTrial(*this,Trial,Mode,Exchange)) return false;
     if (Exchange || (Route[0].Up()|Normal)<.999999 ||
         !Trial.Cruise(Travel.GetSafeNormal(),Travel.Size(),Scalar(Owner.Get(),"TravelLimit"),Mode))
     {

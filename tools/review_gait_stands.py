@@ -10,6 +10,68 @@ def cross(a, b):
     return [a[i-2]*b[i-1]-a[i-1]*b[i-2] for i in range(3)]
 
 
+def measure_pull(case, rows):
+    """Count regrips from actual takeoff and landing planes, including both wrists."""
+    bottom, top = 2600., 2600.+case.get('rise', 80.)
+
+    def face(row, slot):
+        tips = [p for k, p, _ in row['toes'] if k == slot]
+        if not tips:
+            return None
+        assert len(tips) == 3
+        for z, name in ((bottom-105., 'floor'), (top+127., 'ceiling')):
+            if all(abs(p[2]-z) < .01 for p in tips):
+                return name
+        return 'wall'
+
+    # Include overlaps with the entering and leaving pairs. Only the
+    # identity of the four wall tripods matters here; review() checks
+    # the world position of every loaded tip between frames.
+    def wall_set(row):
+        slots = {k for k, _, _ in row['toes']}
+        held = {k for k in slots if face(row, k) == 'wall'}
+        return held if len(held) == 4 else None
+
+    pulls = []
+    for held, group in itertools.groupby(rows, wall_set):
+        if held:
+            heights = [r['pos'][2] for r in group]
+            pulls.append(heights[-1]-heights[0])
+
+    regrips = dict(floor=0, wall=0, ceiling=0)
+    moving = 0
+    end = 0
+    for slots, group in itertools.groupby(rows, lambda r: r['swing']):
+        start = end
+        flight = list(group)
+        end += len(flight)
+        if not slots:
+            continue
+        assert start and end < len(rows)
+        moving += sum(math.dist(a['pos'], b['pos']) for a, b in zip(flight, flight[1:])) > .05
+        for k in slots:
+            before, after = face(rows[start-1], k), face(rows[end], k)
+            assert before or after
+            if before == after:
+                regrips[before] += 1
+
+    # Measure extra vertical travel even if the shell overshoots the goal.
+    # Ignore the deployment and turnaround only when counting held samples.
+    heights = [r['pos'][2] for r in rows]
+    assert min(abs(z-top) for z in heights) < .001 and abs(heights[-1]-bottom) < .01
+    travel = sum(abs(b-a) for a, b in zip(heights, heights[1:]))
+    reverse = max(0., (travel - (top-heights[0]) - (top-heights[-1]))/2.)
+    stalls = sum(abs(b-a) < .00001 for a, b in zip(heights, heights[1:]) if bottom+.01 < a < top-.01)
+    peak = max(math.hypot(*r['acceleration']) for r in rows)
+    assert peak <= 240.0001
+    if case.get('requirePull'):
+        assert not any(regrips.values()) and moving == 13 and reverse < .001, (regrips, moving, reverse)
+        assert len(pulls) == 2 and pulls[0] > .05 and pulls[1] < -.05, pulls
+    return dict(regrips=regrips, movingBeats=moving, reverseCm=reverse,
+                wallRiseCm=max(0., max(pulls, default=0.)), wallDescentCm=max(0., -min(pulls, default=0.)),
+                stalledSamples=stalls, peakAcceleration=peak)
+
+
 def check_faces(case, rows):
     """Classify support from tip positions, independently of shell rotation."""
     tilt = case.get('tilt', 90.)
@@ -19,6 +81,7 @@ def check_faces(case, rows):
         theta = math.radians(case.get('wall', 0))
         normal = [-math.cos(theta), -math.sin(theta), 0.]
     center = [3000., -4200., 2600.]
+    rise = case.get('rise', 80.)
     depth = case.get('depth', 136.*-normal[0]-10.)
     floor = {0, 2, 4, 6}
     # Four corners of the horizontal socket square, each with a lower
@@ -56,8 +119,8 @@ def check_faces(case, rows):
         if exchange and not hooked:
             assert slots >= floor
             # The original four tripods must still carry the first reach.
-            # The paired stroke can spend up to 1/4 of the 20 cm advance
-            # (or compress 4 cm on an in-place pivot) before both grips seat.
+            # The shell can spend up to 5 cm (or compress 4 cm on an
+            # in-place pivot) before both grips seat, even on a long pull.
             assert math.dist(r['pos'], case['excursion'] if approach else center) <= (
                 5.01 if case.get('pairTracking') else .01)
             hooked = at_wall >= wall-floor
@@ -72,9 +135,9 @@ def check_faces(case, rows):
             if not exchange and math.dist(r['up'], normal) >= .04:
                 continue
             face = 'wall'
-        elif all(abs(p[2]-2807) < .01 for _, p, _ in r['toes']):
+        elif all(abs(p[2]-(2727+rise)) < .01 for _, p, _ in r['toes']):
             assert slots == ceiling
-            if abs(r['pos'][2]-2680) >= .1 or (not exchange and r['up'][2] >= -.999):
+            if abs(r['pos'][2]-(2600+rise)) >= .1 or (not exchange and r['up'][2] >= -.999):
                 continue
             face = 'ceiling'
         elif all(abs(p[2]-2495) < .01 for _, p, _ in r['toes']):
@@ -262,6 +325,96 @@ def check_arrest(number, case):
     return dict(seconds=end['t'],peak=peak,peakMoment=moment,maxSlipCm=slip,maxBoneErrorCm=error)
 
 
+def check_facing(number, case):
+    rows = case['samples']
+    variant = case.get('variation')
+    start = (3000, -4200, 2600)
+    sign = -1 if variant == 'mirror' else 1
+    end = start if number == 20 else (3000, -4200-320*sign, 2600)
+    target = (3280, -4200)
+    bearing = {19: -90.*sign, 20: 180. if sign == 1 else -90., 21: 0.}[number]
+    if variant == 'blocked':
+        assert number == 20 and case['block'] and all(not r['swing'] and abs(r['yaw']) < .001
+                                                      and math.dist(start, r['pos']) < .001 for r in rows)
+        return dict(refused=True)
+    if variant == 'lost':
+        assert number == 21 and next(r for r in rows if r['t'] == case['lost'])['swing']
+        assert -4520 < rows[-1]['pos'][1] < -4300
+        return dict(refused=True, held=rows[-1]['pos'])
+    if variant == 'short':
+        assert number == 19
+        end, bearing = (2880, -4200, 2600), 180.
+    elif variant == 'api':
+        assert number == 20 and case['api'] and case['guard']
+        bearing = math.degrees(math.atan2(180, 240))
+    elif variant == 'shift':
+        assert number == 21 and case['shift'] and max(r['yaw'] for r in rows) > 12.
+        target = (3280, -4520)
+    elif variant == 'rear':
+        assert number == 21
+        target = (2720, -4200)
+    else:
+        assert variant in (None, 'mirror')
+    if number == 21:
+        bearing = math.degrees(math.atan2(target[1]-end[1], target[0]-end[0]))
+    assert math.dist(rows[-1]['pos'], end) < .11
+
+    def error(angle):
+        return (angle+180) % 360-180
+
+    assert abs(error(rows[0]['yaw'])) < .01
+    assert abs(error(rows[-1]['yaw']-bearing)) < .35, rows[-1]
+    swing_turn = 0.
+    moving = flights = 0
+    lifted = None
+    for a, b in zip(rows, rows[1:]):
+        delta = error(b['yaw']-a['yaw'])
+        assert abs(delta) < 30.
+        if a['swing'] or b['swing']:
+            swing_turn += abs(delta)
+        if a['swing'] != b['swing']:
+            if lifted is not None:
+                flights += 1
+                if (math.dist(lifted['pos'], b['pos']) > .001
+                        or abs(error(b['yaw']-lifted['yaw'])) > .001):
+                    moving += 1
+            lifted = a if b['swing'] else None
+        if b['toes']:
+            assert len(b['toes']) == 12-3*len(b['swing']) and len(b['swing']) <= 1
+            assert all(k % 2 == 0 and f[2] > 0. for k, p, f in b['toes'])
+    assert swing_turn > .75*abs(bearing)
+    assert moving == flights > 0 and lifted is None
+    result = dict(yaw=rows[-1]['yaw'], swingTurn=swing_turn, movingFlights=moving)
+    assert rows[-1]['face'] == 0 and rows[-1]['opening'] == 1.
+    if number != 21:
+        dx, dy, _ = rows[-1]['gaze']
+        assert abs(error(math.degrees(math.atan2(dy, dx))-bearing)) < .35
+    if number == 20:
+        result['swayCm'] = max(math.dist(r['pos'][:2], start[:2]) for r in rows)
+        assert result['swayCm'] < 12.
+    elif number == 19:
+        assert any(1. < math.dist(start, r['pos']) < math.dist(start, end)-1.
+                   and 1. < abs(r['yaw']) < abs(bearing)-1. for r in rows)
+    else:
+        def target_bearing(r, origin):
+            x, y, _ = r[origin]
+            tx, ty = (3280, -4200) if variant == 'shift' and r['t'] <= case['shift'] else target
+            return math.degrees(math.atan2(ty-y, tx-x))
+
+        result['maxTargetError'] = max(abs(error(r['yaw']-target_bearing(r, 'pos'))) for r in rows)
+        if variant not in ('shift', 'rear'):
+            assert result['maxTargetError'] < 12.
+
+        def gaze_error(r):
+            dx, dy, _ = r['gaze']
+            return abs(error(target_bearing(r, 'eye')-math.degrees(math.atan2(dy, dx))))
+
+        result['peakGazeError'] = max(gaze_error(r) for r in rows if r['toes'] and r['opening'] == 1.)
+        result['finalGazeError'] = gaze_error(rows[-1])
+        assert result['finalGazeError'] < 1.
+    return result
+
+
 def review(path):
     data = json.loads(Path(path).read_bytes())
     assert data['finalPIE'] is False and 'error' not in data
@@ -270,7 +423,7 @@ def review(path):
     assert cases and (sorted(cases) in (list(range(5, 10)),list(range(15,19))) or cases in ([7], [8], [9], [7,8]) or
                       (cases==[15,16] and all(data[str(n)].get('hook') for n in cases)) or
                       (cases==[17] and 'air' in data['17']) or (cases==[16] and 'cascade' in data['16']) or
-                      (cases == [6] and 'pace' in data['6']) or
+                      (cases == [6] and 'pace' in data['6']) or set(cases) <= {19,20,21} or
                       all(data[str(n)].get('autonomous') for n in cases))
     for number in cases:
         case = data[str(number)]
@@ -281,6 +434,17 @@ def review(path):
             assert 0 <= case['pace'] <= 5 and case['confirmed'] > case['pressed']
         rows = case['samples']
         final = rows[-1]
+        if number == 7 and 'lostRoof' in case:
+            reach = next(i for i, r in enumerate(rows) if r['t'] == case['lostRoof'])
+            held = rows[reach]
+            assert not case['passed'] and final['result'] < 0 and reach < len(rows)-1
+            assert set(held['swing']) == {5, 7} and {k for k, _, _ in held['toes']} == {0, 2, 4, 6}
+            for r in rows[reach:]:
+                assert r['stance'] and math.dist(r['pos'], held['pos']) < .001
+                assert r['swing'] == held['swing'] and r['wrists'] == held['wrists']
+                assert [(k, p) for k, p, _ in r['toes']] == [(k, p) for k, p, _ in held['toes']]
+            results[number] = dict(refused=True, held=held['pos'], seconds=final['t'])
+            continue
         if number == 9 and case.get('layout') in ('farbare','farweak'):
             # There is neither a local landing nor a usable hook. Do not publish
             # the vanished tile as a load-bearing contact after stopping.
@@ -291,7 +455,10 @@ def review(path):
             assert all(not any(k%2 for k in r['swing']) and not any(k%2 for k,p,f in r['toes']) for r in rows)
             results[number] = {'refused': True, 'seconds': final['t']}
             continue
-        assert case['passed'] and final['result'] == 2 and final['stance']
+        if number in (20, 21) and case.get('variation') in ('blocked', 'lost'):
+            assert not case['passed'] and final['result'] < 0 and final['stance']
+        else:
+            assert case['passed'] and final['result'] == 2 and final['stance']
         assert len(final['toes']) == 12 and {k for k, _, _ in final['toes']} == {0, 2, 4, 6}
         assert case['view'] == 'CameraActor'
         if case.get('autonomous'):
@@ -299,13 +466,15 @@ def review(path):
                 assert 'pushed' in case
             if number == 9:
                 assert 'removed' in case
-        expected = case.get('finish',3140 if 'initial' in case else [5000, 3840, 3000, 3360, 3120][number-5])
-        assert abs(final['x']-expected) < .11
+        if number < 19:
+            expected = case.get('finish',3140 if 'initial' in case else [5000, 3840, 3000, 3360, 3120][number-5])
+            assert abs(final['x']-expected) < .11
         order = [k for k, _ in itertools.groupby(r['slot'] for r in rows) if k >= 0]
         # The first lost touchdown can be the foot that just landed.
         # Permit only its forced retry, checked against the drop time below.
         reactive = number == 9 and 'removed' not in case
-        assert order and (reactive or all(a != b for a, b in zip(order, order[1:])))
+        assert order or (number == 20 and case.get('variation') == 'blocked')
+        assert reactive or all(a != b for a, b in zip(order, order[1:]))
         retried = False
         count = 0
         peak = 0
@@ -348,8 +517,10 @@ def review(path):
                 assert slot not in beat
                 # The adaptive fixtures use level banks/decks below and
                 # strength-3 penetrating grips above, including the wall.
-                if 'layout' in case or number == 9:
-                    if slot % 2:
+                if number == 7 or 'layout' in case or number == 9:
+                    # On the wall a lower socket can also pierce. Classify
+                    # those grips by surface, not by the parity of the slot.
+                    if (abs(p[2]-2495) > .01 if number == 7 else slot % 2):
                         assert math.hypot(*f) <= .8*3+1e-6
                         grip_loads.setdefault(slot, []).append(f)
                     else:
@@ -520,6 +691,8 @@ def review(path):
             assert math.dist(both['pos'], case['removed']) < .001
             assert all(abs(p[2]-2485) < .01 for k, p, _ in both['toes'] if k in (0, 2))
         summary = dict(swings=len(order), tips=count, peakUpper=peak, seconds=final['t'], maxSlipCm=max_slip)
+        if number in (19, 20, 21):
+            summary.update(check_facing(number, case))
         if number == 6:
             summary['crossingSeconds'] = exit_time - entry
             if 'mode' in final:
@@ -536,6 +709,9 @@ def review(path):
                     assert {'attach','release','replant'} == kinds, pairs
                 elif case['phi'] < 90.:
                     assert kinds == {'attach','release','replant'}, pairs
+                    summary['pull'] = measure_pull(case, rows)
+                    if case.get('requirePull'):
+                        assert summary['beats'] == 13 and summary['swings'] == 24 and simultaneous == 11
         if any('boneError' in r for r in rows):
             summary['maxBoneErrorCm'] = max(r['boneError'] for r in rows if r['toes'])
             assert summary['maxBoneErrorCm'] < .005, (number, summary)

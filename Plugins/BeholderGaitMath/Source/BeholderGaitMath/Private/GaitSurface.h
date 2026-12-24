@@ -19,6 +19,7 @@ void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
 int32 DeployStand(AActor* Controller,AActor* Body);
 void ForgetStand(AActor* Body);
+bool GazeDirection(AActor* Body,FVector Origin,FVector& Direction);
 bool ResolveLoads(FVector Center,const TArray<FVector>& Contacts,const TArray<FVector>& Normals,
     const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions,FVector Moment=FVector::ZeroVector);
 }

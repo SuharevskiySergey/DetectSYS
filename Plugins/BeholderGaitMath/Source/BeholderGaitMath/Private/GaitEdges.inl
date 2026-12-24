@@ -7,11 +7,11 @@ struct FPlanner
     FPlan& P;
     FVector From,To,N,M,D,Side,Lip,Far;
     const FSample Initial;
-    int Lead[2],Rear[2],Hands[2];
+    int Lead[2],Rear[2],Hands[2],FarHands[2];
     double Thickness=0.,Angle=0.,Rise=0.;
     bool Reverse=false,Thin=false,Inside=false,Flip=false;
     // Each guide belongs to a contact event, not to a frame of the game.
-    // Roll is unwrapped: a trip under a sheet is +270, never -90 degrees.
+    // Keep roll unwrapped: a full turn ends at the initial quaternion.
     struct FGuide
     {
         int Index;
@@ -21,6 +21,19 @@ struct FPlanner
     };
     TArray<FGuide> Guides;
     TArray<double> SocketBias;
+    // Indices in the contact clock, not fixed animation frames.
+    int ArcStart=0,ArcGrip=0,ArcEnd=0;
+    bool Launching=false;
+    bool Vault=false;
+    int StartPush=0;
+    double Takeoff=0.,Runout=0.,LandingCarry=0.;
+    static constexpr double Degree=UE_DOUBLE_PI/180.;
+    static constexpr double LaunchRoll=44.*Degree,ReachRoll=180.*Degree,ExchangeRoll=250.*Degree;
+    static constexpr double UnwindRoll=300.*Degree,BrakeRoll=342.*Degree;
+    double CatchAngle=0.,EntryDistance=0.,PushDistance=0.;
+    double ArcRadius=0.,InsetArc=0.,GripDistance=0.;
+    static constexpr double ExitInset=105.;
+    FVector ArcOrigin=FVector::ZeroVector;
     int Prepared=0;
     explicit FPlanner(FPlan& Plan,bool Continuous=false):P(Plan),Initial(P.Route.Last())
     {
@@ -37,7 +50,9 @@ struct FPlanner
     {
         if (!Normal.IsUnit()) return false;
         From=P.Center(Initial);
-        To=Goal+From-Initial.Body.GetLocation();
+        // Add only the local shell offset. Adding two world positions
+        // first can round the final height differently on every approach.
+        To=Goal+(From-Initial.Body.GetLocation());
         N=Initial.Up();
         M=Normal;
         FAnchor A,B;
@@ -72,8 +87,8 @@ struct FPlanner
             for (FVector Axis:{Frame.GetAxisX(),-Frame.GetAxisX(),Frame.GetAxisY(),-Frame.GetAxisY(),
                 Frame.GetAxisZ(),-Frame.GetAxisZ()})
             {
-                // On the underside the old leading face is the sole.
-                // The old vertical axis now runs along the sheet.
+                // Search in the current support plane, including after a
+                // transfer which changed the set of walking sockets.
                 if (FMath::Abs(Axis|N)>.001) continue;
                 FHitResult Rim;
                 const FVector Mid=A.Point-N*Thickness*.5;
@@ -111,7 +126,7 @@ struct FPlanner
         // Match both sides separately; a return trip swaps front and rear.
         for (int J=0;J<2;++J)
         {
-            Lead[J]=Rear[J]=Hands[J]=-1;
+            Lead[J]=Rear[J]=Hands[J]=FarHands[J]=-1;
             for (int K=0;K<8;++K)
             {
                 const auto Radial=((P.Roots[FSample::Slot(K)]*Initial.Body).GetLocation()-P.Center(Initial)).GetSafeNormal();
@@ -119,11 +134,13 @@ struct FPlanner
                 if (!Initial.Loaded(K))
                 {
                     if ((Radial|D)*(Reverse ? -1. : 1.)>.25) Hands[J]=K;
+                    else if ((Radial|D)<-.25) FarHands[J]=K;
                 }
                 else if ((Radial|D)>.25) Lead[J]=K;
                 else if ((Radial|D)<-.25) Rear[J]=K;
             }
             if (Lead[J]<0 || Rear[J]<0 || Hands[J]<0) return false;
+            if (Thin && Thickness<240. && FarHands[J]<0) return false;
         }
         return true;
     }
@@ -152,7 +169,7 @@ struct FPlanner
         FVector Control[8];
         int Count=0;
         Control[Count++]=Root;
-        Control[Count++]=Root+Out*FMath::Min(Thin ? 32. : 36.,.36*Span);
+        Control[Count++]=Root+Out*FMath::Min(Thin ? 27. : 36.,.36*Span);
         const double Depth=(Root-Tip)|Back;
         FVector Wrist=Tip+Back*FMath::Min(Thin ? 20. : Flip ? 24. : 32.,.34*Span);
         // Route the elbow through the outside quadrant if the root is
@@ -162,21 +179,56 @@ struct FPlanner
             const FVector Mid=(Lip+Far)*.5;
             const double Height=(Tip-Mid)|N;
             const double RootHeight=(Root-Mid)|N;
+            const double Across=(Root-Mid)|D,Reach=(Tip-Mid)|D,Lateral=(Tip-Mid)|Side;
+            const bool LongLanding=K==FarHands[0] || K==FarHands[1];
+            if (Vault && !LongLanding)
+            {
+                // As the sockets come over the wrists, shorten both
+                // handles without changing the fixed end directions.
+                // Leave the full bend for the long braking stroke.
+                const double Pitch=Initial.Body.GetRotation().AngularDistance(S.Body.GetRotation())/Degree;
+                const double Straight=Smooth((Pitch-28.)/35.);
+                Control[1]=Root+(Control[1]-Root)*(1.-.75*Straight);
+                Wrist=Tip+(Wrist-Tip)*(1.-.50*Straight);
+            }
+            // The new rear hooks pass outside the first pair, then unwind
+            // as the roll brings their sockets around to the far face.
+            const double Bow=LongLanding ?
+                Smooth((FMath::Abs(Lateral)-40.)/70.)*Smooth((Across+100.)/100.) : 0.;
+            Control[1]+=(Control[1]-Root)*(.15*Bow);
+            FVector Rest=(Control[1]+Wrist)*.5+(D*10.+Side*(FMath::Sign(Lateral)*40.)-N*25.)*Bow;
+            if (S.PushFeet&(1<<K))
+            {
+                const double Pitch=Initial.Body.GetRotation().AngularDistance(S.Body.GetRotation());
+                const double WeightPush=Smooth(Pitch/.25)*(1.-Smooth((Pitch-.45)/.17));
+                const FVector Line=P.Center(S)+S.PushAxis-Tip;
+                Rest=FMath::Lerp(Rest,Tip+Line*.46,WeightPush);
+            }
             // Once the socket is clear of the rim the elbow can unwind
             // over a longer arc instead of snapping across the mid-plane.
-            const double Range=Guides.IsEmpty() ? 35. : 35.+50.*Smooth((((Root-Mid)|D)-5.)/45.);
-            const double Weight=Smooth((Range-RootHeight*FMath::Sign(Height))/Range)*
-                Smooth((FMath::Abs(Height)-2.)/15.)*Smooth((15.-((Tip-Mid)|D))/40.);
-            const FVector Rest=(Control[1]+Wrist)*.5;
-            const FVector Rim=Mid+D*18.+Side*((Tip-Mid)|Side);
+            const bool NearFace=Height>0.;
+            const double Range=Guides.IsEmpty() ? 35. : 35.+50.*Smooth((Across-5.)/45.);
+            // With the leading roll the root can already clear the top
+            // corner. Only wrap the shaft while the lip is in its way.
+            const double WrapWeight=Vault && NearFace ? Smooth((Thickness*.5+16.-RootHeight)/34.) :
+                Smooth((Range-RootHeight*FMath::Sign(Height))/Range);
+            const double Weight=WrapWeight*
+                Smooth((FMath::Abs(Height)-2.)/15.)*Smooth(NearFace ? (36.-Reach)/45. : (15.-Reach)/40.);
             if (Weight>0. || !Guides.IsEmpty())
             {
-                // When both ends lie inside the lip, clear both corners.
-                // Let the first bend relax as the socket passes the rim.
-                const double Cross=Weight*Smooth((35.-((Root-Mid)|D))/35.);
-                const FVector Outside=Rim-N*(FMath::Sign(Height)*(Thickness*.5+24.));
+                // The departing wrist has to clear both corners even when
+                // the socket is outside but the first bend is still inside.
+                const FVector Rim=Mid+D*(NearFace ? 22. : 18.)+Side*Lateral;
+                const double Cross=Weight*Smooth(NearFace ? (56.-((Control[1]-Mid)|D))/50. : (35.-Across)/35.);
+                // During an early turn the socket can still be above the
+                // plate. Keep the proximal bend level with it until it
+                // passes the lip, then wrap the shaft around the far corner.
+                const double Lower=Thickness*.5+22.;
+                const double Bend=FMath::Lerp(-Lower,Thickness*.5+20.,Smooth((RootHeight+Lower)/65.));
+                const FVector Outside=NearFace ? Rim+N*Bend+Side*(.4*((Root-Tip)|Side)) :
+                    Rim+N*(Thickness*.5+24.);
                 Control[Count++]=FMath::Lerp((Control[1]+Rest)*.5,Outside,Cross);
-                Control[Count++]=FMath::Lerp(Rest,Rim+N*(Height+FMath::Sign(Height)*24.),Weight);
+                Control[Count++]=FMath::Lerp(Rest,Rim+N*(Height+(NearFace ? (Vault ? 4. : 11.) : -24.)),Weight);
                 if (!Guides.IsEmpty())
                 {
                     // At zero weight represent the two relaxed quadratics
@@ -282,31 +334,54 @@ struct FPlanner
         const bool Fold=!Moving && !Goal.Tripod;
         double Distance=Moving ? (Position-Origin).Size() : (A.Foot(K).Head()-Goal.Head()).Size();
         if (Other) Distance=FMath::Max(Distance,(A.Foot(Partner).Head()-Other->Site.Head()).Size());
-        const int BodySamples=Flip && !Guides.IsEmpty() ? 160 : 48;
+        // The lock and the short coast after withdrawal can each fit
+        // between two wrist flights. Sampling them like a long rotation
+        // exhausts the per-frame publication budget.
+        const double Sweep=Vault && Moving ? Facing.AngularDistance(Orientation(Guides.Last().Roll)) : 0.;
+        const int BodySamples=Guides.IsEmpty() ? 48 : Vault && Moving && Sweep<15.*Degree ?
+            FMath::Max(48,FMath::RoundToInt(Sweep*6./Degree)) : Thin && Moving && !Facing.Equals(A.Body.GetRotation()) ?
+            320 : Flip ? 160 : Inside ? 96 : 48;
         const int Count=Moving ? FMath::Max(BodySamples,FMath::CeilToInt(Distance*.8)) : 96;
         const bool Prepare=Moving && Origin.Equals(Position,.001) && Facing.Equals(A.Body.GetRotation());
         double Duration=FMath::Max(.65,Distance/(Moving ? 62. : 128.));
         FHang Hang;
-        if (Inside && !Moving && !Other && !Fold && !Extend) Hang.Prepare(P,A,K,Count,Duration);
+        if (Inside && Guides.IsEmpty() && !Moving && !Other && !Fold && !Extend)
+            Hang.Prepare(P,A,K,Count,Duration);
         const bool MovingBody=Moving || Advancing || Hang.Active();
         double Period=0.;
         // Resolve a fast wrist turn more finely instead of leaving one
         // indivisible, long joint interval in the middle of the swing.
         const int Resolution=!Moving && !Guides.IsEmpty() ? 16 : 1;
         int Stride=Resolution;
+        double LastBias=Extend ? 1. : 0.;
         for (int At=0;At<Count*Resolution;)
         {
-            auto& S=P.Route.Add_GetRef(A);
             const int Next=At+Stride;
             // An inserted sample must never duplicate a contact event.
             const int J=Next%Resolution ? INDEX_NONE : Next/Resolution;
             const double T=double(Next)/(Count*Resolution),W=Smooth(T);
+            // A folded wrist follows its socket. The staging pose cannot
+            // see the turn induced by blending that motion into the world
+            // arc. Resolve the blend before fitting the moving shell.
+            // A zero-length shaft retains the last published orientation.
+            // Finish transporting the wrist before the mandatory open pose
+            // at 79%, even if the entire final tuck fits in one game tick.
+            const double Seat=Thin && Fold ? .22 : .18;
+            const double Bias=(Extend || Fold) && !Guides.IsEmpty() ?
+                1.-Smooth(((Extend ? T : 1.-T)-Seat)/.20) : 0.;
+            if (Inside && Stride>1 && FMath::Abs(Bias-LastBias)>.02)
+            {
+                Stride/=2;
+                continue;
+            }
+            auto& S=P.Route.Add_GetRef(A);
             S.Seconds=Duration*Stride/(Count*Resolution*P.Tempo);
             S.Acceleration=S.ExitVelocity=FVector::ZeroVector;
             S.MidSwing=!Moving && J==(Hang.Active() ? FMath::RoundToInt(Hang.Peak*Count) : Count/2);
             S.OpenBeforeLoad=!Moving && J==Count*4/5;
             S.Swing=J==Count ? -1 : K;
             S.Partner=J==Count ? -1 : Partner;
+            S.RimPivot=Launching && (Moving || Fold || J!=Count);
             S.InCurl=false;
             const double LoadPhase=Compress ? 4.*W*(1.-W) : W;
             const FVector Shift=Compress ? FVector::DownVector*(Compression*LoadPhase) : Carry*W;
@@ -326,7 +401,7 @@ struct FPlanner
                     const auto Bend=FQuat::FindBetweenNormals(Foot.Rotation.GetAxisZ(),Outward);
                     Foot.Rotation=FQuat::Slerp(FQuat::Identity,Bend,Smooth((FMath::Min(T,1.-T)-.22)/.16))*Foot.Rotation;
                 }
-                if (Thin && !Via.IsZero() && !Extend)
+                if (Thin && !Via.IsZero() && !Extend && !Fold)
                 {
                     const auto Spin=FQuat(Side,Angle)*Old.Rotation;
                     Foot.Rotation=FQuat(Side,(Turn-1.)*Angle)*FQuat::Slerp(Spin,Target.Rotation,Turn);
@@ -346,9 +421,14 @@ struct FPlanner
                 Foot.Normal=T<.5 ? Old.Normal : Target.Normal;
                 Foot.Grip=T<.22 ? Old.Grip : T>.78 ? Target.Grip : 0.;
                 if (Foot.Grip>0.) Foot.Offset=-Foot.Normal*.8;
-                const FVector Lift=Old.Head()+(Extend ? Old.Rotation.GetAxisZ()*40. : Old.Normal*24.);
-                const double Clearance=Thin && Extend ? 12. : 24.;
-                const FVector Land=Target.Head()+(Fold ? Target.Rotation.GetAxisZ()*40. : Target.Normal*Clearance);
+                const bool Around=Thin && !Via.IsZero();
+                const FVector Lift=Old.Head()+(Extend ? Old.Rotation.GetAxisZ()*40. : Old.Normal*(Around ? 12. : 24.));
+                const double Clearance=Thin && Extend ? 12. : Around ? 15. : 24.;
+                // The returning socket turns towards the far face while
+                // the claws close. Tuck sooner to clear that face even
+                // when the wrist crosses the lip at maximum pace.
+                const double Tuck=Around && Fold ? 23. : 40.;
+                const FVector Land=Target.Head()+(Fold ? Target.Rotation.GetAxisZ()*Tuck : Target.Normal*Clearance);
                 if (T<.22) Foot.Point=FMath::Lerp(Old.Head(),Lift,Smooth(T/.22));
                 else if (T>.78) Foot.Point=FMath::Lerp(Land,Target.Head(),Smooth((T-.78)/.22));
                 else if (Via.IsZero()) Foot.Point=FMath::Lerp(Lift,Land,Turn);
@@ -424,7 +504,9 @@ struct FPlanner
                 S.Seconds=FMath::Max(S.Seconds,Limit);
                 Period=FMath::Max(Period,Limit);
             }
-            if (Stride>1 && S.Seconds>.012)
+            // The pull clock can stretch intervals again when fitting the
+            // moving sockets. Leave headroom for that second pass.
+            if (Stride>1 && S.Seconds>((Inside || Vault) ? 1./180. : .012))
             {
                 P.Route.Pop(EAllowShrinking::No);
                 Stride/=2;
@@ -432,10 +514,8 @@ struct FPlanner
             }
             if (!Guides.IsEmpty())
             {
-                // Follow the moving socket at the folded end only. Release
-                // this bias before the wrist rounds a lip in world space.
-                SocketBias.Add(S.Swing>=0 && (Extend || Fold) ?
-                    1.-Smooth(((Extend ? T : 1.-T)-.18)/.20) : 0.);
+                SocketBias.Add(S.Swing>=0 ? Bias : 0.);
+                LastBias=Bias;
             }
             At=Next;
             if (J>=0) Stride=Resolution;
@@ -445,8 +525,10 @@ struct FPlanner
             // The preparation morph and the four-contact portions all
             // belong to the same clock. Joint limits are solved below
             // on the actual moving pose, not this staging pose.
-            const double Radians=Facing.AngularDistance(A.Body.GetRotation());
-            const double Time=Prepare ? .34 : Radians>.1 ? FMath::Max(1.25,Distance/88.) :
+            // During vault staging the last swing still has its starting
+            // orientation. Price only the angle left after that swing.
+            const double Radians=Vault ? Sweep : Facing.AngularDistance(A.Body.GetRotation());
+            const double Time=Vault ? FMath::Max(.1,Radians) : Prepare ? .34 : Radians>.1 ? FMath::Max(1.25,Distance/88.) :
                 FMath::Clamp(Distance/125.,.38,1.18);
             for (int J=Base;J<P.Route.Num();++J) P.Route[J].Seconds=Time/Count;
             if (Prepare) Prepared=P.Route.Num()-1;
@@ -458,7 +540,9 @@ struct FPlanner
         {
             if (!P.TimeBeat(Base,Duration/Count,Period)) return Fail(TEXT("load"),K,0);
         }
-        else if (!Balance(P.Route[Base],Origin,K) || !Balance(P.Route.Last(),Origin,-1))
+        // The launch poses have no physical meaning until the moving
+        // shell and its angular acceleration are fitted in CarryThrough.
+        else if (!Launching && (!Balance(P.Route[Base],Origin,K) || !Balance(P.Route.Last(),Origin,-1)))
             return Fail(TEXT("load"),K,0);
         if (!Moving && Goal.Tripod)
         {
@@ -474,14 +558,14 @@ struct FPlanner
     {
         const auto& Start=P.Route.Last();
         if (!P.PairEdges || A.Site.Tripod!=B.Site.Tripod || A.Site.SplitGrip() || B.Site.SplitGrip() ||
-            !Start.CanPair(A.K,B.K) ||
+            !Start.CanPair(A.K,B.K,Launching) ||
             (!A.Site.Tripod && !Start.Loaded(A.K))) return false;
         const int Base=P.Route.Num(),Marks=P.Landings.Num(),Bias=SocketBias.Num();
         if (Beat(A.K,A.Site,{},FQuat::Identity,A.Via,Carry,&B))
         {
             // A continuous roll still has to move the sockets and fit the
             // load clock. Sweep that final route in the usual preflight.
-            if (!Guides.IsEmpty()) { P.RetrySingles=!Inside; return true; }
+            if (!Guides.IsEmpty()) { P.RetrySingles=!Inside && !Thin; return true; }
             if (P.ClearBeat(Base)) return true;
         }
         P.Route.SetNum(Base,EAllowShrinking::No);
@@ -496,9 +580,16 @@ struct FPlanner
             *P.Center(P.Route.Last()).ToString());
         return false;
     }
+    FQuat Orientation(double Turn) const
+    {
+        // Preserve the sign of the continuous quaternion at one revolution
+        // without carrying sin(pi) roundoff into the next walking stance.
+        const FQuat Start=Initial.Body.GetRotation();
+        return Turn==2.*UE_DOUBLE_PI ? Start*-1. : FQuat(Side,Turn)*Start;
+    }
     bool Move(FVector Point,double Turn=0.)
     {
-        return Beat(-1,FAnchor(),Point,FQuat(Side,Turn)*Initial.Body.GetRotation());
+        return Beat(-1,FAnchor(),Point,Orientation(Turn));
     }
 
     // Quintic Hermite with shared monotone tangents and zero acceleration
@@ -508,8 +599,205 @@ struct FPlanner
         return A*B>0. ? 2.*A*B/(A+B) : 0.;
     }
 
+    // Integral of a cubic speed ramp, a cruise and the mirrored ramp.
+    // Match both endpoint speeds and zero acceleration, even after the
+    // joint solver changes a span's duration.
+    static double Glide(double T,double Length,double In,double Out)
+    {
+        constexpr double Ramp=.30;
+        const double Cruise=(Length-.5*Ramp*(In+Out))/(1.-Ramp);
+        auto Ease=[&](double X,double Speed)
+        {
+            const double U=X/Ramp;
+            return X*(Speed+(Cruise-Speed)*U*U*(1.-.5*U));
+        };
+        if (T<Ramp) return Ease(T,In);
+        if (T>1.-Ramp) return Length-Ease(1.-T,Out);
+        return Cruise*T+.5*Ramp*(In-Cruise);
+    }
+
+    // Follow the broad faces' common tangent and a true semicircle.
+    // The shell can turn independently of the direction of travel.
+    FVector OnArc(double Distance) const
+    {
+        const double Sweep=FMath::Clamp(Distance/ArcRadius,0.,UE_DOUBLE_PI);
+        return ArcOrigin+ArcRadius*(N*FMath::Cos(Sweep)+D*FMath::Sin(Sweep))
+            +D*(FMath::Min(0.,Distance)-FMath::Max(0.,Distance-UE_DOUBLE_PI*ArcRadius));
+    }
+
+    // Use the same angular clock for all four transfers. The push and
+    // brake integrate a smooth speed ramp; the two hinges share the
+    // intervening angular velocity, including the brief four-foot catch.
+    void FitVaultClock()
+    {
+        double SecondsPerRadian=0.;
+        for (int J=StartPush;J<Guides.Num();++J)
+        {
+            const auto& A=Guides[J-1];
+            const auto& B=Guides[J];
+            const double Sweep=(B.Roll-A.Roll)*((J==StartPush || J==Guides.Num()-1) ? 2. : 1.);
+            double Dt=0.;
+            for (int I=A.Index+1;I<=B.Index;++I) Dt+=P.Route[I].Seconds;
+            Guides[J].Time=Dt/Sweep;
+            SecondsPerRadian=FMath::Max(SecondsPerRadian,Guides[J].Time);
+        }
+        for (int J=StartPush;J<Guides.Num();++J)
+            for (int I=Guides[J-1].Index+1;I<=Guides[J].Index;++I)
+                P.Route[I].Seconds*=SecondsPerRadian/Guides[J].Time;
+    }
+
+    // Arc length as a function of the unwrapped shell angle. The sockets
+    // lead the centre most as it rounds the lip. Match velocity through
+    // each guide so neither contact exchange interrupts the inertial roll.
+    double VaultDistance(double Roll,double* Rate=nullptr) const
+    {
+        const double Arc=UE_DOUBLE_PI*ArcRadius;
+        const double Pitch[]={LaunchRoll,120.*Degree,ReachRoll,225.*Degree,ExchangeRoll,
+                              275.*Degree,310.*Degree,BrakeRoll};
+        const double Travel[]={Takeoff,.293*Arc,.50*Arc,.605*Arc,.718*Arc,
+                               .855*Arc,Arc+.14*P.Radius+LandingCarry,Runout};
+        constexpr int Last=UE_ARRAY_COUNT(Pitch)-1;
+        auto Slope=[&](int J){return (Travel[J+1]-Travel[J])/(Pitch[J+1]-Pitch[J]);};
+        if (Roll<=Pitch[0] || Roll>=Pitch[Last])
+        {
+            const bool End=Roll>=Pitch[Last];
+            if (Rate) *Rate=Slope(End ? Last-1 : 0);
+            return Travel[End ? Last : 0];
+        }
+        int J=0;
+        while (Roll>Pitch[J+1]) ++J;
+        const double Span=Pitch[J+1]-Pitch[J],V=Slope(J);
+        const double In=J>0 ? Tangent(Slope(J-1),V) : V;
+        const double Out=J+1<Last ? Tangent(V,Slope(J+1)) : V;
+        return Travel[J]+Glide((Roll-Pitch[J])/Span,Travel[J+1]-Travel[J],In*Span,Out*Span);
+    }
+
+    void VaultPose(FSample& S,double At,int Section) const
+    {
+        const auto& A=Guides[Section-1];
+        const auto& B=Guides[Section];
+        const double T=FMath::Clamp((At-A.Time)/(B.Time-A.Time),0.,1.);
+        const bool Push=Section==StartPush,Brake=Section==Guides.Num()-1;
+        if (Push)
+        {
+            S.RimPivot=true;
+            S.PushFeet=(1<<Rear[0])|(1<<Rear[1]);
+            S.PushAxis=N*(.7*P.Radius);
+        }
+        const double U=Brake ? 1.-T : T;
+        const double Ramp=U*U*U*(2.-U);
+        const double Roll=FMath::Lerp(A.Roll,B.Roll,Push ? Ramp : Brake ? 1.-Ramp : T);
+        FVector Center;
+        if (Push || Brake)
+        {
+            double Rate=0.;
+            VaultDistance(Push ? LaunchRoll : BrakeRoll,&Rate);
+            const double Span=(B.Roll-A.Roll)*2.;
+            const double Travel=(B.Center-A.Center)|D;
+            const double Enter=Push ? Tangent(((A.Center-Guides[Section-2].Center)|D)*
+                (B.Time-A.Time)/(A.Time-Guides[Section-2].Time),Travel) : -Rate*Span;
+            Center=A.Center+D*Glide(T,Travel,Enter,Push ? Rate*Span : 0.)+N*(((B.Center-A.Center)|N)*Smooth(T));
+            if (T>=1.) Center=B.Center;
+        }
+        else Center=OnArc(VaultDistance(Roll));
+        P.Orient(S,Orientation(Roll),Center);
+    }
+
+    // The two free wrists can take different times. Use the longer
+    // interval for both slopes so neither reverses at the handoff.
+    double GripWindow() const
+    {
+        const double At=Guides[ArcGrip].Time;
+        return FMath::Max(At-Guides[ArcGrip-1].Time,Guides[ArcGrip+1].Time-At);
+    }
+
+    double ArcLength() const { return ArcRadius*UE_DOUBLE_PI+ExitInset-InsetArc; }
+    double GripSpeed() const { return 5./GripWindow(); }
+
+    double PushSpeed() const
+    {
+        return PushDistance/(Guides[ArcStart].Time-Guides[ArcStart-2].Time);
+    }
+
+    // Integrate the thrust from rest into a coasting turn. The two
+    // wrists may take different times after the hind pair lets go.
+    double LaunchRate() const
+    {
+        const double Mid=.5*(Guides[ArcStart-3].Time+Guides[ArcStart-2].Time);
+        return CatchAngle/(Guides[ArcStart].Time-Mid);
+    }
+
+    double ExitTangent() const
+    {
+        const auto& Outer=Guides[ArcEnd];
+        const auto& Adjacent=Guides[ArcEnd+1];
+        const auto& Inner=Guides[ArcGrip+1];
+        const double Hand=FMath::Abs(Inner.Time-Guides[ArcGrip].Time);
+        const double Run=ArcLength()-GripDistance-GripSpeed()*Hand;
+        const double Approach=((Outer.Center-Adjacent.Center)|D)/(Outer.Time-Adjacent.Time);
+        return Tangent(Approach,Run/(Inner.Time-Outer.Time));
+    }
+
+    void RollSheet(FSample& S,double At,int Section) const
+    {
+        const auto& Begin=Guides[ArcStart];
+        if (Section<=ArcStart)
+        {
+            const auto& ReleaseAt=Guides[ArcStart-2];
+            const auto& Preload=Guides[ArcStart-3];
+            const double Span=ReleaseAt.Time-Preload.Time;
+            const double U=FMath::Clamp((At-Preload.Time)/Span,0.,1.);
+            const double Coast=FMath::Max(0.,At-ReleaseAt.Time);
+            const double Roll=LaunchRate()*(Span*U*U*U*(1.-.5*U)+Coast);
+            FVector Center=OnArc(EntryDistance+PushSpeed()*(At-Begin.Time));
+            if (Section==ArcStart-2)
+            {
+                const FVector Run=ReleaseAt.Center-Preload.Center;
+                const auto& Prev=Guides[ArcStart-4];
+                const double In=Tangent(((Preload.Center-Prev.Center)|D)/(Preload.Time-Prev.Time),(Run|D)/Span);
+                Center=Preload.Center+D*Glide(U,Run|D,In*Span,PushSpeed()*Span)+N*((Run|N)*Smooth(U));
+            }
+            P.Orient(S,Orientation(Roll),Center);
+            return;
+        }
+        const auto& Before=Guides[ArcGrip-1];
+        const auto& Six=Guides[ArcGrip];
+        const auto& After=Guides[ArcGrip+1];
+        const auto& End=Guides[ArcEnd];
+        const double Omega=FMath::DegreesToRadians(21.)/GripWindow();
+        const double Speed=GripSpeed();
+        double Roll=Angle+Omega*(At-Six.Time);
+        double Travel=GripDistance+Speed*(At-Six.Time);
+        if (Section<ArcGrip || Section>ArcGrip+1)
+        {
+            // Work backwards from the lower tangent on the way out.
+            const bool Exit=Section>ArcGrip+1;
+            const auto& Outer=Exit ? End : Begin;
+            const double Span=Exit ? End.Time-After.Time : Before.Time-Begin.Time;
+            const double T=FMath::Clamp(FMath::Abs(At-Outer.Time)/Span,0.,1.);
+            const double Hand=Exit ? After.Time-Six.Time : Six.Time-Before.Time;
+            const double Run=(Exit ? ArcLength()-GripDistance : GripDistance-EntryDistance)-Speed*Hand;
+            const double V=Exit ? -ExitTangent() : PushSpeed();
+            Roll=Glide(T,Angle-Omega*Hand-(Exit ? 0. : CatchAngle),Exit ? 0. : LaunchRate()*Span,Omega*Span);
+            Travel=Glide(T,Run,V*Span,Speed*Span);
+            if (Exit) { Roll=2.*Angle-Roll; Travel=ArcLength()-Travel; }
+            else { Roll+=CatchAngle; Travel+=EntryDistance; }
+        }
+        P.Orient(S,Orientation(Roll),OnArc(Travel));
+    }
+
     void Stroke(FSample& S,int Section,double At) const
     {
+        if (Vault && Section>=StartPush)
+        {
+            VaultPose(S,At,Section);
+            return;
+        }
+        if (Thin && Section>=ArcStart-2 && Section<=ArcEnd)
+        {
+            RollSheet(S,At,Section);
+            return;
+        }
         const auto& A=Guides[Section-1];
         const auto& B=Guides[Section];
         const auto& Prev=Guides[FMath::Max(0,Section-2)];
@@ -517,18 +805,20 @@ struct FPlanner
         const double Span=B.Time-A.Time;
         const double T=FMath::Clamp((At-A.Time)/Span,0.,1.),U=1.-T;
         const double W=Smooth(T),In=Span*T*U*U*U*(1.+3.*T),Out=Span*U*T*T*T*(1.+3.*U);
-        auto Curve=[&](double P0,double P1,double P2,double P3)
+        auto Curve=[&](double P0,double P1,double P2,double P3,bool Along=false)
         {
             const double V=(P2-P1)/Span;
-            const double V0=Section>1 ? Tangent((P1-P0)/(A.Time-Prev.Time),V) : 0.;
-            const double V1=Section+1<Guides.Num() ? Tangent(V,(P3-P2)/(Next.Time-B.Time)) : 0.;
+            const double V0=Thin && !Vault && Section==ArcEnd+1 ? (Along ? ExitTangent() : 0.) :
+                Section>1 ? Tangent((P1-P0)/(A.Time-Prev.Time),V) : 0.;
+            const double V1=Thin && Section==(Vault ? StartPush-1 : ArcStart-3) && !Along ? 0. :
+                Section+1<Guides.Num() ? Tangent(V,(P3-P2)/(Next.Time-B.Time)) : 0.;
             return FMath::Lerp(P1,P2,W)+In*V0-Out*V1;
         };
         FVector Center=A.Center;
         for (FVector Axis:{D,N,Side})
-            Center+=Axis*Curve((Prev.Center-A.Center)|Axis,0.,(B.Center-A.Center)|Axis,(Next.Center-A.Center)|Axis);
+            Center+=Axis*Curve((Prev.Center-A.Center)|Axis,0.,(B.Center-A.Center)|Axis,(Next.Center-A.Center)|Axis,Axis==D);
         const double Roll=Curve(Prev.Roll,A.Roll,B.Roll,Next.Roll);
-        P.Orient(S,FQuat(Side,Roll)*Initial.Body.GetRotation(),Center);
+        P.Orient(S,Orientation(Roll),Center);
     }
 
     bool CarryThrough()
@@ -537,7 +827,11 @@ struct FPlanner
         auto& Route=P.Route;
         const int Start=Guides[0].Index,End=Route.Num()-1;
         if (Guides.Last().Index!=End) return false;
-        const FVector Finish=Route[End].Body.GetLocation();
+        // An inside stroke stages the wrists at a fixed station. Its last
+        // guide, not that staging pose, specifies the final translation.
+        const bool SameFrame=Inside || Rise>0. || Thin;
+        const FVector Finish=SameFrame ? Guides.Last().Center+(Initial.Body.GetLocation()-P.Center(Initial)) :
+            Route[End].Body.GetLocation();
         const int Mode=P.RequestedPace ? P.RequestedPace : (Thin ? 2 : 3);
         const double PaceScale=Mode==1 ? 1.45 : Mode==2 ? 1.08 : Mode==3 ? .96 : .84;
         if (SocketBias.Num()!=End-Start) return false;
@@ -551,6 +845,7 @@ struct FPlanner
         double Stretch=1.;
         for (int Pass=0;Pass<6;++Pass)
         {
+            if (Vault) FitVaultClock();
             Scale.Init(1.,Guides.Num());
             int Section=1;
             double At=0.;
@@ -567,6 +862,7 @@ struct FPlanner
                 auto& S=Route[I];
                 At+=S.Seconds;
                 const FVector Was=P.Center(S);
+                const FQuat OldRotation=S.Body.GetRotation();
                 const auto& Last=Route[I-1];
                 Stroke(S,Section,At);
                 // SceneComponent can discard a translation within FVector's
@@ -576,7 +872,20 @@ struct FPlanner
                 if (AtRoot.Equals(Finish)) S.Body.SetLocation(Finish);
                 else if (AtRoot.Equals(Last.Body.GetLocation())) S.Body.SetLocation(Last.Body.GetLocation());
                 for (int K:{S.Swing,S.Partner})
-                    if (K>=0) S.Foot(K).Point+=(P.Center(S)-Was)*SocketBias[I-Start-1];
+                {
+                    if (K<0) continue;
+                    const double Bias=SocketBias[I-Start-1];
+                    auto& Foot=S.Foot(K);
+                    if (Thin && Bias>0. && (S.RimPivot || Section==ArcGrip || Section==ArcGrip+1))
+                    {
+                        // Blend the turning socket into the free end only.
+                        // A planted tripod always stays in world space.
+                        const FQuat Delta=FQuat::Slerp(FQuat::Identity,S.Body.GetRotation()*OldRotation.Inverse(),Bias);
+                        Foot.Point=Was+Delta.RotateVector(Foot.Point-Was);
+                        Foot.Rotation=(Delta*Foot.Rotation).GetNormalized();
+                    }
+                    Foot.Point+=(P.Center(S)-Was)*Bias;
+                }
                 const double Blend=I<Prepared ? Smooth(double(I-Start)/(Prepared-Start)) : 1.;
                 double MinTime=0.;
                 for (int K=0;K<8;++K)
@@ -606,6 +915,17 @@ struct FPlanner
                     auto& Previous=Route[I-1];
                     Previous.Acceleration=GaitDrive::Acceleration(P.Center(Route[I-2]),P.Center(Previous),P.Center(S),
                         Previous.Seconds,S.Seconds);
+                    if (Thin)
+                    {
+                        const auto Q=Previous.Body.GetRotation();
+                        const FVector W0=(Q*Route[I-2].Body.GetRotation().Inverse()).ToRotationVector()/Previous.Seconds;
+                        const FVector W1=(S.Body.GetRotation()*Q.Inverse()).ToRotationVector()/S.Seconds;
+                        // Solid sphere, unit mass. The interval between
+                        // the two velocity midpoints is half their sum.
+                        const double Inertia=.4*P.Radius*P.Radius;
+                        const double Dt=.5*(Previous.Seconds+S.Seconds);
+                        Previous.Moment=(W1-W0)*(Inertia/(980.*Dt));
+                    }
                     const double Factor=FMath::Sqrt(Previous.Acceleration.Size()/215.);
                     Scale[Section]=FMath::Max(Scale[Section],Factor);
                 }
@@ -636,6 +956,7 @@ struct FPlanner
                 auto& S=Route[I];
                 S.Seconds*=Stretch;
                 S.Acceleration/=Stretch*Stretch;
+                if (Thin) S.Moment/=Stretch*Stretch;
                 if (Fits && !Balance(S,P.Center(S),S.Swing))
                 {
                     Fits=false;
@@ -710,12 +1031,13 @@ struct FPlanner
             }
             if (TryPair(Targets[0],Targets[1])) return true;
         }
+        if (Launching) return false;
         for (const auto& R:Targets)
             if (!Beat(R.K,R.Site,{},FQuat::Identity,R.Via)) return false;
         return true;
     }
 
-    bool Release(const int* Bank)
+    bool Release(const int* Bank,bool AroundLip=false)
     {
         const int First=P.Route.Last().Repeated(Bank[0]) ? 1 : 0;
         FReach Targets[2];
@@ -724,16 +1046,173 @@ struct FPlanner
             const int J=First^L,K=Bank[J],I=FSample::Slot(K);
             const auto Frame=P.Roots[I]*P.Route.Last().Body;
             Targets[L].K=K;
+            // The withdrawing wrists must clear the two rows already
+            // carrying the load. Pass outside them before folding home.
+            if (AroundLip) Targets[L].Via=(Lip+Far)*.5+D*58.+Side*(J ? 111. : -111.);
             auto& Seat=Targets[L].Site;
             Seat.Point=Frame.GetLocation();
             Seat.Rotation=Frame.GetRotation()*Initial.Last[I];
             if (Flip)
             {
                 const auto Q=P.Route.Last().Foot(K).Rotation;
-                Seat.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Frame.GetRotation().GetAxisX())*Q).GetNormalized();
+                const FVector Axis=Frame.GetRotation().GetAxisX();
+                if (Thin)
+                {
+                    // Transport the tripod's heading through the socket
+                    // at the angle where this row reopens on the return,
+                    // so aligning it to the ground on return undoes this
+                    // bend instead of leaving the outer claw turned out.
+                    const double Reopen=AroundLip ? ReachRoll : UnwindRoll;
+                    const FQuat Half(Side,Vault ? -Reopen-Guides.Last().Roll : UE_DOUBLE_PI);
+                    const FQuat Bend=FQuat::FindBetweenNormals(Q.GetAxisZ(),Half.RotateVector(Axis));
+                    Seat.Rotation=(Half.Inverse()*Bend*Q).GetNormalized();
+                }
+                else Seat.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Axis)*Q).GetNormalized();
             }
         }
         return TogetherOrSingle(Targets);
+    }
+
+    bool DoublePivot(FVector Mid)
+    {
+        Vault=true;
+        InsetArc=.38*P.Radius;
+        const double Depth=FMath::Min(Thickness*.5+72.,102.-Thickness*.5);
+        ArcRadius=FMath::Sqrt(FMath::Square(InsetArc+37.)+Depth*Depth);
+        ArcOrigin=Mid-D*InsetArc;
+        const double Pivot=((P.Route.Last().Foot(Lead[0]).Point+P.Route.Last().Foot(Lead[1]).Point)*.5-Lip)|D;
+        Takeoff=Pivot-19.-5.*N.Z+InsetArc;
+        // Leave enough support behind the centre to start a transverse
+        // ground stride. Carry the shell farther before seating that pair.
+        LandingCarry=M.Z>.999 ? 25. : 0.;
+        Runout=UE_DOUBLE_PI*ArcRadius+82.+LandingCarry-InsetArc;
+        auto At=[&](double Roll){return OnArc(VaultDistance(Roll));};
+        const double Lock=4.*Degree;
+        Guide(OnArc(Takeoff-35.)-N*14.);
+        StartPush=Guides.Num();
+        if (!Move(At(LaunchRoll),LaunchRoll)) return false;
+        Guide(At(LaunchRoll),LaunchRoll);
+        Launching=true;
+        if (!Release(Rear)) return false;
+        Guide(At(92.*Degree),92.*Degree);
+        if (!Move(At(ReachRoll),ReachRoll)) return false;
+        Guide(At(ReachRoll),ReachRoll);
+        if (!Pair(Hands,Far-D*21.,M,65.,true)) return false;
+        Guide(At(ExchangeRoll-Lock),ExchangeRoll-Lock);
+        Launching=false;
+        if (!Move(At(ExchangeRoll+Lock),ExchangeRoll+Lock)) return false;
+        Guide(At(ExchangeRoll+Lock),ExchangeRoll+Lock);
+        Launching=true;
+        if (!Release(Lead,true)) return false;
+        Guide(At(288.*Degree),288.*Degree);
+        if (!Move(At(UnwindRoll),UnwindRoll)) return false;
+        Guide(At(UnwindRoll),UnwindRoll);
+        if (!Pair(FarHands,Far-D*(195.+LandingCarry),M,105.,true)) return false;
+        Guide(At(BrakeRoll),BrakeRoll);
+        Launching=false;
+        if (!Move(To,2.*Angle)) return false;
+        Guide(To,2.*Angle);
+        P.Route.Last().SupportNormal=(P.Route.Last().Body.GetRotation().GetAxisZ()|M)>.99999 ? FVector::ZeroVector : M;
+        return CarryThrough();
+    }
+
+    bool RoundSheet()
+    {
+        // A static, beat-by-beat retry would bypass the fitted circle
+        // and stop at every station. Only retry with a full stroke.
+        if (Guides.IsEmpty()) return false;
+        // The rim is a guide, never a third landing plane. Set a narrower
+        // fulcrum than the outside lane used to approach from either face.
+        P.ChangingFeet=true;
+        const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
+        const bool SetRear=NeedGrip || ((Lip-Initial.Foot(Rear[0]).Point)|D)>225. ||
+            ((Lip-Initial.Foot(Rear[1]).Point)|D)>225.;
+        if (SetRear)
+        {
+            // Set the thrust pair first so it can load while the two
+            // forward feet find their fulcrum. No repeated last foot.
+            if (!Move(From+D*48.)) return false;
+            Guide(From+D*40.-N*6.);
+            if (!Pair(Rear,Lip-D*190.,N,86.,true)) return false;
+            Guide(From+D*48.-N*14.);
+        }
+        const bool Strong=Initial.Foot(Lead[0]).Component.IsValid() &&
+            Capacity(Initial.Foot(Lead[0]).Component.Get())>=10.;
+        if (!Pair(Lead,Lip-D*(Strong ? 31. : 54.),N,86.,true)) return false;
+        const FVector Mid=(Lip+Far)*.5;
+        if (Strong) return DoublePivot(Mid);
+        const FVector Rim=Mid+D*39.;
+        // Fit a circle through the six-foot pose, leaving a tangent
+        // approach on each broad face. Start rotating on the approach.
+        InsetArc=.38*P.Radius;
+        // Leave reach for the opposite hook: its socket is still above
+        // the plate as the body rises. Limit the sum of both offsets.
+        const double GripDepth=FMath::Min(Thickness*.5+72.,102.-Thickness*.5);
+        const double GripReach=InsetArc+37.;
+        ArcRadius=FMath::Sqrt(GripReach*GripReach+GripDepth*GripDepth);
+        ArcOrigin=Mid-D*InsetArc;
+        GripDistance=ArcRadius*(UE_DOUBLE_PI-FMath::Atan2(GripReach,GripDepth));
+        const double Pivot=((P.Route.Last().Foot(Lead[0]).Point+P.Route.Last().Foot(Lead[1]).Point)*.5-Lip)|D;
+        // Release just behind the pivot above, just beyond it below:
+        // gravity reverses relative to the starting face. Keep the
+        // centre over the two tripods until the hooks have landed.
+        const double Launch=Pivot-6.*N.Z;
+        EntryDistance=Pivot+11.+InsetArc;
+        PushDistance=EntryDistance-InsetArc-Launch;
+        CatchAngle=FMath::DegreesToRadians(56.);
+        Guide(OnArc(Pivot-38.+InsetArc)-N*13.);
+        if (!Move(Lip-D*29.+N*65.)) return false;
+        Guide(OnArc(EntryDistance-PushDistance));
+        Launching=true;
+        if (!Release(Rear)) return false;
+        // This guide marks completion of the tuck. Its position is
+        // evaluated from elapsed time, not from the number of samples.
+        Guide(OnArc(EntryDistance-PushDistance));
+        if (!Pair(Hands,Far-D*21.,M,65.,true,Rim)) return false;
+        Launching=false;
+        Guide(OnArc(EntryDistance),CatchAngle);
+        ArcStart=Guides.Num()-1;
+
+        // These staging poses seed wrist reach and joint timing. RollSheet
+        // replaces their centres and orientations before sweep validation.
+        const double Quarter=Angle*.5;
+        for (const auto& Pose:{
+            TPair<FVector,double>(Lip+D*79.+N*62.,Quarter*.55),
+            TPair<FVector,double>(Mid+D*96.,Quarter),
+            TPair<FVector,double>(Far+D*79.+M*62.,Quarter*1.45),
+            TPair<FVector,double>(Far+D*39.+M*68.,Angle)})
+        {
+            if (!Move(Pose.Key,Pose.Value)) return false;
+            Guide(Pose.Key,Pose.Value);
+        }
+
+        // At half a turn, seat the other two free sockets underneath
+        // before the old lip pair gives up its grip and folds away.
+        if (!Pair(FarHands,Far-D*71.,M,105.,true)) return false;
+        Guide(Far+D*37.+M*72.,Angle);
+        ArcGrip=Guides.Num()-1;
+        if (!Release(Lead,true)) return false;
+        Guide(Far+D*34.+M*76.,Angle);
+        // The original hooks stay planted through the second half. No
+        // foot changes face while loaded. Finish on the opposite quartet.
+        const double Full=2.*Angle;
+        for (const auto& Pose:{
+            TPair<FVector,double>(Far+D*8.+M*87.,Quarter*2.5),
+            TPair<FVector,double>(Far-D*33.+M*98.,Quarter*3.),
+            TPair<FVector,double>(Far-D*76.+M*104.,Quarter*3.5),
+            TPair<FVector,double>(Far-D*105.+M*105.,Full)})
+        {
+            if (!Move(Pose.Key,Pose.Value)) return false;
+            Guide(Pose.Key,Pose.Value);
+        }
+        ArcEnd=Guides.Num()-1;
+        Guides[ArcEnd].Center=OnArc(ArcLength());
+        if (!Pair(FarHands,Far-D*220.,M,105.,true)) return false;
+        Guide(FMath::Lerp(Guides[ArcEnd].Center,To,.63),Full);
+        if (!Move(To,Full)) return false;
+        Guide(To,Full);
+        P.Route.Last().SupportNormal=(P.Route.Last().Body.GetRotation().GetAxisZ()|M)>.99999 ? FVector::ZeroVector : M;
+        return CarryThrough();
     }
 
     bool TurnOver()
@@ -755,61 +1234,28 @@ struct FPlanner
         const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
         if (NeedGrip && !Move(From-D*18.)) return false;
         if (NeedGrip) Guide(From-D*17.-N*6.);
-        if ((NeedGrip || FarRow) && !Pair(Lead,Lip-D*(Thin ? 58. : 34.),N,Thin ? 76. : 88.,true)) return false;
-        // Compress on the front pair before the longer rear reach. Even
-        // at pursuit pace the short first lift gets part of the stroke.
-        if (NeedGrip && Thin) Guide(From-D*14.-N*14.);
+        if ((NeedGrip || FarRow) && !Pair(Lead,Lip-D*34.,N,88.,true)) return false;
         // On consecutive edges, step the trailing row down only after
         // opening up the short support span left by the previous roll.
-        if ((Thin || FarRow) && !Pair(Rear,Lip-D*(Thin ? 195. : 235.),N,105.,true)) return false;
-        if (NeedGrip && Thin) Guide(From-D*6.-N*22.);
-        else if (NeedGrip || Thin || FarRow) Guide(From-D*(NeedGrip ? 12. : -8.)-N*15.);
-        if (Thin)
-        {
-            // The end cap never carries weight. Reach around it from
-            // above, then pivot on two tripods on each broad face.
-            // Keep the hooks in the inner lane. The old leading feet
-            // pass outside them before the hooks can step under the deck.
-            const FVector Rim=(Lip+Far)*.5+D*39.;
-            if (!Move(Lip-D*29.+N*65.)) return false;
-            Guide(Lip-D*36.+N*69.);
-            if (!Pair(Hands,Far-D*21.,M,65.,true,Rim)) return false;
-            Guide(Lip-D*27.+N*64.);
-            if (!Release(Rear)) return false;
-            Guide(Lip-D*21.+N*66.);
-            if (!Move(Lip+D*89.+N*63.,Turn/3.)) return false;
-            Guide(Lip+D*89.+N*62.,Turn/3.);
-            if (!Move(Far+D*89.+M*63.,Turn*2./3.)) return false;
-            Guide(Far+D*89.+M*62.,Turn*2./3.);
-            if (!Move(Far-D*5.+M*69.,Turn)) return false;
-            Guide(Far-D*2.+M*68.,Turn);
-            if (!Pair(Lead,Far-D*58.,M,105.,true,Rim)) return false;
-            Guide(Far-D*8.+M*69.,Turn);
-            if (!Move(Far-D*40.+M*105.,Turn)) return false;
-            Guide(Far-D*35.+M*102.,Turn);
-            if (!Pair(Hands,To-M*105.+Exit*56.,M,96.,true)) return false;
-            Guide(Far-D*47.+M*105.,Turn);
-        }
-        else
-        {
-            if (!Move(Lip-D*70.+N*68.)) return false;
-            Guide(Lip-D*80.+N*73.);
-            if (!Pair(Hands,Deep,M,76.,true,Via)) return false;
-            Guide(Lip-D*69.+N*68.);
-            if (!Release(Rear)) return false;
-            Guide(Lip-D*57.+N*68.);
-            if (!Move(Lip+M*65.+N*58.,Turn*.5)) return false;
-            Guide(Lip+M*65.+N*58.,Turn*.5);
-            if (!Move(Lip+M*78.+Exit*6.,Turn)) return false;
-            Guide(Lip+M*79.+Exit*3.,Turn);
-            if (!Pair(Lead,Near,M,88.,true,Via)) return false;
-            Guide(Lip+M*90.+Exit*40.,Turn);
-        }
+        if (FarRow && !Pair(Rear,Lip-D*235.,N,105.,true)) return false;
+        if (NeedGrip || FarRow) Guide(From-D*(NeedGrip ? 12. : -8.)-N*15.);
+        if (!Move(Lip-D*70.+N*68.)) return false;
+        Guide(Lip-D*80.+N*73.);
+        if (!Pair(Hands,Deep,M,76.,true,Via)) return false;
+        Guide(Lip-D*69.+N*68.);
+        if (!Release(Rear)) return false;
+        Guide(Lip-D*57.+N*68.);
+        if (!Move(Lip+M*65.+N*58.,Turn*.5)) return false;
+        Guide(Lip+M*65.+N*58.,Turn*.5);
+        if (!Move(Lip+M*78.+Exit*6.,Turn)) return false;
+        Guide(Lip+M*79.+Exit*3.,Turn);
+        if (!Pair(Lead,Near,M,88.,true,Via)) return false;
+        Guide(Lip+M*90.+Exit*40.,Turn);
         const bool Upright=(P.Route.Last().Body.GetRotation().GetAxisZ()|M)>.99999;
         // Both rows are still close to the lip. On level ground step the
         // hooks across the centre while the lip pair can still carry the
         // shell, before moving out of the three-foot transfer envelope.
-        if (!Thin && Upright && M.Z>.999)
+        if (Upright && M.Z>.999)
         {
             const auto Deck=Lip+Exit*((To-Lip)|Exit);
             if (!Move(Lip+Exit*96.+M*105.,Turn)) return false;
@@ -825,6 +1271,7 @@ struct FPlanner
 
     bool Wrap()
     {
+        if (Thin) return RoundSheet();
         if (Flip) return TurnOver();
         const FVector Exit=FQuat(Side,Angle).RotateVector(D);
         const double Half=Angle*.5;

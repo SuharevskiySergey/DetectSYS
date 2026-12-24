@@ -158,13 +158,16 @@ bool Preview(FVector Origin,FVector Travel,FVector Incoming,TArray<FSupport>& Su
         Upper[J]=R*Inv;
         Centers[J]=(FVector(S.Pressure.X,S.Pressure.Y,Origin.Z)+Centers[J-1]*L)*Inv;
     }
+    // A pivot has no forward axis. The pressure transfer can sway around
+    // the stationary reference, with both endpoints fixed at Origin.
+    const bool Pivot=Travel.IsZero();
     for (int J=Last-1;J>0;--J)
     {
         Centers[J]+=Centers[J+1]*Upper[J];
         Centers[J].Z=Origin.Z+Supports[J].Rise;
-        if (((Centers[J+1]-Centers[J])|Travel)<=0) return false;
+        if (!Pivot && ((Centers[J+1]-Centers[J])|Travel)<=0) return false;
     }
-    return ((Centers[1]-Origin)|Travel)>0;
+    return Pivot || ((Centers[1]-Origin)|Travel)>0;
 }
 
 static FDelegateHandle DrawHandle;

@@ -99,6 +99,12 @@ wood, oak, iron, gold = '5a3829', '875432', '29272a', 'cc9040'
 slate, red, grass, rock = '394354', '842534', '62723c', '544f4d'
 fire, blue, wine, amber = 'ffac49', '3570bb', 'be2645', 'f7bf53'
 
+# The transverse flight fits between the two broken edges of the nave.
+STEPS, RISE, TREAD = 6, 300, 100
+MINE_Z = -STEPS * RISE
+LANDING = 200 + STEPS * TREAD
+TRACK_X, TRACK_MID, TRACK_LENGTH = 2750, LANDING+250, 3*4680
+
 
 class Part:
     """One movable editor piece with flat-shaded faces and a local pivot."""
@@ -385,41 +391,49 @@ def breach():
         place(benches,'WestPew%02d'%i,'Church/Pews',(x,-503,0))
         if x<1000 or x>2250:
             place(benches,'EastPew%02d'%i,'Church/Pews',(x,503,0))
-    # The centre of the staircase is kept open, including under the far lip.
+    # Fallen benches on the edges, then lengthwise on individual treads.
     for i,(model,pos,yaw,pitch,roll) in enumerate([
             (half,(1060,766,-18),-8,-12,-4),(benches,(2184,510,-9),-9,6,3),
-            (half,(1330,200,-54),18,-18,35),(half,(1680,818,-109),-14,12,-55),
-            (half,(1510,331,-269),74,32,109),(half,(1960,782,-535),86,-28,69),
-            (half,(2410,340,-921),-90,29,-102)]):
+            (half,(1310,200,-54),18,-18,35),(half,(1820,817,-27),-14,12,-29),
+            (half,(1490,255,-300),90,0,0),(half,(1710,455,-900),86,0,0),
+            (half,(1407,1120,MINE_Z+34),0,-86,0)]):
         place(model,'FallenPew%02d'%i,'Church/Breach',pos,yaw,pitch,roll)
     m = Part()
-    for i in range(40):
-        m.box(1070+40*i,550,-47.5-i*27.5,40,500,40,stone)
-        m.box(1054+40*i,550,-32-i*27.5,10,500,10,trim)
+    # +Y down, then +X through the side opening. Solid risers close the shaft.
+    for i in range(STEPS):
+        y = 200+i*TREAD
+        top = -(i+1)*RISE
+        m.box(1600,y+TREAD/2,top-(RISE+48)/2,500,TREAD,RISE+48,stone)
+        m.box(1600,y+TREAD-7,top-8,500,14,16,trim)
+        for x in (1374,1826):
+            for j in range(5):
+                m.lump(x+rand(-11,11),y+rand(14,83),top,rand(10,22),rand(10,17),rand(7,19),rock)
+    m.box(1600,170,-RISE/2,500,60,RISE,stone)
+    m.box(1600,150,-24,500,100,48,stone)
+    m.box(1600,850,-665,500,100,1290,rock)
+    m.box(1600,850,-42,500,100,50,stone)
     for s in (-1,1):
-        y = 550+s*287
-        m.box(1850,y,-689,1600,74,974,rock)
-        m.box(1610,y,-142,1220,74,156,rock)
-        for i in range(13):
-            m.lump(1095+i*90,y,-123,rand(56,97),rand(70,110),rand(80,139),stone)
-        for i in range(38):
-            x = rand(1110,2160)
-            m.lump(x,550+s*rand(184,244),-(x-1050)*.6875-5,rand(12,53),rand(10,41),rand(11,51),stone)
+        x = 1600+s*425
+        m.box(x,500,-128,350,800,206,rock)
+        m.box(1600+s*286,500,MINE_Z/2-30,72,600,-MINE_Z,rock)
+        for j in range(10):
+            m.lump(x,146+78*j,-65,rand(147,195),rand(70,106),rand(61,89),stone)
+        for j in range(6):
+            m.box(1600+s*249,500,-180-j*300,22,600,29,dark)
     for i in range(95):
         x = rand(968,2240)
         y = rng.choice([rand(116,213),rand(895,961)])
         m.lump(x,y,-4,rand(7,36),rand(7,29),rand(9,33),rng.choice([stone,trim,dark]))
-    # Seal the ragged perimeter down to the retaining walls and close the
-    # underside of the treads so the camera cannot see into empty subsoil.
-    m.box(1600,178,-91,1200,162,112,rock)
-    m.box(1600,866,-91,1200,74,112,rock)
-    m.box(1025,550,-569,50,539,1098,rock)
-    m.beam((1050,550,-45),(2650,550,-1145),518,72,rock)
-    m.box(2425,550,-196,450,650,52,rock)
-    m.box(2425,550,-120,450,640,110,rock)
-    m.place('BrokenDescent','Church/Breach',(1050,550,0))
-    lamp('BreachGlow',(1850,550,-222),1750,608)
-    lamp('FootOfStairs',(2500,550,-672),1400,626)
+    # The landing is open toward the bottom step and the track, not straight ahead.
+    m.box(1900,TRACK_MID,MINE_Z-30,1100,500,60,stone)
+    m.box(1900,TRACK_MID,MINE_Z+539,1100,500,78,rock)
+    m.box(1310,TRACK_MID,MINE_Z+250,80,500,500,rock)
+    m.box(1900,LANDING+540,MINE_Z+250,1100,80,500,rock)
+    m.box(2150,LANDING-40,MINE_Z+250,600,80,500,rock)
+    m.place('TransverseDescent','Church/Breach',(1600,200,0))
+    lamp('BreachGlow',(1610,532,-233),1750,722)
+    lamp('ShaftGlow',(1600,663,-891),1620,745)
+    lamp('FootOfStairs',(1680,TRACK_MID,MINE_Z+285),1550,725)
 
 
 def coach():
@@ -582,7 +596,56 @@ def pit_room(name, rect, doors, high, masonry=False):
         lamp(name+'Fill',(cx,cy,z+high*.64),5200,1390,(127,163,194))
 
 
+def rail_gallery(brace, cart):
+    """One continuous six-metre gallery, with a sealed fall at each end."""
+    x, z = TRACK_X, MINE_Z
+    first, last = TRACK_MID-TRACK_LENGTH//2, TRACK_MID+TRACK_LENGTH//2
+    m = Part()
+    m.box(x,TRACK_MID,z-35,600,TRACK_LENGTH,70,'655447')
+    m.box(x,TRACK_MID,z+540,600,TRACK_LENGTH,80,rock)
+    for s,door in ((-1,LANDING),(1,2300)):
+        for start,end in ((first,door),(door+500,last)):
+            m.box(x+s*332,(start+end)/2,z+250,64,end-start,500,rock)
+            for y in range(start+92,end-80,164):
+                for h in (65,250,436):
+                    m.lump(x+s*326,y,z+h,rand(60,97),rand(104,166),rand(145,190),
+                           rng.choice([rock,'686059','403d42']))
+        m.box(x+s*78,TRACK_MID,z+24,13,TRACK_LENGTH,18,iron)
+        m.box(x+s*78,TRACK_MID,z+34,18,TRACK_LENGTH,5,'97918d')
+    for y in range(first+36,last,76):
+        m.box(x,y,z+8,239,27,16,wood,rand(-3,3))
+    m.place('LongRailGallery','Depths/Railway',(x,TRACK_MID,z))
+    for sign,end,name in ((1,first,'SouthFall'),(-1,last,'NorthFall')):
+        fall = Part()
+        fall.box(x,end-sign*35,z+250,660,70,540,rock)
+        for row in range(4):
+            for i in range(6):
+                fall.lump(x-260+i*104,end+sign*rand(15,105),z+row*135+38,
+                          rand(90,160),rand(130,198),rand(143,213),rng.choice([stone,rock,dark]))
+        for i in range(42):
+            d = rand(169,569)
+            fall.lump(x+rand(-269,269),end+sign*d,z,rand(35,91),rand(52,105),
+                      (627-d)*rand(.22,.64),rng.choice([dark,rock,stone]))
+        fall.beam((x-277,end+sign*405,z+24),(x+195,end+sign*193,z+321),43,54,oak)
+        fall.beam((x+220,end+sign*372,z+9),(x+93,end+sign*202,z+371),39,37,wood)
+        fall.place(name,'Depths/Railway',(x,end,z))
+        lamp(name+'Light',(x+110,end+sign*516,z+285),1450,692,(165,189,216))
+    for j,y in enumerate(range(first+560,last-455,340)):
+        if LANDING-95<y<LANDING+595 or 2205<y<2895:
+            continue
+        post = place(brace,'RailSupport%02d'%j,'Depths/Timbers',(x,y,z),90)
+        post.set_actor_scale3d(V(1,1.23,1.1))
+        if j%2==0:
+            lamp('RailLamp%02d'%j,(x-116,y,z+310),1240,677)
+    for y in (TRACK_MID,2550):
+        lamp('JunctionLamp',(x,y,z+342),1850,734)
+    place(cart,'LoadedCart','Depths/Railway',(x,TRACK_MID-1850,z+36.5),90)
+
+
 def mining():
+    # Keep the original rooms in their local layout. The west crypt door now
+    # opens onto the opposite wall of the gallery, 15 m beyond the stairs.
+    before = set(actors.get_all_level_actors())
     rail = (300,800)
     west,east = (3100,3600),(5800,6300)
     loop = (-2650,-2150)
@@ -645,17 +708,6 @@ def mining():
     lamp('LoftLamp',(5990,909,-648),3170,935)
     lamp('StoreLamp',(3600,-2660,-858),2200,750)
     m = Part()
-    for y in (472,628):
-        m.box(5970,y,-1076,4680,13,18,iron)
-        m.box(5970,y,-1066,4680,18,5,'97918d')
-    for x in range(3640,8280,76):
-        m.box(x,550,-1092,27,239,16,wood,rand(-3,3))
-    for i in range(45):
-        m.lump(rand(8070,8440),rand(311,790),rand(-1095,-642),rand(90,184),rand(101,194),
-               rand(101,209),rng.choice([stone,rock,dark]))
-    m.beam((7880,318,-1095),(8040,770,-808),44,51,oak)
-    m.place('DeadEndAndRails','Depths',(5970,550,-1100))
-    m = Part()
     m.box(0,0,64,227,196,23,iron)
     for s in (-1,1):
         for j in range(4):
@@ -668,8 +720,6 @@ def mining():
     for i in range(14):
         m.lump(rand(-77,77),rand(-56,56),178,34,33,rand(25,63),dark)
     cart = m.save('OreCart')
-    place(cart,'LoadedCart','Depths',(6390,550,-1064))
-    place(cart,'Derailed','Depths',(7670,689,-1012),19,6,-34)
     m = Part()
     m.box(0,0,64,137,137,128,wood)
     for s in (-1,1):
@@ -681,6 +731,13 @@ def mining():
     for i,(x,y,z) in enumerate([(2910,-2080,0),(2910,-2240,0),(2910,-2210,128),
                                 (3740,-2780,0),(3560,-2780,0),(5500,1160,0),(5670,1170,0)]):
         place(crate,'Supply%02d'%i,'Depths/Stores',(x,y,-1100+z),rand(-6,6))
+    offset = V(TRACK_X+300-2650,2000,MINE_Z+1100)
+    for a in actors.get_all_level_actors():
+        if a not in before:
+            pose = a.get_actor_transform()
+            pose.translation = pose.translation + offset
+            assert actors.set_actor_transform(a,pose)
+    rail_gallery(brace,cart)
 
 
 def lighting():

@@ -29,6 +29,7 @@ using namespace GaitBindings;
 using Math=UBeholderGaitMathLibrary;
 constexpr int Walk=11;
 constexpr int Trip=15,Split=16,Drop=17,Shove=18;
+constexpr int Bend=19,Pivot=20,Strafe=21;
 // Distances along the continuous approach, in cm from the single deployment.
 // The streamed start marker is the join with the original obstacle course.
 namespace Trail
@@ -42,13 +43,13 @@ enum class EPart { Speed, Steps, Up, Down, Gate, ApproachGap, Bridge, ApproachTi
     ApproachBlock, Side, Under, BackSide, BackTop, ApproachSheet, Flip, ReturnTop,
     ApproachBank, Pull, Summit, Lower, Exit, Link, Road };
 }
-enum class EPhase { Setup, Deploy, Run, Return, Done, Fault, Loading };
+enum class EPhase { Setup, Deploy, Run, Return, Done, Fault, Loading, UnderSheet, ToRim };
 struct FStand
 {
     int Number=0;
     EPhase Phase=EPhase::Setup;
     FVector Origin=FVector(3000.,-4200.,2600.);
-    TWeakObjectPtr<AActor> Body,Nav,Goal,Camera,Tile,View,Key,Fill;
+    TWeakObjectPtr<AActor> Body,Nav,Goal,Camera,Tile,View,Key,Fill,Opponent;
     TWeakObjectPtr<ULevelStreamingDynamic> Course;
     TWeakObjectPtr<AActor> RoadFinish,Gate,Canopy;
     Trail::EPart Part=Trail::EPart::Speed;
@@ -73,12 +74,12 @@ struct FStand
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
 static TMap<TWeakObjectPtr<UWorld>,int> Pending;
 static FAutoConsoleCommandWithWorldAndArgs Show(TEXT("beholder.Stand"),
-    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 0 return"),
+    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 0 return"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
     {
         int N;
         if (W && W->IsGameWorld() && Args.Num()==1 && LexTryParseString(N,*Args[0]) &&
-            (N==0 || (N>=5 && N<=Shove))) Pending.Add(W,N);
+            (N==0 || (N>=5 && N<=Strafe))) Pending.Add(W,N);
     }));
 
 void Forget(UWorld* W) { Stands.Remove(W); Pending.Remove(W); }
@@ -178,7 +179,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         return A;
     };
     const FLinearColor Slate(.095f,.17f,.24f),Mint(.035f,.48f,.45f),Amber(1.f,.31f,.025f);
-    auto Plate=[&](FVector Pos,FVector Size,FLinearColor Tint,bool Grip=false,bool Solid=true)
+    auto Plate=[&](FVector Pos,FVector Size,FLinearColor Tint,bool Grip=false,bool Solid=true,bool Reinforced=false)
     {
         auto* A=Cast<AStaticMeshActor>(Spawn(AStaticMeshActor::StaticClass(),Pos));
         if (!A) return A;
@@ -188,13 +189,19 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Mesh->SetCollisionProfileName(Solid ? TEXT("BlockAll") : TEXT("NoCollision"));
         Mesh->SetCastShadow(false);
         A->SetActorScale3D(Size/100.);
-        if (Grip) Mesh->ComponentTags.Add("BeholderPierce=3");
+        // The long two-wrist lever needs a stronger puncture rating than
+        // a four-foot traverse. Other obstacles retain ordinary material.
+        if (Grip) Mesh->ComponentTags.Add(Reinforced ? TEXT("BeholderPierce=12") : TEXT("BeholderPierce=3"));
         if (auto* M=Mesh->CreateDynamicMaterialInstance(0,Paint)) M->SetVectorParameterValue(TEXT("Color"),Tint);
         return A;
     };
     const double Length=Number>=Trip ? 240. : Number==10 ? 3000. : Number==5 ? Trail::Straight : Number==6 ? Trail::Wall-Trail::Straight :
         Number==7 ? -12. : Number==8 ? Trail::BridgeExit : 120.;
-    if (Number==8)
+    if (Number>=Bend)
+    {
+        if (!Plate({0,0,-115},{1200,1200,20},Slate)) return false;
+    }
+    else if (Number==8)
     {
         Plate({(Trail::NearLip-300.)*.5,0,-115},{Trail::NearLip+300.,540,20},Slate);
         Plate({Trail::FarLip+195.,0,-115},{390,540,20},Mint);
@@ -222,7 +229,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     else if (Number>Walk && Number<Trip)
     {
         const double Depth=Number==12 ? 340. : 24.;
-        if (!Plate({-295,0,-105.-Depth*.5},{900,540,Depth},Slate,true)) return false;
+        if (!Plate({-295,0,-105.-Depth*.5},{900,540,Depth},Slate,true,true,Number==13)) return false;
         if (Number==14 && !Plate({550,0,-75},{790,540,150},Mint,true)) return false;
     }
     else if (Number!=Walk) Plate({Length*.5,0,-115},{600+Length,Number==10 ? 960. : 540.,20},Slate);
@@ -259,7 +266,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         // Exposed edges run alongside the course so the same animal can
         // walk back up, then continue forward without moving its support.
         if (!Plate({Block,-115,-260},{800,540,310},Amber,true) ||
-            !Plate({Sheet,-115,-117},{800,540,24},Mint,true) ||
+            !Plate({Sheet,-115,-117},{800,540,24},Mint,true,true,true) ||
             !Plate({Bank-72.5,0,-117},{455,540,24},Slate,true) ||
             !Plate({Bank+310.,0,-65},{310,540,130},Mint,true) ||
             !Plate({Bank+620.,0,-27.5},{310,540,205},Amber,true) ||
@@ -283,7 +290,20 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     }
     // A non-colliding studio back and metre marks separate the silhouette
     // from unrelated level geometry. Never admit them as contact patches.
-    if (Number!=Walk)
+    AActor* Focus=nullptr;
+    if (Number>=Bend)
+    {
+        const FVector Offset=Number==Pivot ? FVector(-320,0,0) : FVector(0,-320,0);
+        Goal=Spawn(ATargetPoint::StaticClass(),Offset);
+        const FVector Mark=Number==Strafe ? FVector(280,0,0) : Number==Bend ? FVector(0,-500,0) : Offset;
+        Focus=Plate(Mark,{24,24,210},Amber,false,false);
+        if (!Focus) return false;
+        if (Number==Strafe) Opponent=Focus;
+        for (int I=-5;I<=5;++I)
+            Plate({0,100.*I,-105},{1150,2,.4},Mint,false,false);
+        Plate({0,0,-104.6},{6,1150,.4},Mint,false,false);
+    }
+    else if (Number!=Walk)
     {
         const double Back=Number==10 ? 600. : (Number==12 || Number==13) ? -430. : 430.;
         Plate({Length*.5,Back,0},{Length+3600,10,2400},FLinearColor(.055f,.1f,.16f),false,false);
@@ -341,6 +361,9 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 || Number==Walk ? 4 : 0);
     PC->SetViewTarget(Camera.Get());
     GaitDrive::Track(Nav.Get(),Body.Get());
+    if (Number>=Bend)
+        return Math::SetGaitFacing(Body.Get(),Number==Pivot ? EBeholderFacing::TurnInPlace :
+            Number==Bend ? EBeholderFacing::Travel : EBeholderFacing::Combat,Focus);
     return true;
 }
 
@@ -452,6 +475,9 @@ bool FStand::Update(APlayerController* PC,float Dt)
     if (Number==Trip || Number==Split) Offset=FVector(-260,410,72);
     if (Number==Drop) Offset=FVector(-140,-440,45)+FVector::UpVector*(Origin.Z-Focus.Z);
     if (Number==Shove) Offset=FVector(-465,0,155)+FVector::RightVector*(Origin.Y-Focus.Y);
+    if (Number>=Bend)
+        Offset=Number==Bend ? FVector(205,-285,388) :
+            Number==Pivot ? FVector(40,330,415) : FVector(432,-190,415);
     if (Number==Walk)
     {
         // A side view keeps the feet and the ceiling in frame. Orbit
@@ -473,7 +499,8 @@ bool FStand::Update(APlayerController* PC,float Dt)
         const double Angle=1.04*Finish-.68*Follow*(1.-Finish);
         Offset=FVector(425.*FMath::Sin(Angle),-425.*FMath::Cos(Angle),80.+195.*Follow*(1.-Finish));
     }
-    Camera->SetActorLocationAndRotation(Focus+Offset,(-Offset).Rotation());
+    const FVector Frame=Opponent.IsValid() ? FMath::Lerp(Focus,Opponent->GetActorLocation(),.42) : Focus;
+    Camera->SetActorLocationAndRotation(Frame+Offset,(-Offset).Rotation());
     if (PC->WasInputKeyJustPressed(EKeys::C) && FreeView.IsValid() && PC->GetPawnOrSpectator()==FreeView.Get())
     {
         if (PC->GetViewTarget()==Camera.Get())
@@ -504,7 +531,7 @@ bool FStand::Update(APlayerController* PC,float Dt)
     TArray<FVector> Tips,Normals,Forces;
     Math::ClawContacts(Body.Get(),Slots,Tips,Normals,Forces);
     Contacts=Slots.Num();
-    if (Number>=Trip && !Dropped && Focus.X>Origin.X+.05 && Flag(Nav.Get(),"Active"))
+    if (Number>=Trip && Number<=Shove && !Dropped && Focus.X>Origin.X+.05 && Flag(Nav.Get(),"Active"))
     {
         const auto Swing=Math::SwingSlots(Body.Get());
         if (Number==Shove && Contacts==9)
@@ -532,7 +559,7 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Dropped=true;
     }
     if (Flag(Nav.Get(),"Active")) return true;
-    if ((Number==9 || Number>=Trip) && !Dropped) return false;
+    if ((Number==9 || (Number>=Trip && Number<=Shove)) && !Dropped) return false;
     if (Number!=10 && IndexOf(Nav.Get(),"Result")!=2) return false;
     if (Number==Walk && Part!=Trail::EPart::Road)
     {
@@ -547,8 +574,24 @@ bool FStand::Update(APlayerController* PC,float Dt)
         }
         return ContinueTrail();
     }
+    if (Number==13 && (Phase==EPhase::Run || Phase==EPhase::UnderSheet))
+    {
+        // Exercise the new supporting face with ordinary surface orders.
+        // Keep the measured landing height, including on a thicker sheet.
+        Phase=Phase==EPhase::Run ? EPhase::UnderSheet : EPhase::ToRim;
+        Goal->Tags.Remove("BeholderEdge");
+        Goal->Tags.AddUnique("BeholderSurface");
+        FVector At=Goal->GetActorLocation();
+        At.X=Origin.X-(Phase==EPhase::UnderSheet ? 120. : 0.);
+        return Goal->SetActorLocation(At) && Request();
+    }
     if ((Number==7 || (Number>Walk && Number<Trip)) && Phase!=EPhase::Return)
     {
+        if (Number==13)
+        {
+            Goal->Tags.Remove("BeholderSurface");
+            Goal->Tags.AddUnique("BeholderEdge");
+        }
         Phase=EPhase::Return;
         Goal->SetActorLocationAndRotation(Origin,FQuat::Identity);
         return Request();
@@ -609,6 +652,9 @@ void Tick(UWorld* W,float Dt)
     if (PC->WasInputKeyJustPressed(EKeys::X)) N=Split;
     if (PC->WasInputKeyJustPressed(EKeys::V)) N=Drop;
     if (PC->WasInputKeyJustPressed(EKeys::B)) N=Shove;
+    if (PC->WasInputKeyJustPressed(EKeys::Y)) N=Bend;
+    if (PC->WasInputKeyJustPressed(EKeys::U)) N=Pivot;
+    if (PC->WasInputKeyJustPressed(EKeys::I)) N=Strafe;
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) N=0;
     if (N>=0)
     {
@@ -659,11 +705,14 @@ void Draw(UWorld* W,UCanvas* Canvas)
     if (!S) return;
     const TCHAR* Names[]={TEXT("Скорость"),TEXT("Ритм ступеней"),TEXT("Пол · стена · потолок · обратно"),
         TEXT("По потолку · 6,1 м"),TEXT("Потеря опоры"),TEXT("Качение"),TEXT("Трасса"),
-        TEXT("Внешний угол"),TEXT("Обратная сторона"),TEXT("Подтягивание"),
-        TEXT("Срыв во время шага"),TEXT("Обрушение половины пола"),TEXT("Падение и приземление"),TEXT("Боковой толчок")};
+        TEXT("Внешний угол"),TEXT("Тонкая плита · 360°"),TEXT("Подтягивание"),
+        TEXT("Срыв во время шага"),TEXT("Обрушение половины пола"),TEXT("Падение и приземление"),TEXT("Боковой толчок"),
+        TEXT("Поворот на ходу"),TEXT("Разворот на месте"),TEXT("Боковой ход лицом к цели")};
     const TCHAR* State=S->Phase==EPhase::Loading ? TEXT("Загрузка") :
         S->Phase==EPhase::Done ? TEXT("Финиш") : S->Phase==EPhase::Fault ? TEXT("Остановка") :
         S->Phase==EPhase::Return ? TEXT("Возвращение") :
+        S->Phase==EPhase::UnderSheet ? TEXT("По потолку влево") :
+        S->Phase==EPhase::ToRim ? TEXT("К краю") :
         S->Dropped && S->Number>=Trip ? (S->Number==Shove ? TEXT("После толчка") :
             S->Contacts==0 ? TEXT("Падение") : S->Contacts<9 ? TEXT("Перехват") : TEXT("После обрушения")) :
         S->Dropped && (S->Number==9 || S->Part==Trail::EPart::Recovery) ? TEXT("Плита снята") :
@@ -677,7 +726,7 @@ void Draw(UWorld* W,UCanvas* Canvas)
         TEXT("12/13  Спуск на 75 см"),TEXT("12/13  Спуск на 105 см"),TEXT("13/13  Выход на дорожку"),TEXT("13/13  Полоса препятствий")};
     static_assert(UE_ARRAY_COUNT(Parts)==int(Trail::EPart::Road)+1);
     const TCHAR* Shortcuts[]={TEXT("1"),TEXT("2"),TEXT("3"),TEXT("4"),TEXT("5"),TEXT("6 / R"),TEXT("7 / T"),
-        TEXT("8 / F"),TEXT("9 / G"),TEXT("0"),TEXT("Z"),TEXT("X"),TEXT("V"),TEXT("B")};
+        TEXT("8 / F"),TEXT("9 / G"),TEXT("0"),TEXT("Z"),TEXT("X"),TEXT("V"),TEXT("B"),TEXT("Y"),TEXT("U"),TEXT("I")};
     static_assert(UE_ARRAY_COUNT(Shortcuts)==UE_ARRAY_COUNT(Names));
     const TCHAR* Shortcut=Shortcuts[S->Number-5];
     const FString Title=S->Number==Walk ?
@@ -689,6 +738,6 @@ void Draw(UWorld* W,UCanvas* Canvas)
         FString::Printf(TEXT("%s   %s   |   %s   |   %d контактов   |   %.0f FPS"),
             Shortcut,Names[S->Number-5],State,S->Contacts,S->FPS);
     Canvas->K2_DrawText(GEngine->GetMediumFont(),Title,{24,24},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок"),{24,52});
+    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),{24,52});
 }
 }

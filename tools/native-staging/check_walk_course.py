@@ -3,9 +3,10 @@
 Supply tag and end_x. Optional short_finish places the real goal just
 past the join in the first PIE run to exercise arrival and StandComplete.
 Optional multiplier sets the movement rate in this isolated editor only.
-Set require_stroke to check shell travel during swings on all ten edge orders.
+Set require_stroke to check the wall pull and shell travel on all ten edge orders.
 """
 import json
+import math
 import time
 import traceback
 from pathlib import Path
@@ -153,7 +154,9 @@ def tick(dt):
                 return
             ids, tips, normals, forces = u.BeholderGaitMathLibrary.claw_contacts(body)
             _, _, _, moving, cursor = u.BeholderGaitMathLibrary.surface_contacts(body)
-            assert body.get_editor_property('StanceValid') and len(ids) >= 9, (p, len(ids))
+            x = p.x-run['start'][0]
+            pivot = len(ids) == 6 and abs(x-6100) < 2.
+            assert body.get_editor_property('StanceValid') and (pivot or len(ids) >= 9), (p, len(ids))
             if 'multiplier' in globals():
                 pace = nav.get_editor_property('Pace')
                 rate = body.get_editor_property('MovementSpeedMultiplier')
@@ -191,15 +194,14 @@ def tick(dt):
                 else:
                     assert set(current) in (held, held | set(pair['slots']))
                     pair['after'] = len(current)
-                    assert max(pair['before'], pair['after']) == 6 and pair['travel'] > .05
+                    assert max(pair['before'], pair['after']) == len(held)+2 and pair['travel'] > .05
                     run.setdefault('pairs', []).append(run.pop('inFlight'))
             elif len(swing) == 2:
-                assert len(current) == 4 and len(set(swing)) == 2 and not set(current).intersection(swing)
+                assert len(current) == (2 if pivot else 4) and len(set(swing)) == 2 and not set(current).intersection(swing)
                 assert set(planted) in (set(current), set(current) | set(swing))
                 run['inFlight'] = dict(slots=swing, held=sorted(current), before=len(planted),
                                        travel=0., x=round(p.x-run['start'][0], 2))
             planted = current
-            x = p.x-run['start'][0]
             up = body.get_actor_up_vector().z
             events = run['events']
             if (globals().get('require_stroke', False) and moving >= 0
@@ -247,6 +249,10 @@ def tick(dt):
                 # The shell stays upright. Test the supporting plane and
                 # the physical sockets actually carrying load instead.
                 assert up > (.9659 if moving >= 0 else .999)
+                if moving >= 0 and moving != slot:
+                    order = nav.get_editor_property('CommandGoal')
+                    if order and order.actor_has_tag('BeholderSurface'):
+                        run.setdefault('cornerBeats', []).append(swing)
                 if len(ids) == 12 and all(n.x < -.999 for n in normals):
                     assert set(ids) == {4, 5, 6, 7}
                     event('wall')
@@ -312,23 +318,78 @@ def tick(dt):
                     event('thick_return')
             if abs(x-6100) < 2.:
                 assert all(abs(n.z) > .999 for n in normals)
+                center = body.get_editor_property('Shell').get_world_location()
+                torque = sum(((t-center).cross(f) for t,f in zip(tips,forces)), u.Vector())
+                error = (torque-u.BeholderGaitMathLibrary.drive_moment(body)).length()
+                run['sheetTorqueError'] = max(run.get('sheetTorqueError',0.), error)
+                assert error < .001
                 top = {k for k,n in zip(ids,normals) if n.z > .999}
                 bottom = {k for k,n in zip(ids,normals) if n.z < -.999}
-                if 'thin' not in events and len(top)==4 and bottom=={3,7}:
-                    assert p.y < join.y+155 and up > .999
-                    run['sheetGrip'] = p.y-join.y
-                if 'thin' not in events and up < -.999:
-                    assert top == {2,6} and bottom == {3,7} and 'sheetGrip' in run
-                    run['sheetPivot'] = True
+                if top == {0,2,4,6} and not bottom and not swing and abs(p.y-join.y) < .1:
+                    # A full turn must restore the footprint, including the
+                    # heading of each tripod on the next narrow passage.
+                    axes = []
+                    for k in sorted(top):
+                        driver = body.get_editor_property('Driver'+str(k)).get_editor_property('ChildActor')
+                        mount = driver.get_editor_property('Leg7ZLeg').get_editor_property('HeadMount')
+                        axes.append(mount.get_forward_vector().to_tuple())
+                    if 'thin' not in events:
+                        run.setdefault('sheetEntryAxes', axes)
+                    elif 'thin_return' not in events:
+                        run['sheetTwist'] = [math.degrees(2*math.asin(min(1., math.dist(a,b)*.5)))
+                                             for a,b in zip(run['sheetEntryAxes'], axes)]
+                        assert max(run['sheetTwist']) < .01, run['sheetTwist']
+                back = 'thin' in events
+                label = 'sheetBack' if back else 'sheetPivot'
+                near, far = (bottom, top) if back else (top, bottom)
+                lead, hooks, deep = ({3,7}, {2,6}, {0,4}) if back else ({2,6}, {3,7}, {1,5})
+                outward = body.get_actor_up_vector().y * (-1 if back else 1)
+                pitch = math.degrees(math.atan2(outward, up)) % 360.
+                # At 3 Hz a tick can straddle the horizontal axis. Check
+                # a bounded crossing rather than requiring a pose on it.
+                last_up = run.get(label+'Up', 1.)
+                run[label+'Up'] = up
+                rear = {1,5} if back else {0,4}
+                if pivot and near:
+                    assert near == lead and not far and 43. < pitch < 246.
+                    assert not swing or set(swing) in (rear, hooks)
+                    if set(swing) == rear:
+                        run.setdefault(label+'Push', p.y-join.y)
+                    if set(swing) == hooks:
+                        assert run[label+'90'] and p.y > join.y+155 and pitch >= 180.
+                        run.setdefault(label+'Reach', p.y-join.y)
+                    if last_up >= 0. >= up and last_up-up < .5:
+                        run[label+'90'] = True
+                elif pivot:
+                    assert far == hooks and 254. < pitch < 342. and run[label+'Exchange']
+                    assert not swing or set(swing) in (lead, deep)
+                    if set(swing) == lead:
+                        run[label+'Released'] = True
+                    if last_up <= 0. <= up and up-last_up < .5:
+                        run[label+'270'] = True
+                    if set(swing) == deep:
+                        assert run[label+'Released']
+                        run[label+'Brake'] = True
+                elif up > 0. and outward > 0. and near == lead | rear and not far:
+                    assert not swing and label+'Push' not in run
+                elif near and far:
+                    assert abs(pitch-250.) < 4.01 and near == lead and far == hooks and not swing
+                    assert len(ids) == 12 and label+'Reach' in run
+                    run.setdefault(label+'Grip', p.y-join.y)
+                    run[label+'Exchange'] = True
+                elif far and not near and label+'Exchange' in run and label not in run:
+                    assert pitch >= 341.99 and far == hooks | deep and not swing
+                    assert run[label+'270'] and run[label+'Brake']
+                    run[label] = True
                 # Check each arrival once. The next transfer starts
                 # unloading a foot before the shell leaves that position.
                 if 'thin' not in events and p.z < join.z-233.99 and abs(p.y-join.y)<.1:
-                    assert bottom == {2,3,6,7} and not top and run['sheetPivot']
-                    assert body.get_actor_up_vector().y < -.999
+                    assert bottom == {1,3,5,7} and not top and run['sheetPivot']
+                    assert up > .999
                     event('thin')
                 if ('thin' in events and 'thin_return' not in events and
                         up > .999 and p.z > join.z-.1 and abs(p.y-join.y)<.1):
-                    assert top == {0,2,4,6} and not bottom
+                    assert top == {0,2,4,6} and not bottom and run['sheetBack'] and 'sheetTwist' in run
                     event('thin_return')
             if 6799 < x < 8041:
                 assert all(n.z > .999 for n in normals)
@@ -377,14 +438,18 @@ def tick(dt):
                     assert run['pads'] == [0, 1, 2]
                     assert run['steps'] == [0, 1, 2, 3]
                     if globals().get('require_stroke', False):
+                        # Four face exchanges, six physical transfers each.
+                        # On reversal two cross-face transfers are singles.
+                        beats = run['cornerBeats']
+                        assert len(beats) == 13 and sum(map(len, beats)) == 24, beats
                         transfers = run['transfers']
                         assert set(transfers) == {'side', 'thick', 'side_return', 'thick_return',
                                                   'thin', 'thin_return', 'step1', 'step2', 'step3', 'step4'}
                         for key, part in transfers.items():
                             assert part['travel'] > 1. and part['modes'] == [4], transfers
-                            assert part['pairs'] == (0 if key.startswith('step') else 2), transfers
+                            assert part['pairs'] == (0 if key.startswith('step') else 4 if key.startswith('thin') else 2), transfers
                         assert 'inFlight' not in run
-                        assert { (r['before'],r['after']) for r in run['pairs'] } == {(4,6),(6,4),(6,6)}
+                        assert { (r['before'],r['after']) for r in run['pairs'] } == {(4,6),(6,4),(6,6),(4,2),(2,4)}
                 stand(w, 11, 'load')
             else:
                 stand(w, 10, 'roll')
