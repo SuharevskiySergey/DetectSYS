@@ -1,6 +1,6 @@
 # Движение Бехолдера: исполнение в UE 5.9
 
-Требования и критерии проверки — в [movmetnt.md](../movmetnt.md).
+[Требования к движению](../movmetnt.md) · [Критерии проверки](MovementChecks.md) · [Состояние реализации](Implementation.md)
 Управление стендами — в [BeholderWaypoints.md](BeholderWaypoints.md#play-controls).
 Реализация находится в `Plugins/BeholderGaitMath/Source/BeholderGaitMath`.
 

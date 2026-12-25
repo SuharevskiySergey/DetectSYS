@@ -6,7 +6,7 @@
 
 Source-only детализация DTO-границы подготовлена отдельно: [BeholderLegNativeBoundary.md](BeholderLegNativeBoundary.md), `tools/beholder_leg_native_contract.py`. Она связывает concrete leg identity/owner evidence/command+pose revisions и существующий PoseEvidence, но **не реализует native producer, owner, transport или application**. Код/тесты/Unreal на этом шаге не запускались.
 
-**Проект контракта, не реализованный lock и не разрешение движения.** Подготовлен статически по [§§2, 4 и 11 общего ТЗ](../boss.md), [§§5–7 и 10 правил боя](../boss_fight.md) и текущим dogleg-исходникам. Никакие проверки/Unreal-вызовы не выполнялись.
+**Проект контракта, не реализованный lock и не разрешение движения.** Подготовлен статически по [§§2 и 4 требований Бехолдера](../boss.md), [§11 архитектуры](Architecture.md#11-архитектура-анимации-и-поведения-предлагаемая), [§§5–7 и 10 правил боя](../boss_fight.md) и текущим dogleg-исходникам. Никакие проверки/Unreal-вызовы не выполнялись.
 
 ## Пробел текущей реализации
 
