@@ -2,6 +2,7 @@
 #include "BeholderEyeControl.h"
 #include "BeholderCombatDummy.h"
 #include "BeholderGaitMathLibrary.h"
+#include "DetectSightComponent.h"
 #include "GaitBindings.h"
 #include "GaitFilm.h"
 #include "GaitStands.h"
@@ -27,6 +28,20 @@ struct FDisplay
     double Seconds=0.,Distance=0.,Speed=0.;
     TWeakObjectPtr<UBeholderEyeControl> Eyes;
     int Selection=INDEX_NONE;
+    TOptional<bool> FieldOverride;
+    bool PendingOff=false;
+
+    void SelectField(bool Suppress)
+    {
+        // A fresh stand unfolds in mid-air. Keep the initial lift only until
+        // the first stance; later loss of contact must never delay K.
+        const bool Defer=Suppress && GaitSurface::AwaitingFirstStance(Body.Get());
+        if (Defer || UBeholderGaitMathLibrary::SuppressTelekinesis(Body.Get(),Suppress))
+        {
+            FieldOverride=Suppress;
+            PendingOff=Defer;
+        }
+    }
 
     void ApplySpeed() const
     {
@@ -192,10 +207,14 @@ void Track(AActor* Navigator,AActor* Host)
     if (GaitStands::OtherBody(Host)) return;
     auto& D=Displays.FindOrAdd(Host->GetWorld());
     if (D.Navigator==Navigator && D.Body==Host) return;
-    const int Selection=D.Selection;
-    D={Navigator,Host,Host->GetActorLocation()};
-    D.Selection=Selection;
+    const bool NewBody=D.Body!=Host;
+    D.Navigator=Navigator;
+    D.Body=Host;
+    D.Last=Host->GetActorLocation();
+    D.Seconds=D.Distance=D.Speed=0.;
+    D.Eyes.Reset();
     D.ApplySpeed();
+    if (NewBody && D.FieldOverride.IsSet()) D.SelectField(D.FieldOverride.GetValue());
     if (auto* Eyes=UBeholderGaitMathLibrary::EyeControl(Host))
     {
         // Show the eye towards the initial spectator, then retain body-local orientation.
@@ -224,6 +243,12 @@ void Tick(UWorld* World,float Dt)
     }
     auto* Player=World->GetFirstPlayerController();
     if (!Player || !Player->IsLocalController()) return;
+    if (World->GetNetMode()==NM_Standalone && !GaitStands::OtherBody(Host))
+    {
+        if (Player->WasInputKeyJustPressed(EKeys::K))
+            D->SelectField(!D->PendingOff && !GaitSurface::IsTelekinesisSuppressed(Host));
+        else if (D->PendingOff) D->SelectField(true);
+    }
     const FKey Rates[]={EKeys::NumPadOne,EKeys::NumPadTwo,EKeys::NumPadThree,EKeys::NumPadFive,EKeys::NumPadZero};
     constexpr int Values[]={1,2,3,5,0};
     for (int I=0;I<UE_ARRAY_COUNT(Rates);++I)
@@ -255,7 +280,7 @@ void Tick(UWorld* World,float Dt)
 static void Draw(AHUD* Hud,UCanvas* Canvas)
 {
     if (!Canvas || !Hud || !GEngine) return;
-    GaitStands::Draw(Hud->GetWorld(),Canvas);
+    GaitStands::Draw(Hud,Canvas);
     auto* D=Displays.Find(Hud->GetWorld());
     auto* Nav=D ? D->Navigator.Get() : nullptr;
     if (!Nav || !D->Body.IsValid()) return;
@@ -281,6 +306,33 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const double Width=Canvas->K2_TextSize(Small,Stands).X;
     const double Scale=FMath::Clamp((Canvas->SizeX-48.)/FMath::Max(1.,Width),.5,1.);
     const double Bottom=Canvas->SizeY-8.;
+    // Read the live field, not the last key press: the motion API can change it too.
+    const bool Suppressed=GaitSurface::IsTelekinesisSuppressed(D->Body.Get());
+    const FLinearColor Accent(.46f,1.f,.76f);
+    const FLinearColor FieldColor=Suppressed ? FLinearColor(1.f,.64f,.24f) : Accent;
+    const FLinearColor Panel(.008f,.016f,.032f,.88f);
+    const TCHAR* FieldLabel=Suppressed ? TEXT("Телекинез: ВЫКЛ") :
+        D->PendingOff ? TEXT("Телекинез: ВКЛ до опоры") : TEXT("Телекинез: ВКЛ");
+    const double FieldWidth=Canvas->K2_TextSize(Small,D->PendingOff ? FieldLabel : TEXT("Телекинез: ВЫКЛ")).X+28.;
+    auto* Sight=D->Body->FindComponentByClass<UDetectSightComponent>();
+    double Progress=0.;
+    const FString Status=Sight ? Sight->Status(Progress) : FString();
+    constexpr double Gap=28.; // Two 12 px panel insets and a 4 px gutter.
+    const double HeaderScale=FMath::Min(Scale,(Width*Scale-Gap)/(Canvas->K2_TextSize(Small,Status).X+FieldWidth));
+    const double Bar=Width*Scale-Gap-FieldWidth*HeaderScale;
+    const double FieldX=Sight ? 24.+Bar+Gap : 24.;
+    const double FieldY=Bottom-117.-8.*HeaderScale;
+    Hud->DrawRect(Panel,FieldX-12.,Bottom-136.,FieldWidth*HeaderScale+24.,38.);
+    Hud->DrawRect(FieldColor,FieldX,FieldY-2.*HeaderScale,20.*HeaderScale,20.*HeaderScale);
+    Hud->DrawText(TEXT("K"),FLinearColor::Black,FieldX+6.*HeaderScale,FieldY,Small,HeaderScale);
+    Hud->DrawText(FieldLabel,FieldColor,FieldX+28.*HeaderScale,FieldY,Small,HeaderScale);
+    if (Sight)
+    {
+        Hud->DrawRect(Panel,12.,Bottom-136.,Bar+24.,38.);
+        Hud->DrawText(Status,Accent,24.,Bottom-132.,Small,HeaderScale);
+        Hud->DrawRect({.10f,.16f,.19f,.9f},24.,Bottom-108.,Bar,4.);
+        if (Progress>0.) Hud->DrawRect(Accent,24.,Bottom-108.,Bar*Progress,4.);
+    }
     Canvas->K2_DrawTexture(nullptr,{12.,Bottom-96.},{Width*Scale+24.,96.},{0,0},{1,1},{.008f,.016f,.032f,.78f});
     Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Bottom-90.});
     Canvas->K2_DrawText(GEngine->GetMediumFont(),Text,{24.,Bottom-67.},{1.1,1.1},FLinearColor::White);

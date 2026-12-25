@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 808" width="1480" height="808" font-family="Segoe UI, Arial, sans-serif">
+<title>Ход Бехолдера при 144 Гц: разгон и стык шагов после первого желания</title>
+<rect width="1480" height="808" fill="#101927"/>
+<text x="70.0" y="58.0" font-weight="400" font-size="21" text-anchor="start" fill="#9dcbda">Бехолдер   /   T     •     UE 5.9     •     144 Гц без отрисовки</text>
+<text x="70.0" y="118.0" font-weight="700" font-size="39" text-anchor="start" fill="#f2f5f8">Движение между соседними кадрами</text>
+<polyline points="74.00,169.00 120.00,169.00" stroke="#ffad74" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="136.0" y="175.0" font-weight="400" font-size="21" text-anchor="start" fill="#ffad74">Предварительная сборка</text>
+<polyline points="456.00,169.00 502.00,169.00" stroke="#41d5bd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="518.0" y="175.0" font-weight="400" font-size="21" text-anchor="start" fill="#41d5bd">Исправленная сборка</text>
+<text x="130.0" y="250.0" font-weight="700" font-size="26" text-anchor="start" fill="#e6eff6">Разгон с места</text>
+<text x="130.0" y="288.0" font-weight="400" font-size="19" text-anchor="start" fill="#aac0d2">Сдвиг по X, см за кадр</text>
+<polyline points="130.00,538.00 694.00,538.00" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="116.0" y="544.0" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0</text>
+<polyline points="130.00,481.75 694.00,481.75" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="116.0" y="487.8" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0,2</text>
+<polyline points="130.00,425.50 694.00,425.50" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="116.0" y="431.5" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0,4</text>
+<polyline points="130.00,369.25 694.00,369.25" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="116.0" y="375.2" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0,6</text>
+<polyline points="130.00,313.00 694.00,313.00" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="116.0" y="319.0" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0,8</text>
+<text x="130.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">1</text>
+<text x="271.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">7</text>
+<text x="412.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">13</text>
+<text x="553.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">19</text>
+<text x="694.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">25</text>
+<polyline points="130.00,436.96 153.50,435.43 177.00,433.90 200.50,432.21 224.00,430.86 247.50,431.92 271.00,428.69 294.50,425.27 318.00,532.48 341.50,538.00 365.00,368.88 388.50,367.57 412.00,412.85 435.50,409.10 459.00,405.89 482.50,406.30 506.00,363.52 529.50,401.51 553.00,398.31 576.50,395.83 600.00,394.46 623.50,394.64 647.00,363.99 670.50,366.61 694.00,369.03" stroke="#ffad74" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle fill="#ffad74" cx="130.00" cy="436.96" r="5"/>
+<circle fill="#ffad74" cx="153.50" cy="435.43" r="5"/>
+<circle fill="#ffad74" cx="177.00" cy="433.90" r="5"/>
+<circle fill="#ffad74" cx="200.50" cy="432.21" r="5"/>
+<circle fill="#ffad74" cx="224.00" cy="430.86" r="5"/>
+<circle fill="#ffad74" cx="247.50" cy="431.92" r="5"/>
+<circle fill="#ffad74" cx="271.00" cy="428.69" r="5"/>
+<circle fill="#ffad74" cx="294.50" cy="425.27" r="5"/>
+<circle fill="#ffad74" cx="318.00" cy="532.48" r="5"/>
+<circle fill="#ffad74" cx="341.50" cy="538.00" r="5"/>
+<circle fill="#ffad74" cx="365.00" cy="368.88" r="5"/>
+<circle fill="#ffad74" cx="388.50" cy="367.57" r="5"/>
+<circle fill="#ffad74" cx="412.00" cy="412.85" r="5"/>
+<circle fill="#ffad74" cx="435.50" cy="409.10" r="5"/>
+<circle fill="#ffad74" cx="459.00" cy="405.89" r="5"/>
+<circle fill="#ffad74" cx="482.50" cy="406.30" r="5"/>
+<circle fill="#ffad74" cx="506.00" cy="363.52" r="5"/>
+<circle fill="#ffad74" cx="529.50" cy="401.51" r="5"/>
+<circle fill="#ffad74" cx="553.00" cy="398.31" r="5"/>
+<circle fill="#ffad74" cx="576.50" cy="395.83" r="5"/>
+<circle fill="#ffad74" cx="600.00" cy="394.46" r="5"/>
+<circle fill="#ffad74" cx="623.50" cy="394.64" r="5"/>
+<circle fill="#ffad74" cx="647.00" cy="363.99" r="5"/>
+<circle fill="#ffad74" cx="670.50" cy="366.61" r="5"/>
+<circle fill="#ffad74" cx="694.00" cy="369.03" r="5"/>
+<text x="130.0" y="662.0" font-weight="700" font-size="21" text-anchor="start" fill="#ffad74">Минимум: 0,00 см</text>
+<polyline points="130.00,436.96 153.50,435.43 177.00,433.90 200.50,432.21 224.00,430.86 247.50,431.92 271.00,428.69 294.50,425.27 318.00,448.13 341.50,425.21 365.00,422.72 388.50,412.09 412.00,406.58 435.50,403.46 459.00,399.92 482.50,396.38 506.00,392.85 529.50,389.25 553.00,386.09 576.50,384.27 600.00,384.43 623.50,376.54 647.00,376.22 670.50,375.94 694.00,375.71" stroke="#41d5bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle fill="#41d5bd" cx="130.00" cy="436.96" r="5"/>
+<circle fill="#41d5bd" cx="153.50" cy="435.43" r="5"/>
+<circle fill="#41d5bd" cx="177.00" cy="433.90" r="5"/>
+<circle fill="#41d5bd" cx="200.50" cy="432.21" r="5"/>
+<circle fill="#41d5bd" cx="224.00" cy="430.86" r="5"/>
+<circle fill="#41d5bd" cx="247.50" cy="431.92" r="5"/>
+<circle fill="#41d5bd" cx="271.00" cy="428.69" r="5"/>
+<circle fill="#41d5bd" cx="294.50" cy="425.27" r="5"/>
+<circle fill="#41d5bd" cx="318.00" cy="448.13" r="5"/>
+<circle fill="#41d5bd" cx="341.50" cy="425.21" r="5"/>
+<circle fill="#41d5bd" cx="365.00" cy="422.72" r="5"/>
+<circle fill="#41d5bd" cx="388.50" cy="412.09" r="5"/>
+<circle fill="#41d5bd" cx="412.00" cy="406.58" r="5"/>
+<circle fill="#41d5bd" cx="435.50" cy="403.46" r="5"/>
+<circle fill="#41d5bd" cx="459.00" cy="399.92" r="5"/>
+<circle fill="#41d5bd" cx="482.50" cy="396.38" r="5"/>
+<circle fill="#41d5bd" cx="506.00" cy="392.85" r="5"/>
+<circle fill="#41d5bd" cx="529.50" cy="389.25" r="5"/>
+<circle fill="#41d5bd" cx="553.00" cy="386.09" r="5"/>
+<circle fill="#41d5bd" cx="576.50" cy="384.27" r="5"/>
+<circle fill="#41d5bd" cx="600.00" cy="384.43" r="5"/>
+<circle fill="#41d5bd" cx="623.50" cy="376.54" r="5"/>
+<circle fill="#41d5bd" cx="647.00" cy="376.22" r="5"/>
+<circle fill="#41d5bd" cx="670.50" cy="375.94" r="5"/>
+<circle fill="#41d5bd" cx="694.00" cy="375.71" r="5"/>
+<text x="412.0" y="662.0" font-weight="700" font-size="21" text-anchor="start" fill="#41d5bd">Минимум: 0,32 см</text>
+<text x="412.0" y="605.0" font-weight="400" font-size="19" text-anchor="middle" fill="#aac0d2">Номер кадра после 9 см</text>
+<text x="836.0" y="250.0" font-weight="700" font-size="26" text-anchor="start" fill="#e6eff6">Касание на 20,52 м</text>
+<text x="836.0" y="288.0" font-weight="400" font-size="19" text-anchor="start" fill="#aac0d2">Скорость по X, см/с</text>
+<polyline points="836.00,538.00 1400.00,538.00" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="822.0" y="544.0" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">0</text>
+<polyline points="836.00,481.75 1400.00,481.75" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="822.0" y="487.8" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">30</text>
+<polyline points="836.00,425.50 1400.00,425.50" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="822.0" y="431.5" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">60</text>
+<polyline points="836.00,369.25 1400.00,369.25" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="822.0" y="375.2" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">90</text>
+<polyline points="836.00,313.00 1400.00,313.00" stroke="#2b4056" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="822.0" y="319.0" font-weight="400" font-size="17" text-anchor="end" fill="#aac0d2">120</text>
+<text x="836.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">20,42</text>
+<text x="977.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">20,47</text>
+<text x="1118.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">20,52</text>
+<text x="1259.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">20,57</text>
+<text x="1400.0" y="567.0" font-weight="400" font-size="17" text-anchor="middle" fill="#aac0d2">20,62</text>
+<polyline points="851.32,383.37 867.30,387.90 882.78,392.77 897.76,397.54 912.24,402.20 926.24,406.84 939.75,411.48 952.76,416.19 965.29,420.89 977.32,425.59 988.86,430.29 999.91,434.99 1010.47,439.69 1020.53,444.39 1030.10,449.09 1039.17,453.80 1047.75,458.50 1055.84,463.20 1063.44,467.90 1070.54,472.61 1077.15,477.31 1083.27,482.02 1088.89,486.72 1094.02,491.42 1098.66,496.13 1102.81,500.71 1106.48,505.31 1109.66,509.97 1112.35,514.69 1114.55,519.49 1116.23,524.40 1117.39,529.48 1118.00,534.87 1118.57,530.13 1119.64,525.39 1121.21,520.65 1123.26,515.93 1125.82,511.21 1128.86,506.50 1132.39,501.81 1136.41,497.15 1140.92,492.52 1145.91,487.85 1151.39,483.17 1157.36,478.48 1163.82,473.79 1170.77,469.10 1178.20,464.42 1186.13,459.74 1194.54,455.06 1203.45,450.38 1212.84,445.72 1222.72,441.06 1233.08,436.37 1243.93,431.70 1255.28,426.98 1267.12,422.25 1279.45,417.56 1292.27,412.85 1305.57,408.19 1319.37,403.51 1333.66,398.82 1348.43,394.14 1363.70,389.45 1379.45,384.76 1395.69,380.07" stroke="#ffad74" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle fill="#ffad74" cx="851.32" cy="383.37" r="2.2"/>
+<circle fill="#ffad74" cx="867.30" cy="387.90" r="2.2"/>
+<circle fill="#ffad74" cx="882.78" cy="392.77" r="2.2"/>
+<circle fill="#ffad74" cx="897.76" cy="397.54" r="2.2"/>
+<circle fill="#ffad74" cx="912.24" cy="402.20" r="2.2"/>
+<circle fill="#ffad74" cx="926.24" cy="406.84" r="2.2"/>
+<circle fill="#ffad74" cx="939.75" cy="411.48" r="2.2"/>
+<circle fill="#ffad74" cx="952.76" cy="416.19" r="2.2"/>
+<circle fill="#ffad74" cx="965.29" cy="420.89" r="2.2"/>
+<circle fill="#ffad74" cx="977.32" cy="425.59" r="2.2"/>
+<circle fill="#ffad74" cx="988.86" cy="430.29" r="2.2"/>
+<circle fill="#ffad74" cx="999.91" cy="434.99" r="2.2"/>
+<circle fill="#ffad74" cx="1010.47" cy="439.69" r="2.2"/>
+<circle fill="#ffad74" cx="1020.53" cy="444.39" r="2.2"/>
+<circle fill="#ffad74" cx="1030.10" cy="449.09" r="2.2"/>
+<circle fill="#ffad74" cx="1039.17" cy="453.80" r="2.2"/>
+<circle fill="#ffad74" cx="1047.75" cy="458.50" r="2.2"/>
+<circle fill="#ffad74" cx="1055.84" cy="463.20" r="2.2"/>
+<circle fill="#ffad74" cx="1063.44" cy="467.90" r="2.2"/>
+<circle fill="#ffad74" cx="1070.54" cy="472.61" r="2.2"/>
+<circle fill="#ffad74" cx="1077.15" cy="477.31" r="2.2"/>
+<circle fill="#ffad74" cx="1083.27" cy="482.02" r="2.2"/>
+<circle fill="#ffad74" cx="1088.89" cy="486.72" r="2.2"/>
+<circle fill="#ffad74" cx="1094.02" cy="491.42" r="2.2"/>
+<circle fill="#ffad74" cx="1098.66" cy="496.13" r="2.2"/>
+<circle fill="#ffad74" cx="1102.81" cy="500.71" r="2.2"/>
+<circle fill="#ffad74" cx="1106.48" cy="505.31" r="2.2"/>
+<circle fill="#ffad74" cx="1109.66" cy="509.97" r="2.2"/>
+<circle fill="#ffad74" cx="1112.35" cy="514.69" r="2.2"/>
+<circle fill="#ffad74" cx="1114.55" cy="519.49" r="2.2"/>
+<circle fill="#ffad74" cx="1116.23" cy="524.40" r="2.2"/>
+<circle fill="#ffad74" cx="1117.39" cy="529.48" r="2.2"/>
+<circle fill="#ffad74" cx="1118.00" cy="534.87" r="5"/>
+<circle fill="#ffad74" cx="1118.57" cy="530.13" r="2.2"/>
+<circle fill="#ffad74" cx="1119.64" cy="525.39" r="2.2"/>
+<circle fill="#ffad74" cx="1121.21" cy="520.65" r="2.2"/>
+<circle fill="#ffad74" cx="1123.26" cy="515.93" r="2.2"/>
+<circle fill="#ffad74" cx="1125.82" cy="511.21" r="2.2"/>
+<circle fill="#ffad74" cx="1128.86" cy="506.50" r="2.2"/>
+<circle fill="#ffad74" cx="1132.39" cy="501.81" r="2.2"/>
+<circle fill="#ffad74" cx="1136.41" cy="497.15" r="2.2"/>
+<circle fill="#ffad74" cx="1140.92" cy="492.52" r="2.2"/>
+<circle fill="#ffad74" cx="1145.91" cy="487.85" r="2.2"/>
+<circle fill="#ffad74" cx="1151.39" cy="483.17" r="2.2"/>
+<circle fill="#ffad74" cx="1157.36" cy="478.48" r="2.2"/>
+<circle fill="#ffad74" cx="1163.82" cy="473.79" r="2.2"/>
+<circle fill="#ffad74" cx="1170.77" cy="469.10" r="2.2"/>
+<circle fill="#ffad74" cx="1178.20" cy="464.42" r="2.2"/>
+<circle fill="#ffad74" cx="1186.13" cy="459.74" r="2.2"/>
+<circle fill="#ffad74" cx="1194.54" cy="455.06" r="2.2"/>
+<circle fill="#ffad74" cx="1203.45" cy="450.38" r="2.2"/>
+<circle fill="#ffad74" cx="1212.84" cy="445.72" r="2.2"/>
+<circle fill="#ffad74" cx="1222.72" cy="441.06" r="2.2"/>
+<circle fill="#ffad74" cx="1233.08" cy="436.37" r="2.2"/>
+<circle fill="#ffad74" cx="1243.93" cy="431.70" r="2.2"/>
+<circle fill="#ffad74" cx="1255.28" cy="426.98" r="2.2"/>
+<circle fill="#ffad74" cx="1267.12" cy="422.25" r="2.2"/>
+<circle fill="#ffad74" cx="1279.45" cy="417.56" r="2.2"/>
+<circle fill="#ffad74" cx="1292.27" cy="412.85" r="2.2"/>
+<circle fill="#ffad74" cx="1305.57" cy="408.19" r="2.2"/>
+<circle fill="#ffad74" cx="1319.37" cy="403.51" r="2.2"/>
+<circle fill="#ffad74" cx="1333.66" cy="398.82" r="2.2"/>
+<circle fill="#ffad74" cx="1348.43" cy="394.14" r="2.2"/>
+<circle fill="#ffad74" cx="1363.70" cy="389.45" r="2.2"/>
+<circle fill="#ffad74" cx="1379.45" cy="384.76" r="2.2"/>
+<circle fill="#ffad74" cx="1395.69" cy="380.07" r="2.2"/>
+<text x="836.0" y="662.0" font-weight="700" font-size="21" text-anchor="start" fill="#ffad74">Касание: 1,67 см/с</text>
+<polyline points="840.32,346.88 860.16,346.88 879.99,346.88 899.82,346.87 919.66,346.87 939.49,346.87 959.32,346.87 979.16,346.87 998.99,346.87 1018.83,346.86 1038.66,346.86 1058.49,346.86 1078.33,346.86 1098.16,346.85 1118.00,346.88 1138.27,346.92 1158.55,346.88 1178.82,346.86 1199.10,346.84 1219.38,346.82 1239.67,346.81 1259.95,346.80 1280.04,346.79 1300.34,346.79 1320.65,346.79 1340.95,346.79 1361.25,346.79 1381.56,346.79" stroke="#41d5bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle fill="#41d5bd" cx="840.32" cy="346.88" r="2.2"/>
+<circle fill="#41d5bd" cx="860.16" cy="346.88" r="2.2"/>
+<circle fill="#41d5bd" cx="879.99" cy="346.88" r="2.2"/>
+<circle fill="#41d5bd" cx="899.82" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="919.66" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="939.49" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="959.32" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="979.16" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="998.99" cy="346.87" r="2.2"/>
+<circle fill="#41d5bd" cx="1018.83" cy="346.86" r="2.2"/>
+<circle fill="#41d5bd" cx="1038.66" cy="346.86" r="2.2"/>
+<circle fill="#41d5bd" cx="1058.49" cy="346.86" r="2.2"/>
+<circle fill="#41d5bd" cx="1078.33" cy="346.86" r="2.2"/>
+<circle fill="#41d5bd" cx="1098.16" cy="346.85" r="2.2"/>
+<circle fill="#41d5bd" cx="1118.00" cy="346.88" r="5"/>
+<circle fill="#41d5bd" cx="1138.27" cy="346.92" r="2.2"/>
+<circle fill="#41d5bd" cx="1158.55" cy="346.88" r="2.2"/>
+<circle fill="#41d5bd" cx="1178.82" cy="346.86" r="2.2"/>
+<circle fill="#41d5bd" cx="1199.10" cy="346.84" r="2.2"/>
+<circle fill="#41d5bd" cx="1219.38" cy="346.82" r="2.2"/>
+<circle fill="#41d5bd" cx="1239.67" cy="346.81" r="2.2"/>
+<circle fill="#41d5bd" cx="1259.95" cy="346.80" r="2.2"/>
+<circle fill="#41d5bd" cx="1280.04" cy="346.79" r="2.2"/>
+<circle fill="#41d5bd" cx="1300.34" cy="346.79" r="2.2"/>
+<circle fill="#41d5bd" cx="1320.65" cy="346.79" r="2.2"/>
+<circle fill="#41d5bd" cx="1340.95" cy="346.79" r="2.2"/>
+<circle fill="#41d5bd" cx="1361.25" cy="346.79" r="2.2"/>
+<circle fill="#41d5bd" cx="1381.56" cy="346.79" r="2.2"/>
+<text x="1118.0" y="662.0" font-weight="700" font-size="21" text-anchor="start" fill="#41d5bd">Касание: 101,93 см/с</text>
+<text x="1118.0" y="605.0" font-weight="400" font-size="19" text-anchor="middle" fill="#aac0d2">Расстояние от старта, м</text>
+<text x="70.0" y="747.0" font-weight="400" font-size="19" text-anchor="start" fill="#aac0d2">Каждая точка — замер в игровом кадре. Слева показаны 25 интервалов по 1/144 с, справа — участок пути длиной 20 см.</text>
+</svg>

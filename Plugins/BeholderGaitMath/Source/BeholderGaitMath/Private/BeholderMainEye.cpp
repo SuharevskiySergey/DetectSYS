@@ -1,12 +1,12 @@
 #include "BeholderEyeControl.h"
+#include "BeholderMainLid.h"
+#include "DetectSightComponent.h"
 #include "GaitBindings.h"
 #include "GaitSurface.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "ProceduralMeshComponent.h"
 
 namespace
 {
@@ -15,7 +15,7 @@ const FVector Faces[] = { FVector::ForwardVector, -FVector::ForwardVector,
 constexpr int Blades=8, Columns=16, Rows=20;
 // In units of the shell radius, in the selected face's frame (+X outward).
 constexpr double Pivot=.555, Ball=.42, Dome=.021, OpticalAngle=.60;
-constexpr double Aperture=.35, Socket=.437, LidRadius=.446;
+constexpr double Aperture=.35, LidRadius=.446;
 static_assert(Pivot+Ball+Dome<1. && LidRadius>Ball+Dome && Aperture<Ball);
 constexpr double OpenSeconds=.85, CloseSeconds=.65;
 
@@ -128,49 +128,68 @@ void ShapeLid(UProceduralMeshComponent* Mesh,double Opening,bool Create)
     else Mesh->UpdateMeshSection(0,P.Points,P.Normals,P.UV,{}, {});
 }
 
-UProceduralMeshComponent* EyePart(USceneComponent* Parent,UMaterialInterface* Material,FName Tag)
-{
-    auto* Mesh=NewObject<UProceduralMeshComponent>(Parent->GetOwner(),NAME_None,RF_Transient);
-    Mesh->ComponentTags.Add(Tag);
-    Mesh->SetupAttachment(Parent);
-    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->SetGenerateOverlapEvents(false);
-    Mesh->SetCanEverAffectNavigation(false);
-    Mesh->SetCastShadow(false);
-    Mesh->SetMaterial(0,Material);
-    return Mesh;
 }
+
+UBeholderMainLid::UBeholderMainLid(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    ComponentTags.Add("BeholderMainEye");
+    SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SetGenerateOverlapEvents(false);
+    SetCanEverAffectNavigation(false);
+    SetCastShadow(false);
+}
+
+void UBeholderMainLid::OnRegister()
+{
+    Super::OnRegister();
+    // Also runs in the Blueprint preview and in the level before BeginPlay.
+    // Re-registering an existing component must not reset an animated lid.
+    if (!GetNumSections()) ShapeLid(this,0.,true);
+}
+
+bool UBeholderEyeControl::BindMainEye(int32 Face)
+{
+    auto* Shell=GaitBindings::ObjectField<UStaticMeshComponent>(GetOwner(),"Shell");
+    if (!Shell || Shell->GetOwner()!=GetOwner() || !Shell->GetStaticMesh()) return false;
+    const FVector Scale(Shell->GetStaticMesh()->GetBounds().SphereRadius);
+    TInlineComponentArray<UBeholderMainLid*> Lids(GetOwner());
+    static_assert(UE_ARRAY_COUNT(MainLids)==UE_ARRAY_COUNT(Faces));
+    if (Lids.Num()!=UE_ARRAY_COUNT(Faces)) return false;
+    for (int32 I=0;I<UE_ARRAY_COUNT(Faces);++I)
+    {
+        // Match the authored transforms, independent of SCS order and actor rotation.
+        const FTransform Expected(Faces[I].Rotation(),FVector::ZeroVector,Scale);
+        auto** Match=Lids.FindByPredicate([&](UBeholderMainLid* Lid)
+        {
+            return Lid->GetAttachParent()==Shell && Lid->GetRelativeTransform().Equals(Expected,1.e-4);
+        });
+        if (!Match || !(*Match)->GetMaterial(0) || !(*Match)->GetNumSections()) return false;
+        MainLids[I]=*Match;
+    }
+
+    MainEyeFace=Face;
+    Globe=NewObject<UProceduralMeshComponent>(GetOwner(),NAME_None,RF_Transient);
+    Globe->ComponentTags.Add("BeholderGlobe");
+    Globe->SetupAttachment(MainLids[Face]);
+    Globe->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Globe->SetGenerateOverlapEvents(false);
+    Globe->SetCanEverAffectNavigation(false);
+    Globe->SetCastShadow(false);
+    Globe->SetMaterial(0,MainLids[Face]->GetMaterial(0));
+    Globe->SetRelativeLocation(FVector(Pivot,0.,0.));
+    BuildGlobe(Globe);
+    Globe->RegisterComponent();
+    GazeRandom.Initialize(GetOwner()->GetUniqueID());
+    return true;
 }
 
 bool UBeholderEyeControl::SetMainEye(int32 Face,double Opening)
 {
     if (RollGuard || !IsInGameThread() || !IsRegistered() || !GetWorld() || !GetWorld()->IsGameWorld() ||
         Face<0 || Face>=UE_ARRAY_COUNT(Faces) || !(Opening>=0. && Opening<=1.)) return false;
-    if (!IsValid(MainEyeMesh))
-    {
-        auto* Shell=GaitBindings::ObjectField<UStaticMeshComponent>(GetOwner(),"Shell");
-        if (!Shell || Shell->GetOwner()!=GetOwner() || !Shell->GetStaticMesh()) return false;
-        auto* Tissue=LoadObject<UMaterialInterface>(nullptr,
-            TEXT("/Game/BeholderPrototype/Materials/M_BeholderMainEye.M_BeholderMainEye"));
-        auto* Skin=LoadObject<UMaterialInterface>(nullptr,
-            TEXT("/Game/BeholderPrototype/Materials/M_BeholderSocketSkin.M_BeholderSocketSkin"));
-        if (!Tissue || !Skin) return false;
-        OriginalSkin=Shell->GetMaterial(0);
-        SocketSkin=UMaterialInstanceDynamic::Create(Skin,this);
-        if (!SocketSkin) return false;
-        Shell->SetMaterial(0,SocketSkin);
-        const double Radius=Shell->GetStaticMesh()->GetBounds().SphereRadius;
-        MainEyeMesh=EyePart(Shell,Tissue,"BeholderMainEye");
-        MainEyeMesh->SetRelativeScale3D(FVector(Radius));
-        ShapeLid(MainEyeMesh,0.,true);
-        PlaceMainEye(Face);
-        MainEyeMesh->RegisterComponent();
-        Globe=EyePart(MainEyeMesh,Tissue,"BeholderGlobe");
-        Globe->SetRelativeLocation(FVector(Pivot,0.,0.));
-        BuildGlobe(Globe);
-        Globe->RegisterComponent();
-        GazeRandom.Initialize(GetOwner()->GetUniqueID());
-    }
+    if (!IsValid(Globe) && !BindMainEye(Face)) return false;
+    if (!IsValid(MainLids[Face])) return false;
     RequestedFace=Face;
     RequestedOpening=Opening;
     ExternalCone=false;
@@ -188,7 +207,7 @@ bool UBeholderEyeControl::BeginRoll(FVector Travel)
 
 bool UBeholderEyeControl::RollReady() const
 {
-    return RollGuard && IsValid(MainEyeMesh) && IsValid(Globe) && MainEyeOpening==0.;
+    return RollGuard && IsValid(Globe) && IsValid(MainLids[MainEyeFace]) && MainEyeOpening==0.;
 }
 
 void UBeholderEyeControl::TrackRoll(FVector Velocity)
@@ -238,13 +257,65 @@ void UBeholderEyeControl::FinishRoll()
     if (Best!=INDEX_NONE) SetMainEye(Best,1.);
 }
 
-void UBeholderEyeControl::PlaceMainEye(int32 Face)
+// Test reachable iris directions, including a compromise between multiple
+// casters. Retain the current socket when changing it would not cover more.
+bool UBeholderEyeControl::CoverMages(const TArray<FVector>& Positions,FVector& Direction)
 {
-    // Keep the socket open behind the lid, even during the closed dwell.
-    MainEyeFace=Face;
-    MainEyeMesh->SetRelativeRotation(Faces[Face].Rotation());
-    const FVector Mask=Faces[Face]/FMath::Sqrt(1.-Socket*Socket);
-    SocketSkin->SetVectorParameterValue("SocketAxis",FLinearColor(Mask.X,Mask.Y,Mask.Z,0.f));
+    if (Positions.IsEmpty()) return false;
+    int BestFace=INDEX_NONE,BestCount=0;
+    double BestAlignment=0.;
+    for (int I=0;I<UE_ARRAY_COUNT(Faces);++I)
+    {
+        if (!IsValid(MainLids[I])) continue;
+        const auto Frame=MainLids[I]->GetComponentTransform();
+        const FVector Center=Frame.TransformPosition(FVector(Pivot,0.,0.));
+        const double Pole=(Ball+Dome)*Frame.GetScale3D().X;
+        auto Try=[&](FRotator Aim)
+        {
+            Aim.Yaw=FMath::Clamp(Aim.Yaw,-19.,19.);
+            Aim.Pitch=FMath::Clamp(Aim.Pitch,-11.,11.);
+            const FVector Axis=Frame.TransformVectorNoScale(Aim.Vector());
+            const FVector Origin=Center+Axis*Pole;
+            int Count=0;
+            double Alignment=0.;
+            for (const auto& P:Positions)
+            {
+                const FVector Offset=P-Origin;
+                const double Z=Offset|Axis;
+                if (Z<=0. || Z>1500. || 2.*Z*Z<Offset.SizeSquared()) continue;
+                ++Count;
+                Alignment+=Z/Offset.Size();
+            }
+            if (!Count) return;
+            if (Count==BestCount)
+            {
+                if (BestFace==MainEyeFace && I!=MainEyeFace) return;
+                if ((BestFace==MainEyeFace)==(I==MainEyeFace) && Alignment<=BestAlignment) return;
+            }
+            else if (Count<BestCount) return;
+            BestFace=I;
+            BestCount=Count;
+            BestAlignment=Alignment;
+            Direction=Axis;
+        };
+        FVector Average=FVector::ZeroVector;
+        for (const auto& P:Positions)
+        {
+            const auto Local=Frame.InverseTransformVectorNoScale(P-Center).GetSafeNormal();
+            if (Local.X<=0.) continue;
+            Average+=Local;
+            Try(Local.Rotation());
+        }
+        if (Positions.Num()>1 && !Average.IsZero())
+        {
+            Try(Average.Rotation());
+            for (double Pitch:{-11.,0.,11.})
+                for (double Yaw:{-19.,0.,19.}) Try(FRotator(Pitch,Yaw,0.));
+        }
+    }
+    if (BestFace==INDEX_NONE) return false;
+    if (BestFace!=MainEyeFace) SetMainEye(BestFace);
+    return true;
 }
 
 void UBeholderEyeControl::LookAround(double Dt)
@@ -253,12 +324,23 @@ void UBeholderEyeControl::LookAround(double Dt)
     // and a private stream: looking around must not change beam dispersion.
     if (MainEyeOpening==1. && RequestedFace==MainEyeFace && RequestedOpening==1.)
     {
-        FVector Direction;
-        if (MainEyeFace==0 && GaitSurface::GazeDirection(GetOwner(),Globe->GetComponentLocation(),Direction))
+        FVector Direction=FVector::ZeroVector;
+        const FVector Origin=Globe->GetComponentLocation();
+        bool Focus=MainEyeFace==0 && GaitSurface::GazeDirection(GetOwner(),Origin,Direction);
+        if (!Focus && !RollGuard && !ExternalCone && GaitSurface::CanRedirectEye(GetOwner()))
+            if (auto* Sight=GetOwner()->FindComponentByClass<UDetectSightComponent>())
+            {
+                TArray<FVector> Mages;
+                Sight->VisibleMages(Mages);
+                Focus=CoverMages(Mages,Direction) ||
+                    Sight->LookAt(Origin,MainLids[MainEyeFace]->GetForwardVector(),Direction);
+                if (RequestedFace!=MainEyeFace) return;
+            }
+        if (Focus)
         {
             // Keep the iris inside its ordinary socket excursion. The
             // stance planner, not the eyeball, handles larger corrections.
-            FRotator Aim=MainEyeMesh->GetComponentQuat().UnrotateVector(Direction).Rotation();
+            FRotator Aim=MainLids[MainEyeFace]->GetComponentQuat().UnrotateVector(Direction).Rotation();
             Aim.Yaw=FMath::Clamp(Aim.Yaw,-19.,19.);
             Aim.Pitch=FMath::Clamp(Aim.Pitch,-11.,11.);
             const auto Look=FMath::RInterpConstantTo(Globe->GetRelativeRotation(),Aim,Dt,95.);
@@ -296,11 +378,14 @@ void UBeholderEyeControl::LookAround(double Dt)
 
 void UBeholderEyeControl::AdvanceMainEye(double Now,double Dt)
 {
-    if (!IsValid(MainEyeMesh) || !IsValid(Globe) || Dt<=0.) return;
+    if (!IsValid(Globe) || !IsValid(MainLids[MainEyeFace]) || Dt<=0.) return;
     if (MainEyeFace!=RequestedFace && MainEyeOpening==0.)
     {
         if (RequestedOpening==0. || (ClosedAt>=0. && Now-ClosedAt<1.)) return;
-        PlaceMainEye(RequestedFace);
+        // Both sockets are sealed. Only the globe moves; the old blades stay put.
+        if (!IsValid(MainLids[RequestedFace]) ||
+            !Globe->AttachToComponent(MainLids[RequestedFace],FAttachmentTransformRules::KeepRelativeTransform)) return;
+        MainEyeFace=RequestedFace;
     }
     const double Target=MainEyeFace==RequestedFace ? RequestedOpening : 0.;
     if (Target==MainEyeOpening)
@@ -314,7 +399,7 @@ void UBeholderEyeControl::AdvanceMainEye(double Now,double Dt)
     LookAround(Dt);
     const bool Closed=MainEyeOpening==0.;
     if (Closed) ClosedAt=Now;
-    ShapeLid(MainEyeMesh,MainEyeOpening,WasClosed!=Closed);
+    ShapeLid(MainLids[MainEyeFace],MainEyeOpening,WasClosed!=Closed);
 }
 
 bool UBeholderEyeControl::MainEyeCone(FVector& Origin,FVector& Axis) const
@@ -327,11 +412,11 @@ bool UBeholderEyeControl::MainEyeCone(FVector& Origin,FVector& Axis) const
 
 void UBeholderEyeControl::EndPlay(const EEndPlayReason::Type Reason)
 {
-    auto* Shell=GaitBindings::ObjectField<UStaticMeshComponent>(GetOwner(),"Shell");
-    if (Shell && SocketSkin && Shell->GetMaterial(0)==SocketSkin) Shell->SetMaterial(0,OriginalSkin);
     if (IsValid(Globe)) Globe->DestroyComponent();
     Globe=nullptr;
-    if (IsValid(MainEyeMesh)) MainEyeMesh->DestroyComponent();
-    MainEyeMesh=nullptr;
+    if (MainEyeOpening>0. && IsValid(MainLids[MainEyeFace]) && MainLids[MainEyeFace]->IsRegistered())
+        ShapeLid(MainLids[MainEyeFace],0.,true);
+    MainEyeOpening=0.;
+    for (auto& Lid:MainLids) Lid=nullptr;
     Super::EndPlay(Reason);
 }

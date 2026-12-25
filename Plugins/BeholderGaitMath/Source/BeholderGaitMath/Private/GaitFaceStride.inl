@@ -365,12 +365,12 @@ bool FPlan::ChangePair(int K,const FAnchor& A,int L,const FAnchor& B,FVector Car
 
 // A lift that succeeds locally may strand a later tripod. Roll back both
 // sampled poses and landing guards when trying the next order.
-bool FPlan::WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector Beat)
+bool FPlan::WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector Beat,TFunctionRef<bool()> Accept)
 {
     int Budget=24;
     auto Walk=[&](auto&& Self,int Pending)->bool
     {
-        if (!Pending) return true;
+        if (!Pending) return Accept();
         for (int K:Order)
         {
             if (!(Pending&(1<<K))) continue;
@@ -412,6 +412,7 @@ bool FPlan::CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector 
         else Back|=1<<K;
     }
     const int Holds[]={Front,Back,INDEX_NONE};
+    const bool Unassisted=IsTelekinesisSuppressed(Host.Get());
     for (int Hold:Holds)
     {
         if (Hold!=INDEX_NONE && FMath::CountBits(uint32(Hold))!=2) continue;
@@ -436,16 +437,16 @@ bool FPlan::CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector 
             }
         }
         if (!Fits || !Balance(Pose,Next,-1)) continue;
+        auto Complete=[&](){return !Unassisted || (TrialDynamics() && ClearBeat(1));};
         if (Lift.IsEmpty())
         {
             // Only the clearance changes, or a reversal has returned
             // the shell to the held footprint. No release is necessary.
             FaceStride::FPlanner Planner(*this);
-            Fits=Planner.Beat(-1,FAnchor(),Next,Start.Body.GetRotation());
+            Fits=Planner.Beat(-1,FAnchor(),Next,Start.Body.GetRotation()) && Complete();
         }
-        else Fits=WalkTransfers(Lift,Pose,Travel/double(Lift.Num()));
-        FSweepBatch Batch;
-        for (int J=1;Fits && J<Route.Num();++J) Fits=Clear(Route[J-1],Route[J],Batch,true);
+        else Fits=WalkTransfers(Lift,Pose,Travel/double(Lift.Num()),Complete);
+        if (Fits && !Unassisted) Fits=ClearBeat(1);
         if (Fits)
         {
             for (int K:Order) Route.Last().Foot(K).Lag=Pose.Foot(K).Lag;
@@ -461,7 +462,7 @@ bool FPlan::CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector 
 
 // Rank complete support sets, then try the actual load transfers. The
 // projection of the sockets supplies the lanes, not a table of partner IDs.
-bool FPlan::SelectSupports(FVector Travel,bool Finish)
+bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
 {
     const auto Start=Route[0];
     if (Start.Count()!=8 || Travel.IsNearlyZero() || Target->ActorHasTag("BeholderReserve")) return false;
@@ -503,8 +504,8 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
         FAnchor Site;
         auto Find=[&](double Offset,FAnchor& Hit)
         {
-            if (FarMask&(1<<K)) return BraceSite(Start,K,Travel+Dir*Offset,Dir,Hit,true);
-            const FVector At=Next+Lane[K]*134.+Dir*Offset;
+            if (FarMask&(1<<K)) return BraceSite(Start,K,Travel+Dir*Offset,Dir,Hit,true,Inset);
+            const FVector At=Next+Lane[K]*(134.-Inset)+Dir*Offset;
             return Probe(At,At-Up*200.,Hit) && (Hit.Normal|Up)>=.97 &&
                 Plant(Start.Foot(K),Hit,12.);
         };
@@ -571,8 +572,29 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
     }
     const auto OriginalEnd=End;
     ChangingFeet=true;
+    const bool Unassisted=IsTelekinesisSuppressed(Host.Get());
+    int Rejected=0;
+    constexpr int MaxLoadTrials=8;
+    // На потолке удержание заднего ряда может оставить все четыре кисти
+    // нагруженными, но лишить корпус возможности снять хотя бы одну из них.
+    // Перед выходом из окна проверяем, что есть следующий отрыв из покоя.
+    auto CanLeave=[&]()
+    {
+        auto Held=Route.Last();
+        GaitDynamics::FForces Forces;
+        const GaitDynamics::FWrench Weight{FVector::UpVector*GaitDynamics::Weight};
+        for (int K=0;K<Held.Count();++K)
+        {
+            if (Held.Repeated(K) || !Held.Loaded(K)) continue;
+            Held.Swing=K;
+            if (Resolve(Held,nullptr,Weight,Forces)) return true;
+            Held.Swing=INDEX_NONE;
+        }
+        return false;
+    };
     auto Try=[&](int Mask,bool Late,int Reserve,int Hold,double Carry)
     {
+        if (Rejected>=MaxLoadTrials) return false;
         TArray<int> Add,Keep,Remove;
         for (int K=0;K<8;++K)
         {
@@ -631,24 +653,40 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
             FaceStride::FPlanner Planner(*this);
             if (!Planner.Beat(-1,FAnchor(),Next,Start.Body.GetRotation())) return false;
         }
-        else if (!Keep.IsEmpty())
+        // На одном и том же наборе зацепов порядок переноса определяет,
+        // какая лапа примет вес на предельном вылете. Проверяем весь такт
+        // вместе со снятием страховки, пока ещё можно вернуться в поиск.
+        auto Complete=[&]()
+        {
+            if (Rejected>=MaxLoadTrials) return false;
+            auto Pending=Remove;
+            if (Late && !Exchange(Pending,false)) return false;
+            if (!Center(Route.Last()).Equals(Next,.001)) return false;
+            if (Mask==15)
+            {
+                auto Ground=Route.Last();
+                Ground.Upper.Reset();
+                if (!Balance(Ground,Next,-1)) return false;
+            }
+            if (Unassisted)
+            {
+                if (Mask==FarMask && !Finish && !CanLeave()) return false;
+                if (!TrialDynamics()) { ++Rejected; return false; }
+            }
+            if (!ClearBeat(1)) return false;
+            End=Route.Last().Body;
+            if (Rejected)
+                UE_LOG(LogTemp,Display,TEXT("Grip retry at %s refused %d set %02x late %d carry %.2f inset %.1f"),
+                    *Center(Start).ToString(),Rejected,Mask,Late,Carry,Inset);
+            return true;
+        };
+        if (!Keep.IsEmpty())
         {
             const FVector Beat=(Travel-Advance*Changes)/double(Keep.Num());
-            if (!WalkTransfers(Keep,Pose,Beat)) return false;
+            if (Unassisted) return WalkTransfers(Keep,Pose,Beat,Complete);
+            if (!WalkTransfers(Keep,Pose,Beat,[]{return true;})) return false;
         }
-        if (Late && !Exchange(Remove,false)) return false;
-        if (!Center(Route.Last()).Equals(Next,.001)) return false;
-        if (Mask==15)
-        {
-            auto Ground=Route.Last();
-            Ground.Upper.Reset();
-            if (!Balance(Ground,Next,-1)) return false;
-        }
-        FSweepBatch Batch;
-        for (int J=1;J<Route.Num();++J)
-            if (!Clear(Route[J-1],Route[J],Batch,true)) return false;
-        End=Route.Last().Body;
-        return true;
+        return Complete();
     };
     // Try to leave half the footprint fixed. On one face these are
     // the leading/trailing rows in the current travel frame.
@@ -702,6 +740,9 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish)
     }
     End=OriginalEnd;
     ChangingFeet=false;
+    if (Rejected)
+        UE_LOG(LogTemp,Display,TEXT("Grip retry exhausted at %s refused %d active %02x span %.2f inset %.1f"),
+            *Center(Start).ToString(),Rejected,Active,Travel.Size(),Inset);
     return false;
 }
 

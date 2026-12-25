@@ -524,6 +524,7 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     }
     for (const auto& Limb:Batch)
         if (!Limb.Changes.IsEmpty() && !Limb.Commit(true)) return false;
+    const FVector Before=Body->GetActorLocation();
     if (!Body->SetActorTransform(Transform,false,nullptr,ETeleportType::None)) return false;
     // SceneComponent converts the quaternion back to an Euler rotator when
     // storing relative transforms. Use its exact setter at a pitch pole and
@@ -538,7 +539,20 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         }
         return C->GetRelativeRotation().Quaternion().Equals(Q,1.e-7);
     };
-    if (Body->GetAttachParentActor() || !Exact(Body->GetRootComponent(),Transform.GetRotation())) return false;
+    auto* Root=Body->GetRootComponent();
+    if (Body->GetAttachParentActor() || !Exact(Root,Transform.GetRotation())) return false;
+    // В начале плавного подъёма смещение может быть меньше допуска
+    // InternalSetWorldLocationAndRotation, но больше допуска сверки позы.
+    // Уточняем только пропущенный сдвиг пустого корня. UE передаёт
+    // дочерним компонентам обновление без флага SkipPhysicsUpdate.
+    const FVector Target=Transform.GetLocation();
+    if (!Before.Equals(Target,1.e-6) && Before.Equals(Target,UE_KINDA_SMALL_NUMBER) &&
+        Root->GetComponentLocation()==Before && Root->GetClass()==USceneComponent::StaticClass() &&
+        !Root->GetAttachParent() && Root->IsRegistered() && Root->Mobility==EComponentMobility::Movable)
+    {
+        Root->SetWorldLocationAndRotationNoPhysics(Target,Root->GetRelativeRotation());
+        if (!Root->IsDeferringMovementUpdates()) Root->UpdateOverlaps();
+    }
     for (int I=0; I<8; ++I)
     {
         if (Points[I][40]==Points[I][39])

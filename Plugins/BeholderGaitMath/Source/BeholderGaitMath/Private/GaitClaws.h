@@ -4,6 +4,13 @@
 
 namespace GaitClaws
 {
+// У почти закрытого века три точки обода перестают задавать плоскость
+// с точностью материала. У свободной кисти закрываем их до проверки пути.
+inline FVector FreeAngles(FVector Angles)
+{
+    return Angles.GetMax()<.08 ? FVector::ZeroVector : Angles;
+}
+
 inline FQuat Orbit(int I,double Degrees)
 {
     static const FVector Axis[]={

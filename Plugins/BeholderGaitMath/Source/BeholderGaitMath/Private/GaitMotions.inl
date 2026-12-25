@@ -21,11 +21,27 @@ struct FMotionOrder
     };
     TArray<FGoal> Goals;
     FBeholderMotionGoal Target;
+    // Для желания с обязательной опорой исполнитель может строить
+    // несколько окон рельефа. Окно не меняет номер и срок желания.
+    TWeakObjectPtr<AActor> Navigator;
+    TOptional<FBeholderMotionGoal> Preview;
+    FVector Normal=FVector::ZeroVector;
     int Selected=INDEX_NONE;
     double Started=0.,Scheduled=0.;
     FName Method;
     bool Reached=false,Continue=false,Reconsider=false,Recovering=false;
 };
+
+static const FBeholderMotionGoal* SurfaceTarget(const FPlan& P,bool Preview)
+{
+    const auto* State=Conditions.Find(P.Host);
+    const auto* Order=State ? State->Order.Get() : nullptr;
+    if (!Order || !Order->Navigator.IsValid() || Order->Navigator!=P.Owner) return nullptr;
+    return Preview ? Order->Preview.GetPtrOrNull() : &Order->Target;
+}
+
+static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TSharedPtr<FPlan>& Old,
+    UBeholderCombatDummy* Dummy,TSharedPtr<FPlan>& Plan,FVector TerminalNormal);
 
 namespace Motion
 {
@@ -48,6 +64,8 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
     Plan->Directed=true;
     Plan->Dynamics=Source.Dynamics;
     Plan->Credit=Source.Directed ? Source.Credit : 0.;
+    // Навигатор мог уже израсходовать этот кадр до перехода к восстановлению.
+    if (!Source.Directed && Source.Running) Plan->LastTime=Source.LastTime;
     Plan->Assist=!S.Upper.IsEmpty();
     Plan->Owner=Source.Host;
     Plan->Serial=Source.Serial;
@@ -153,13 +171,110 @@ static void Begin(FPlan& P)
     P.RatesOfBody.Add({P.Dynamics.Velocity,P.Dynamics.Omega});
 }
 
-// У почти закрытого века три точки обода перестают задавать плоскость
-// с точностью материала. Планируем точное закрытие ещё до проверки
-// траектории. При повторном складывании исходный угол уже может быть мал.
-static FVector FreeAngles(FVector Angles)
+// После отключения поля растяжение первого интервала при ненулевой
+// входной скорости иногда требует сначала проехать мимо его конца, а
+// затем вернуться. Такую петлю нельзя считать замедленным шагом.
+static bool ResumeWithoutField(FPlan& P)
 {
-    return Angles.GetMax()<.08 ? FVector::ZeroVector : Angles;
+    const auto& A=P.Route[P.Cursor];
+    if (!P.Flow || P.Directed || P.Prescribed || P.Spatial || P.Assist || P.Vault || P.MovingDeck ||
+        P.Opening || P.Pivoting || P.Checked+1!=P.Route.Num() || P.Cursor>=P.TravelEnd() ||
+        A.Swing<0 || A.Arrest || A.Falling || Holds(A)!=3 || P.Dynamics.Velocity.IsNearlyZero())
+        return P.PrepareDynamics(P.Checked);
+
+    const auto& Start=P.Dynamics;
+    const auto& Next=P.Route[P.Cursor+1];
+    if (P.PrepareDynamics(P.Checked,true))
+    {
+        const auto Mid=Midpoint(Start,P.Center(Next),Next.Body.GetRotation(),P.RatesOfBody[P.Cursor+1],Next.Seconds);
+        if ((Mid.Linear|Start.Velocity)>=0. && (P.RatesOfBody[P.Cursor+1].Linear|Start.Velocity)>=0.) return true;
+    }
+
+    // Оставить кистям проверенные траектории и те же места посадки.
+    // При необходимости раньше вернуть четвёртую опору, чтобы она
+    // участвовала в торможении только ПОСЛЕ фактического касания.
+    const auto& Last=P.Route.Last();
+    const FVector Delta=P.Center(Last)-Start.Center;
+    const double Speed=Start.Velocity.Size();
+    if (Holds(Last)!=4 || (Delta|Start.Velocity)<.95*Delta.Size()*Speed ||
+        Delta.IsNearlyZero() || Delta.Size()>Speed) return false;
+    const int Travel=P.TravelEnd()-P.Cursor;
+    auto Trial=P.Continuation(A);
+    auto Brake=[&](const FState& End,double Scale)
+    {
+        // При T=2s/v замедление вдоль прямой постоянно. При меньшем
+        // времени пик торможения смещается к концу, на четыре лапы.
+        const double T=Scale*(End.Center-Start.Center).Size()/Speed;
+        const FArc Arc{Start,End,T};
+        for (double Contact:{.7,.5,.35,.25})
+        {
+            Begin(*Trial);
+            const int Finish=FMath::Max(P.Checked-P.TravelEnd(),FMath::CeilToInt(120.*T*(1.-Contact)));
+            for (int J=1;J<=Travel+Finish;++J)
+            {
+                const bool Moving=J<=Travel;
+                const auto& Base=Moving ? P.Route[P.Cursor+J] : Last;
+                const double U=Moving ? Contact*J/Travel : Contact+(1.-Contact)*(J-Travel)/Finish;
+                const auto State=Arc.At(U);
+                auto& S=Trial->Route.Add_GetRef(Base);
+                Trial->Orient(S,State.Orientation,State.Center);
+                S.Seconds=T*(Moving ? Contact/Travel : (1.-Contact)/Finish);
+                S.ExitVelocity=State.Velocity;
+                S.Acceleration=(State.Velocity-Trial->RatesOfBody.Last().Linear)/S.Seconds;
+                Trial->RatesOfBody.Add({State.Velocity,State.Omega});
+                if (!Arrest::Fit(*Trial,Base,S))
+                {
+                    Trial->Route.Pop(EAllowShrinking::No);
+                    break;
+                }
+            }
+            const int Count=Travel+Finish;
+            if (Trial->Route.Num()!=Count+1 || !Trial->PrepareDynamics(Count,true) ||
+                Trial->Intercept(0.,T)) continue;
+            FSweepBatch Batch;
+            int J=1;
+            while (J<=Count && Trial->Clear(Trial->Route[J-1],Trial->Route[J],Batch,true)) ++J;
+            if (J<=Count) continue;
+            P.Route.SetNum(P.Cursor+1,EAllowShrinking::No);
+            P.RatesOfBody.SetNum(P.Cursor+1,EAllowShrinking::No);
+            for (int I=1;I<=Count;++I)
+            {
+                P.Route.Add(MoveTemp(Trial->Route[I]));
+                P.RatesOfBody.Add(Trial->RatesOfBody[I]);
+            }
+            P.Prescribed=true;
+            P.End=P.Route.Last().Body;
+            P.Handoff=INDEX_NONE;
+            P.TimedThrough=P.Checked=P.Cursor+Count;
+            return true;
+        }
+        return false;
+    };
+    FState End{P.Center(Last),FVector::ZeroVector,FVector::ZeroVector,Last.Body.GetRotation()};
+    for (double Scale:{2.,1.8,1.65,1.5}) if (Brake(End,Scale)) return true;
+
+    // На сквозном ходу тормозной путь может оказаться длиннее остатка
+    // цикла. На прямой разрешаем корпусу пройти дальше над теми же четырьмя
+    // зацепами. Сами кисти и цель не сдвигаются. Проверяем весь выбег.
+    if (P.Handoff<0 || P.FinalSpeed || P.StrideTimes.IsEmpty() || !P.Waypoints.IsEmpty() ||
+        !P.Traffic->Moving.IsEmpty() || FMath::Abs(Delta.Z)>1.) return false;
+    const auto Axis=Delta.GetSafeNormal2D();
+    const auto ToGoal=P.Intent.GetLocation()-P.Center(Last);
+    const double Room=FMath::Min(20.,(ToGoal|Axis)-Scalar(P.Owner.Get(),"AttackRange"));
+    if (Room<=0. || (Axis|ToGoal.GetSafeNormal2D())<.999) return false;
+    double Extra=0.;
+    for (double Decel:{360.,260.,180.})
+    {
+        const double Distance=FMath::Min(Room,Speed*Speed/(2.*Decel)-Delta.Size2D());
+        if (Distance<=Extra) continue;
+        Extra=Distance;
+        End.Center=P.Center(Last)+Axis*Extra;
+        if (Brake(End,2.)) return true;
+    }
+    return false;
 }
+
+using GaitClaws::FreeAngles;
 
 // Пока кисть держит опору, её мировая система неподвижна. После
 // разгрузки сначала выводим когти по нормали, затем складываем секции.
@@ -458,6 +573,20 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
         Goal.Seconds=FMath::Max(.05,Goal.Seconds-Elapsed);
         const FVector Delta=Goal.Center-Source.Dynamics.Center;
         const bool Ground=Holds(Source.Route[Source.Cursor])>=3;
+        if (auto* Nav=Order.Navigator.Get())
+        {
+            auto* Marker=ObjectField<AActor>(Nav,"CommandGoal");
+            if (!Ground || !Marker) continue;
+            TSharedPtr<FPlan> Path;
+            if (PlanSurface(Nav,Source.Host.Get(),Marker,Plans.FindRef(Source.Host),nullptr,Path,Order.Normal)!=1)
+                continue;
+            Order.Selected=Item.Index;
+            Order.Method=Path->EdgePass || Path->Spatial ? "Climb" : Path->Assist ? "Brace" :
+                Path->Vault ? "Terrain" : "Walk";
+            Order.Scheduled=FMath::Max(Order.Scheduled,Elapsed+Duration(*Path));
+            Result=MoveTemp(Path);
+            return true;
+        }
         const bool Precise=FMath::Abs(Delta.Z)>.01 || !Goal.AngularVelocity.IsZero() || !Goal.Velocity.IsZero();
         auto Try=[&](FName Method)
         {
@@ -762,7 +891,7 @@ void TickMotions(UWorld* World,double Seconds)
                 Order=Conditions.FindChecked(Body).Order;
             }
         }
-        if (Order->Reached || Plan->AirBlocked) continue;
+        if (Order->Reached || Plan->AirBlocked || Plan->LastTime==World->GetTimeSeconds()) continue;
         if (!Motion::Run(Body,*Plan,*Order,Seconds) && !Motion::Recover(Body,*Plan)) Plan->Stop(Body,-2);
     }
 }

@@ -17,7 +17,7 @@
 |---|---|---|
 | Корпус, лапы, когти | [Свойства](../boss.md#свойства) | [Цепочка точек](BeholderPointChainLeg.md) · [Наведение Leg7](BeholderLeg7MotionAlgorithm.md) · [Крепление когтей](Lapa5RimIntegration.md) |
 | Движение | [Физика и манёвры](../movmetnt.md) | [Исполнитель UE 5.9](BeholderDynamics.md) · [Управление стендами](BeholderWaypoints.md#play-controls) |
-| Глаза и бой | [Бой и восприятие](../boss_fight.md) | [Работа глаз](BeholderEyes.md) · [Ближний бой](BeholderWaypoints.md#melee-demo-ue-59) |
+| Глаза и бой | [Бой и восприятие](../boss_fight.md) | [Зрение и память DetectSys](DetectSys.md) · [Работа глаз](BeholderEyes.md) · [Ближний бой](BeholderWaypoints.md#melee-demo-ue-59) |
 | Повреждения | [Нейтрализация и регенерация](../boss_fight.md#10-повреждения-нейтрализация-и-регенерация) | [Роли лап](BeholderLegOwnershipContract.md) · [Переходы при уроне](BeholderDamageTransitionPolicy.md) · [Числовая проверка](BeholderDamageNumericVerification.md) |
 
 Отчёт об отдельной сборке фиксирует результат только в указанных условиях. Действующие игровые требования открываются из [основной концепции](../main.md).

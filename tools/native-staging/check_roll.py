@@ -75,10 +75,13 @@ def check_sight(now, rotating):
             assert not control.set_main_eye(4, 1.)
             control.set_antimagic(True, body.get_actor_location(), u.Vector(1, 0, 0))
             assert not control.is_antimagic_active()
-            lid, = [p for p in body.get_components_by_class(u.ProceduralMeshComponent)
-                    if p.component_has_tag('BeholderMainEye')]
-            vertices = u.ProceduralMeshLibrary.get_section_from_procedural_mesh(lid, 0)[0]
-            assert len(vertices) == 2721 and vertices[0].x > .996
+            lids = body.get_components_by_class(u.BeholderMainLid)
+            assert len(lids) == 6
+            for lid in lids:
+                assert lid.is_visible() and not lid.hidden_in_game and lid.is_mesh_section_visible(0)
+                vertices = u.ProceduralMeshLibrary.get_section_from_procedural_mesh(lid, 0)[0]
+                assert len(vertices) == 2721 and vertices[0].x > .996
+            report['closedLids'] = len(lids)
         report['guarded'] += 1
         active = []
         for i in range(8):
@@ -94,6 +97,13 @@ def check_sight(now, rotating):
                     report['screenSeen'] = eye.last_seen.to_tuple()
             active.append(i)
         assert active
+        if hasattr(u, 'DetectSightComponent'):
+            detector = body.get_component_by_class(u.DetectSightComponent)
+            apertures = [detector.read_view(i).half_angle for i in range(8)]
+            assert all(0. <= angle <= 45.*.85+.001 for angle in apertures)
+            slots = [i for i, angle in enumerate(apertures) if angle > 0.]
+            assert slots, (now, active)
+            report['sightSlots'] = sorted(set(report.get('sightSlots', [])).union(slots))
         report['rows'][-1].append(active)
         report['observers'] = sorted(set(active).union(report['observers']))
     if not rotating and report['guarded'] and aperture > 0.:
@@ -368,6 +378,8 @@ def tick(dt):
             assert report['maxSkid'] > 1.
         assert report['closing'] and report['opening'] and 'finalFace' in report
         assert report['observers'] == list(range(8))
+        if hasattr(u, 'DetectSightComponent'):
+            assert report['sightSlots'] == list(range(8))
         if case == 'screen':
             assert report['detections'] and abs(report['screenSeen'][0]-6155) < .1
         if rendered:

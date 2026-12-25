@@ -18,6 +18,7 @@ struct FTransfer
     int Foot=-1,Site=-1;
     FVector Center=FVector::ZeroVector;
     double Pitch=0.,Yaw=0.;
+    uint64 Transition=0;
 };
 
 // Find a common section of the unloaded tripod and both loaded quadrangles.
@@ -92,7 +93,7 @@ inline double Corridor(const FSite* const Feet[4],const FSite& To,int K,double F
 // Each move advances one cursor through measured patches. A patch can
 // be reused after a different foot leaves it, but never double-booked.
 inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],double Reach,
-    TArray<FTransfer>& Path,double SwingSpeed)
+    TArray<FTransfer>& Path,double SwingSpeed,TConstArrayView<uint64> Rejected={})
 {
     struct FNode
     {
@@ -177,6 +178,10 @@ inline bool Search(const TArray<FSite>& Sites,int Last,const FVector Roots[4],do
                     uint64 Key=K;
                     double Progress=0.;
                     for (int M:Next.Index) { Key=(Key<<8)|M; Progress+=Sites[M].P.X; }
+                    // Ключ отказа включает и прежнюю точку переносимой лапы.
+                    // Та же посадка с другой тройкой опор остаётся доступной.
+                    Next.Move.Transition=(Key<<8)|Prev.Index[K];
+                    if (Rejected.Contains(Next.Move.Transition)) continue;
                     Next.Score=Next.Cost+.6*Next.Seconds-.071*Progress;
                     if (int* Existing=Seen.Find(Key))
                     {

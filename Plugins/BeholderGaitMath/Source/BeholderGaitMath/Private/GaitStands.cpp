@@ -15,6 +15,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
+#include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpectatorPawn.h"
 #include "HAL/IConsoleManager.h"
@@ -42,6 +43,13 @@ constexpr double Block=5300., Sheet=6100., Bank=6800., Join=9600.;
 enum class EPart { Speed, Steps, Up, Down, Gate, ApproachGap, Bridge, ApproachTile, Recovery,
     ApproachBlock, Side, Under, BackSide, BackTop, ApproachSheet, Flip, ReturnTop,
     ApproachBank, Pull, Summit, Lower, Exit, Link, Road };
+
+struct FWish
+{
+    EPart Part;
+    FBeholderMotionGoal Goal;
+    const TCHAR* Name;
+};
 }
 enum class EPhase { Setup, Deploy, Run, Return, Done, Fault, Loading, UnderSheet, ToRim };
 struct FStand
@@ -53,11 +61,16 @@ struct FStand
     TWeakObjectPtr<ULevelStreamingDynamic> Course;
     TWeakObjectPtr<AActor> RoadFinish,Gate,Canopy;
     Trail::EPart Part=Trail::EPart::Speed;
+    TArray<Trail::FWish> Wishes;
+    int Wish=0,Retries=0;
+    double RetryAt=0.;
     double GateTime=0.,RoadEdge=0.;
     TWeakObjectPtr<AActor> PendingDemo;
     TWeakObjectPtr<ASpectatorPawn> FreeView;
     FTransform OriginalView;
     FRotator OriginalControl;
+    TOptional<FVector> LastFocus;
+    FVector CameraLead=FVector::ZeroVector,CameraFocus=FVector::ZeroVector;
     TArray<TWeakObjectPtr<AActor>> Actors;
     bool Dropped=false;
     double Seconds=0.,FPS=0.;
@@ -67,8 +80,12 @@ struct FStand
     void UnloadCourse();
     bool Start(UWorld* W,APlayerController* PC,AActor* Demo);
     bool Request();
-    bool ContinueTrail();
+    bool BuildTrail();
+    bool StartWish();
+    bool ContinueTrail(float Dt);
+    void DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const;
     bool Update(APlayerController* PC,float Dt);
+    void FollowBody(APlayerController* PC,double Dt);
     void Close(APlayerController* PC);
 };
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
@@ -398,58 +415,115 @@ bool FStand::Request()
     return true;
 }
 
-bool FStand::ContinueTrail()
+bool FStand::BuildTrail()
 {
     using namespace Trail;
-    if (!Flag(Body.Get(),"StanceValid") || !RoadFinish.IsValid()) return false;
-    // Retarget only after the previous navigator command has ended. Its
-    // checked stance and the actual limb chains seed the next command.
-    auto To=[&](EPart Next,double X,double Z=0.,FName Tag=NAME_None,double Y=0.)
+    if (!RoadFinish.IsValid() || !Wishes.IsEmpty()) return false;
+    FVector Previous=Origin;
+    // Здесь заданы состояния корпуса, а не нормали поверхностей. Например,
+    // на потолке корпус стоит прямо, а на боковой грани блока перевёрнут.
+    auto Add=[&](EPart Section,FVector Offset,const TCHAR* Name,double Through=0.)
     {
-        Part=Next;
-        Goal->Tags.Reset();
-        if (!Tag.IsNone()) Goal->Tags.Add(Tag);
-        const bool Invert=Next==EPart::Up || Next==EPart::Under || Next==EPart::Flip;
-        const bool Sideways=Next==EPart::Side || Next==EPart::BackSide;
-        const FRotator Facing=Invert ? FRotator(180,0,0) : Sideways ? FRotator(0,0,90) : FRotator::ZeroRotator;
-        if (!Goal->SetActorLocationAndRotation(Origin+FVector(X,Y,Z),Facing)) return false;
-        return Request();
+        FBeholderMotionGoal G;
+        G.Center=Origin+Offset;
+        if (Section==EPart::Side || Section==EPart::BackSide) G.Orientation.Roll=180.;
+        G.Velocity=FVector(Through,0,0);
+        G.AngularVelocity=FVector::ZeroVector;
+        G.Seconds=FMath::Max(.1,FVector::Distance(G.Center,Previous)/GaitDrive::Speeds[4]);
+        G.Stealth=true;
+        Wishes.Add({Section,G,Name});
+        Previous=G.Center;
     };
-    UE_LOG(LogTemp,Display,TEXT("Walk trail completed part %d at %s"),int(Part),*Body->GetActorLocation().ToString());
-    switch (Part)
+    Add(EPart::Speed,{Straight,0,0},TEXT("Прямая"),20.);
+    Add(EPart::Steps,{Wall,0,0},TEXT("За ступенями"));
+    Add(EPart::Up,{Wall-12.,0,80},TEXT("Потолок"));
+    Add(EPart::Down,{Wall,0,0},TEXT("Пол у ворот"));
+    Add(EPart::ApproachGap,{Gap,0,0},TEXT("Ближний берег"));
+    Add(EPart::Bridge,{Gap+BridgeExit,0,0},TEXT("Дальний берег"));
+    Add(EPart::ApproachTile,{Loss-300.,0,0},TEXT("Перед плиткой"));
+    Add(EPart::Recovery,{Loss+120.,0,0},TEXT("За плиткой"));
+    Add(EPart::ApproachBlock,{Block,0,0},TEXT("Верх блока"));
+    Add(EPart::Side,{Block,260,-260},TEXT("Бок блока"));
+    Add(EPart::Under,{Block,0,-520},TEXT("Под блоком"));
+    Add(EPart::BackSide,{Block,260,-260},TEXT("Обратно на бок"));
+    Add(EPart::BackTop,{Block,0,0},TEXT("Обратно наверх"));
+    Add(EPart::ApproachSheet,{Sheet,0,0},TEXT("Верх плиты"));
+    Add(EPart::Flip,{Sheet,0,-234},TEXT("Под плитой"));
+    Add(EPart::ReturnTop,{Sheet,0,0},TEXT("Снова над плитой"));
+    Add(EPart::ApproachBank,{Bank,0,0},TEXT("Перед уступами"));
+    Add(EPart::Pull,{Bank+310.,0,105},TEXT("Первый уступ"));
+    Add(EPart::Summit,{Bank+620.,0,180},TEXT("Вершина"));
+    Add(EPart::Lower,{Bank+930.,0,105},TEXT("Нижний уступ"));
+    Add(EPart::Exit,{Bank+1240.,0,0},TEXT("После спуска"));
+    Add(EPart::Link,{Join,0,0},TEXT("Начало дороги"),20.);
+    // Координаты на дороге относительно её входа. Указатель финиша
+    // стоит у пола: его XY определяют финиш, Z центра — на высоте ходьбы.
+    auto Finish=RoadFinish->GetActorLocation()-Origin;
+    if (Finish.X<=Join) return false;
+    Finish.Z=0.;
+    auto Road=[&](double X,const TCHAR* Name)
     {
-    case EPart::Speed:
-        return To(EPart::Steps,Wall);
-    case EPart::Steps: return To(EPart::Up,Wall-12.,80.,"BeholderSurface");
-    case EPart::Up: return To(EPart::Down,Wall,0.,"BeholderSurface");
-    case EPart::Down:
-        if (Body->GetActorUpVector().Z<.999 || Contacts!=12) return false;
-        Part=EPart::Gate;
-        return true;
-    case EPart::Gate: return To(EPart::ApproachGap,Gap);
-    case EPart::ApproachGap: return To(EPart::Bridge,Gap+BridgeExit,0.,"BeholderAssist");
-    case EPart::Bridge: return To(EPart::ApproachTile,Loss-300.);
-    case EPart::ApproachTile: return To(EPart::Recovery,Loss+120.);
-    case EPart::Recovery: return Dropped && To(EPart::ApproachBlock,Block);
-    case EPart::ApproachBlock: return To(EPart::Side,Block,-260.,"BeholderEdge",260.);
-    case EPart::Side: return To(EPart::Under,Block,-520.,"BeholderEdge");
-    case EPart::Under: return To(EPart::BackSide,Block,-260.,"BeholderEdge",260.);
-    case EPart::BackSide: return To(EPart::BackTop,Block,0.,"BeholderEdge");
-    case EPart::BackTop: return To(EPart::ApproachSheet,Sheet);
-    case EPart::ApproachSheet: return To(EPart::Flip,Sheet,-234.,"BeholderEdge");
-    case EPart::Flip: return To(EPart::ReturnTop,Sheet,0.,"BeholderEdge");
-    case EPart::ReturnTop: return To(EPart::ApproachBank,Bank);
-    case EPart::ApproachBank: return To(EPart::Pull,Bank+310.,105.,"BeholderEdge");
-    case EPart::Pull: return To(EPart::Summit,Bank+620.,180.,"BeholderEdge");
-    case EPart::Summit: return To(EPart::Lower,Bank+930.,105.,"BeholderEdge");
-    case EPart::Lower: return To(EPart::Exit,Bank+1240.,0.,"BeholderEdge");
-    case EPart::Exit: return To(EPart::Link,Join);
-    case EPart::Link:
-        Part=EPart::Road;
-        Goal=RoadFinish;
-        return Request();
-    default: return false;
+        if (Join+X<Finish.X-100.) Add(EPart::Road,{Join+X,0,0},Name,20.);
+    };
+    Road(1400.,TEXT("За первым подъёмом"));
+    Road(3040.,TEXT("После низкого прохода"));
+    Road(4110.,TEXT("За обходом стены"));
+    Road(11000.,TEXT("После склонов, сфер и труб"));
+    Add(EPart::Road,Finish,TEXT("Финиш дороги"));
+    return StartWish();
+}
+
+bool FStand::StartWish()
+{
+    if (!Wishes.IsValidIndex(Wish) || !RoadFinish.IsValid()) return false;
+    const auto& Current=Wishes[Wish];
+    Part=Current.Part;
+    const auto* Preview=Wishes.IsValidIndex(Wish+1) ? &Wishes[Wish+1].Goal : nullptr;
+    if (!Preview) Goal=RoadFinish;
+    RetryAt=0.;
+    return GaitSurface::RequestSurfaceMotion(Body.Get(),Nav.Get(),Goal.Get(),Current.Goal,Wish,Preview);
+}
+
+bool FStand::ContinueTrail(float Dt)
+{
+    using namespace Trail;
+    if (!RoadFinish.IsValid() || !Wishes.IsValidIndex(Wish) ||
+        FVector::Dist2D(RoadFinish->GetActorLocation(),Wishes.Last().Goal.Center)>.01) return false;
+    if (Part==EPart::Gate)
+    {
+        if (!Gate.IsValid() || !Canopy.IsValid() || Math::RefreshSurfaceStance(Body.Get())!=1) return false;
+        GateTime+=Dt;
+        const double Lift=500.*FMath::SmoothStep(0.,1.6,GateTime);
+        Gate->SetActorLocation(Origin+FVector(Wall+136.,0,40.+Lift));
+        Canopy->SetActorLocation(Origin+FVector(Wall,0,217.+Lift));
+        return GateTime<1.8 || StartWish();
     }
+    if (RetryAt>0.) return Seconds<RetryAt || StartWish();
+    const auto Result=GaitSurface::AdvanceSurfaceMotion(Body.Get(),Nav.Get(),Goal.Get());
+    if (Result==GaitSurface::EProgress::Moving) return true;
+    if (Result==GaitSurface::EProgress::Failed) return false;
+    if (Result==GaitSurface::EProgress::Retry)
+    {
+        if (Retries>=3) return false;
+        RetryAt=Seconds+.25*(1<<Retries);
+        UE_LOG(LogTemp,Display,TEXT("Wish %d retry %d at %s"),Wish+1,Retries+1,*Body->GetActorLocation().ToString());
+        ++Retries;
+        return true;
+    }
+    if (Part==EPart::Recovery && !Dropped) return false;
+    UE_LOG(LogTemp,Display,TEXT("Wish %d/%d reached at %s"),Wish+1,Wishes.Num(),*Body->GetActorLocation().ToString());
+    if (Wish+1==Wishes.Num())
+    {
+        Phase=EPhase::Done;
+        Body->Tags.Add("StandComplete");
+        UE_LOG(LogTemp,Display,TEXT("Stand %d finished in %.2f s"),Number,Seconds);
+        return true;
+    }
+    ++Wish;
+    Retries=0;
+    if (Part!=EPart::Down) return StartWish();
+    Part=EPart::Gate;
+    return Contacts==12;
 }
 
 bool FStand::Update(APlayerController* PC,float Dt)
@@ -470,8 +544,107 @@ bool FStand::Update(APlayerController* PC,float Dt)
     Seconds+=Dt;
     FPS=FMath::Lerp(FPS,1./Dt,FMath::Min(1.,double(Dt)*4.));
     const auto Focus=Body->GetActorLocation();
-    if (Key.IsValid()) Key->SetActorLocation(Focus+FVector(-140,-260,48));
-    if (Fill.IsValid()) Fill->SetActorLocation(Focus+FVector(160,155,35));
+    if (Phase==EPhase::Done) return true;
+    if (Phase==EPhase::Setup)
+    {
+        if (Seconds<.6) return true;
+        Phase=EPhase::Deploy;
+    }
+    if (Phase==EPhase::Deploy)
+    {
+        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get());
+        if (State<=0) return State==0;
+        if (Number!=10)
+        {
+            Phase=EPhase::Run;
+            return Number==Walk ? BuildTrail() : Request();
+        }
+    }
+    TArray<int32> Slots;
+    TArray<FVector> Tips,Normals,Forces;
+    Math::ClawContacts(Body.Get(),Slots,Tips,Normals,Forces);
+    Contacts=Slots.Num();
+    if (Number>=Trip && Number<=Shove && !Dropped && Focus.X>Origin.X+.05 && Flag(Nav.Get(),"Active"))
+    {
+        const auto Swing=Math::SwingSlots(Body.Get());
+        if (Number==Shove && Contacts==9)
+            Dropped=Math::PushGaitBody(Body.Get(),FVector(0,45,0));
+        else if ((Number==Trip && Contacts==9 && Swing.Contains(0) && Slots.Contains(2)) ||
+            ((Number==Split || Number==Drop) && Contacts==12 && Swing.IsEmpty()))
+        {
+            if (!Tile.IsValid()) return false;
+            Tile->SetActorEnableCollision(false);
+            Tile->SetActorLocation(Tile->GetActorLocation()-FVector(0,0,300));
+            Dropped=true;
+        }
+        if (Dropped) Body->Tags.Add("StandDisturbed");
+    }
+    const bool LossTest=Number==Walk && Part==Trail::EPart::Recovery;
+    const double DropX=Origin.X+(LossTest ? Trail::Loss : 0.);
+    if ((Number==9 || LossTest) && !Dropped && Tile.IsValid() && Contacts>=12 && Focus.X>DropX+.5 &&
+        Tips.ContainsByPredicate([&](const FVector& Tip)
+        {
+            return Tip.X>DropX-180. && Tip.X<DropX-60. && Tip.Y<Origin.Y && Tip.Z<Origin.Z-100.;
+        }))
+    {
+        Tile->SetActorEnableCollision(false);
+        Tile->SetActorLocation(Tile->GetActorLocation()-FVector(0,0,220));
+        Dropped=true;
+    }
+    if (Number==Walk) return ContinueTrail(Dt);
+    if (Flag(Nav.Get(),"Active")) return true;
+    if ((Number==9 || (Number>=Trip && Number<=Shove)) && !Dropped) return false;
+    if (Number!=10 && IndexOf(Nav.Get(),"Result")!=2) return false;
+    if (Number==13 && (Phase==EPhase::Run || Phase==EPhase::UnderSheet))
+    {
+        // Exercise the new supporting face with ordinary surface orders.
+        // Keep the measured landing height, including on a thicker sheet.
+        Phase=Phase==EPhase::Run ? EPhase::UnderSheet : EPhase::ToRim;
+        Goal->Tags.Remove("BeholderEdge");
+        Goal->Tags.AddUnique("BeholderSurface");
+        FVector At=Goal->GetActorLocation();
+        At.X=Origin.X-(Phase==EPhase::UnderSheet ? 120. : 0.);
+        return Goal->SetActorLocation(At) && Request();
+    }
+    if ((Number==7 || (Number>Walk && Number<Trip)) && Phase!=EPhase::Return)
+    {
+        if (Number==13)
+        {
+            Goal->Tags.Remove("BeholderSurface");
+            Goal->Tags.AddUnique("BeholderEdge");
+        }
+        Phase=EPhase::Return;
+        Goal->SetActorLocationAndRotation(Origin,FQuat::Identity);
+        return Request();
+    }
+    Phase=EPhase::Done;
+    Body->Tags.Add("StandComplete");
+    UE_LOG(LogTemp,Display,TEXT("Stand %d finished in %.2f s"),Number,Seconds);
+    return true;
+}
+
+void FStand::FollowBody(APlayerController* PC,double Dt)
+{
+    const FVector Here=Body->GetActorLocation();
+    if (Key.IsValid()) Key->SetActorLocation(Here+FVector(-140,-260,48));
+    if (Fill.IsValid()) Fill->SetActorLocation(Here+FVector(160,155,35));
+    // Два последовательных фильтра с одинаковой постоянной времени.
+    // Точное решение для линейного перемещения между двумя замерами:
+    // задержка не зависит от FPS, в том числе при редких тиках редактора.
+    if (!LastFocus || FVector::DistSquared(Here,*LastFocus)>FMath::Square(400.))
+        CameraFocus=CameraLead=Here;
+    else
+    {
+        constexpr double Tau=.048;
+        const FVector Lag=(Here-*LastFocus)*(Tau/Dt);
+        const double T=Dt/Tau;
+        const double Keep=FMath::Exp(-T);
+        const FVector LeadError=CameraLead-*LastFocus+Lag;
+        CameraFocus=Here-2.*Lag+Keep*(CameraFocus-*LastFocus+2.*Lag+T*LeadError);
+        CameraLead=Here-Lag+Keep*LeadError;
+    }
+    LastFocus=Here;
+    const FVector Focus=CameraFocus;
     auto Offset=Number>=7 ? FVector(-140,-420,35) : FVector(-320,-470,199);
     // Look along the lip from the open side so the block cannot hide
     // the first grip or the rear feet folding under the shell.
@@ -515,95 +688,6 @@ bool FStand::Update(APlayerController* PC,float Dt)
         }
         else PC->SetViewTarget(Camera.Get());
     }
-    if (Phase==EPhase::Done) return true;
-    if (Phase==EPhase::Setup)
-    {
-        if (Seconds<.6) return true;
-        Phase=EPhase::Deploy;
-    }
-    if (Phase==EPhase::Deploy)
-    {
-        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get());
-        if (State<=0) return State==0;
-        if (Number!=10)
-        {
-            Phase=EPhase::Run;
-            return Request();
-        }
-    }
-    TArray<int32> Slots;
-    TArray<FVector> Tips,Normals,Forces;
-    Math::ClawContacts(Body.Get(),Slots,Tips,Normals,Forces);
-    Contacts=Slots.Num();
-    if (Number>=Trip && Number<=Shove && !Dropped && Focus.X>Origin.X+.05 && Flag(Nav.Get(),"Active"))
-    {
-        const auto Swing=Math::SwingSlots(Body.Get());
-        if (Number==Shove && Contacts==9)
-            Dropped=Math::PushGaitBody(Body.Get(),FVector(0,45,0));
-        else if ((Number==Trip && Contacts==9 && Swing.Contains(0) && Slots.Contains(2)) ||
-            ((Number==Split || Number==Drop) && Contacts==12 && Swing.IsEmpty()))
-        {
-            if (!Tile.IsValid()) return false;
-            Tile->SetActorEnableCollision(false);
-            Tile->SetActorLocation(Tile->GetActorLocation()-FVector(0,0,300));
-            Dropped=true;
-        }
-        if (Dropped) Body->Tags.Add("StandDisturbed");
-    }
-    const bool LossTest=Number==Walk && Part==Trail::EPart::Recovery;
-    const double DropX=Origin.X+(LossTest ? Trail::Loss : 0.);
-    if ((Number==9 || LossTest) && !Dropped && Tile.IsValid() && Contacts>=12 && Focus.X>DropX+.5 &&
-        Tips.ContainsByPredicate([&](const FVector& Tip)
-        {
-            return Tip.X>DropX-180. && Tip.X<DropX-60. && Tip.Y<Origin.Y && Tip.Z<Origin.Z-100.;
-        }))
-    {
-        Tile->SetActorEnableCollision(false);
-        Tile->SetActorLocation(Tile->GetActorLocation()-FVector(0,0,220));
-        Dropped=true;
-    }
-    if (Flag(Nav.Get(),"Active")) return true;
-    if ((Number==9 || (Number>=Trip && Number<=Shove)) && !Dropped) return false;
-    if (Number!=10 && IndexOf(Nav.Get(),"Result")!=2) return false;
-    if (Number==Walk && Part!=Trail::EPart::Road)
-    {
-        if (Part==Trail::EPart::Gate)
-        {
-            if (!Gate.IsValid() || !Canopy.IsValid() || Math::RefreshSurfaceStance(Body.Get())!=1) return false;
-            GateTime+=Dt;
-            const double Lift=500.*FMath::SmoothStep(0.,1.6,GateTime);
-            Gate->SetActorLocation(Origin+FVector(Trail::Wall+136.,0,40.+Lift));
-            Canopy->SetActorLocation(Origin+FVector(Trail::Wall,0,217.+Lift));
-            if (GateTime<1.8) return true;
-        }
-        return ContinueTrail();
-    }
-    if (Number==13 && (Phase==EPhase::Run || Phase==EPhase::UnderSheet))
-    {
-        // Exercise the new supporting face with ordinary surface orders.
-        // Keep the measured landing height, including on a thicker sheet.
-        Phase=Phase==EPhase::Run ? EPhase::UnderSheet : EPhase::ToRim;
-        Goal->Tags.Remove("BeholderEdge");
-        Goal->Tags.AddUnique("BeholderSurface");
-        FVector At=Goal->GetActorLocation();
-        At.X=Origin.X-(Phase==EPhase::UnderSheet ? 120. : 0.);
-        return Goal->SetActorLocation(At) && Request();
-    }
-    if ((Number==7 || (Number>Walk && Number<Trip)) && Phase!=EPhase::Return)
-    {
-        if (Number==13)
-        {
-            Goal->Tags.Remove("BeholderSurface");
-            Goal->Tags.AddUnique("BeholderEdge");
-        }
-        Phase=EPhase::Return;
-        Goal->SetActorLocationAndRotation(Origin,FQuat::Identity);
-        return Request();
-    }
-    Phase=EPhase::Done;
-    Body->Tags.Add("StandComplete");
-    UE_LOG(LogTemp,Display,TEXT("Stand %d finished in %.2f s"),Number,Seconds);
-    return true;
 }
 
 void FStand::Close(APlayerController* PC)
@@ -624,7 +708,10 @@ void FStand::Close(APlayerController* PC)
 
 static void Advance(FStand& Stand,APlayerController* PC,float Dt)
 {
-    if (Stand.Phase==EPhase::Fault || Dt<=0. || Stand.Update(PC,Dt)) return;
+    if (Stand.Phase==EPhase::Fault || Dt<=0.) return;
+    const bool Ok=Stand.Update(PC,Dt);
+    if (Stand.Body.IsValid() && Stand.Camera.IsValid()) Stand.FollowBody(PC,Dt);
+    if (Ok) return;
     UE_LOG(LogTemp,Warning,TEXT("Stand %d stopped phase %d at %.2f s"),Stand.Number,int(Stand.Phase),Stand.Seconds);
     if (Stand.Phase==EPhase::Loading) Stand.Close(PC);
     Stand.Phase=EPhase::Fault;
@@ -685,27 +772,89 @@ void Tick(UWorld* W,float Dt)
     }
     auto* S=Stands.Find(W);
     if (!S || S->Phase==EPhase::Fault) return;
-    if (S->Number!=10)
+    if (S->Number!=10 && (S->Number!=Walk || !S->Body.IsValid()))
     {
         Advance(*S,PC,Dt);
         return;
     }
-    // This hook runs after PostUpdateWork. Publish R in the next timer
-    // phase, before the head rigs, so moving mounts and digit bones show
-    // the same checked pose. A replaced stand cannot inherit the callback.
+    // Для R и T опубликовать позу и сопровождение до обновления камеры
+    // и ригов в этом же игровом кадре. Таймер принадлежит ровно одному телу.
     W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(PC,[PC,Expected=S->Body]()
     {
         auto* World=PC->GetWorld();
         if (!World || World->bIsTearingDown || World->GetFirstPlayerController()!=PC) return;
+        if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) return;
         auto* Active=Stands.Find(World);
-        if (Active && Active->Number==10 && Active->Body==Expected)
+        if (Active && (Active->Number==10 || Active->Number==Walk) && Expected.IsValid() && Active->Body==Expected)
             Advance(*Active,PC,World->GetDeltaSeconds());
     }));
 }
 
-void Draw(UWorld* W,UCanvas* Canvas)
+void FStand::DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const
 {
-    const auto* S=Stands.Find(W);
+    // OnHUDPostRender передаёт DebugCanvas. Проецируем и рисуем через
+    // игровой HUD, чтобы указатели оставались видны и без отладочного слоя.
+    if (!Body.IsValid() || !Wishes.IsValidIndex(Wish))
+    {
+        Hud.DrawText(Title,FLinearColor::White,24,24);
+        return;
+    }
+    const auto& Current=Wishes[Wish];
+    const FVector Here=Body->GetActorLocation();
+    const FLinearColor Passed(.18f,1.f,.46f),Active(1.f,.78f,.06f),Blocked(1.f,.15f,.1f);
+    const auto Color=Phase==EPhase::Fault ? Blocked : Phase==EPhase::Done ? Passed : Active;
+    const auto Retry=Retries ? FString::Printf(TEXT("   |   Повтор %d/3"),Retries) : FString();
+    const auto Label=FString::Printf(TEXT("Желание %d/%d   |   %s   |   %.2f м до точки%s"),
+        Wish+1,Wishes.Num(),Current.Name,FVector::Distance(Here,Current.Goal.Center)/100.,*Retry);
+    const FLinearColor Panel(.008f,.016f,.032f,.88f);
+    auto* Small=GEngine->GetSmallFont();
+    auto* Medium=GEngine->GetMediumFont();
+    float Width,Height,TitleWidth;
+    Hud.GetTextSize(Label,Width,Height,Medium,1.1f);
+    Hud.GetTextSize(Title,TitleWidth,Height,Small);
+    const float Span=FMath::Min(560.f,FMath::Max(1.f,Canvas.SizeX-48.f));
+    Hud.DrawRect(Panel,12,12,Span+24,68);
+    Hud.DrawText(Title,{.73f,.83f,.95f},24,18,Small,Span/FMath::Max(Span,TitleWidth));
+    Hud.DrawText(Label,Color,24,39,Medium,1.1f*Span/FMath::Max(Span,Width));
+    const float Pitch=(Span+2.f)/Wishes.Num();
+    for (int I=0;I<Wishes.Num();++I)
+        Hud.DrawRect(I==Wish ? Color : I<Wish ? Passed : FLinearColor(.16f,.23f,.3f),
+            24+Pitch*I,68,FMath::Max(1.f,Pitch-2.f),4);
+
+    // Небольшой вынос над целью оставляет видимым сам центр корпуса.
+    // У соседних проекций (включая путь туда и обратно) приоритет у текущей.
+    TArray<FVector2D,TInlineAllocator<8>> Drawn;
+    auto Marker=[&](int I)
+    {
+        if (!Wishes.IsValidIndex(I) || FVector::DistSquared(Here,Wishes[I].Goal.Center)>FMath::Square(2500.)) return;
+        const FVector P=Hud.Project(Wishes[I].Goal.Center);
+        if (P.Z<=0. || P.X<20. || P.X>Canvas.SizeX-20. || P.Y<100. || P.Y>Canvas.SizeY-150.) return;
+        const FVector2D At(P.X,FMath::Max(100.,P.Y-56.));
+        if (Drawn.ContainsByPredicate([&](FVector2D Other){return (At-Other).SizeSquared()<36.*36.;})) return;
+        Drawn.Add(At);
+        const auto Ink=I==Wish ? Color : I<Wish ? Passed : FLinearColor::White;
+        const float R=I==Wish ? 14.f : 12.f;
+        Hud.DrawLine(At.X,At.Y,P.X,P.Y,Panel,4);
+        Hud.DrawLine(At.X,At.Y,P.X,P.Y,Ink,2);
+        Hud.DrawRect(Panel,P.X-4,P.Y-4,8,8);
+        Hud.DrawRect(Ink,P.X-2,P.Y-2,4,4);
+        Hud.DrawRect(Panel,At.X-R-2,At.Y-R-2,2*R+4,2*R+4);
+        Hud.DrawRect(Ink,At.X-R,At.Y-R,2*R,2*R);
+        const auto NumberText=FString::FromInt(I+1);
+        Hud.GetTextSize(NumberText,Width,Height,Small);
+        Hud.DrawText(NumberText,FLinearColor::Black,At.X-.5*Width,At.Y-.5*Height,Small);
+    };
+    Marker(Wish);
+    for (int D=1;D<Wishes.Num();++D)
+    {
+        Marker(Wish+D);
+        Marker(Wish-D);
+    }
+}
+
+void Draw(AHUD* Hud,UCanvas* Canvas)
+{
+    const auto* S=Stands.Find(Hud->GetWorld());
     if (!S) return;
     const TCHAR* Names[]={TEXT("Скорость"),TEXT("Ритм ступеней"),TEXT("Пол · стена · потолок · обратно"),
         TEXT("По потолку · 6,1 м"),TEXT("Потеря опоры"),TEXT("Качение"),TEXT("Трасса"),
@@ -741,6 +890,7 @@ void Draw(UWorld* W,UCanvas* Canvas)
             Shortcut,S->Phase==EPhase::Deploy ? TEXT("30 м · Разгон и повороты лапами") : State,S->FPS) :
         FString::Printf(TEXT("%s   %s   |   %s   |   %d контактов   |   %.0f FPS"),
             Shortcut,Names[S->Number-5],State,S->Contacts,S->FPS);
+    if (S->Number==Walk) return S->DrawTrail(*Hud,*Canvas,Title);
     Canvas->K2_DrawText(GEngine->GetMediumFont(),Title,{24,24},{1.1,1.1},FLinearColor::White);
     Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),{24,52});
 }

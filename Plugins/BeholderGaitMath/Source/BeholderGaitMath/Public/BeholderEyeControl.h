@@ -6,8 +6,6 @@
 
 class UPointLightComponent;
 class UProceduralMeshComponent;
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
 class UStaticMesh;
 
 UENUM(BlueprintType)
@@ -77,6 +75,8 @@ public:
     float BeamDamage = 1.f;
 
     bool OwnsLid(AActor* Driver) const;
+    // A physical aperture and its own leg (excluded from sight traces).
+    AActor* SightPose(int32 Slot,double Dt,FVector& Origin,FVector& Axis,double& HalfAngle);
     bool BeginRoll(FVector Travel);
     void TrackRoll(FVector Velocity);
     bool RollReady() const;
@@ -99,15 +99,15 @@ private:
     FWatch Watches[8];
     UPROPERTY(Transient) TArray<FBeholderEyeState> Eyes;
     UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
-    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> MainEyeMesh;
+    // Borrowed from the body Blueprint, indexed by body-local face.
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> MainLids[6];
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Globe;
-    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SocketSkin;
-    UPROPERTY(Transient) TObjectPtr<UMaterialInterface> OriginalSkin;
     FRandomStream GazeRandom;
     FVector2D GazeFrom=FVector2D::ZeroVector, GazeTo=FVector2D::ZeroVector;
     double GazeTime=0., GazeDuration=0., Fixation=.55;
-    void PlaceMainEye(int32 Face);
+    bool BindMainEye(int32 Face);
     void LookAround(double Dt);
+    bool CoverMages(const TArray<FVector>& Positions,FVector& Direction);
     bool RollGuard=false;
     FVector RollDirection=FVector::ZeroVector;
     void ScanLane(FBeholderEyeState& Eye,AActor* Leg,double Opening);

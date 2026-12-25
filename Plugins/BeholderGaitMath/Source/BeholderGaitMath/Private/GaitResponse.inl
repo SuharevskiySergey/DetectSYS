@@ -1,7 +1,7 @@
 // Each socket owns a lane. A partial ceiling and side rails may share
 // the load. Stay on the same face for a planted reach; changing faces
 // needs a separate withdrawal rather than dragging the tips sideways.
-bool FPlan::BraceSite(const FSample& S,int K,FVector Travel,FVector Direction,FAnchor& Site,bool Fit) const
+bool FPlan::BraceSite(const FSample& S,int K,FVector Travel,FVector Direction,FAnchor& Site,bool Fit,double Inset) const
 {
     const FVector C=Center(S)+Travel;
     const FVector Socket=(Roots[FSample::Slot(K)]*S.Body).GetLocation()+Travel;
@@ -20,11 +20,12 @@ bool FPlan::BraceSite(const FSample& S,int K,FVector Travel,FVector Direction,FA
         Site=Hit;
         return true;
     };
-    if ((!Locked || (Seed.Normal|Up)<-.97) && Try(C+Out*118.,Up)) return true;
+    const double Span=118.-Inset;
+    if ((!Locked || (Seed.Normal|Up)<-.97) && Try(C+Out*Span,Up)) return true;
     const double Sign=Out|Side;
     if (FMath::Abs(Sign)<.25) return false;
     const FVector Across=Sign<0. ? -Side : Side;
-    return Try(C+Direction*((Out|Direction)*118.)+Up*74.,Across);
+    return Try(C+Direction*((Out|Direction)*Span)+Up*74.,Across);
 }
 
 bool FPlan::NeedsBraces(FVector Direction,double Range) const

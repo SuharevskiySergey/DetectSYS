@@ -1,6 +1,8 @@
 #include "BeholderEyeControl.h"
 #include "BeholderGaitMathLibrary.h"
+#include "DetectSightComponent.h"
 #include "GaitBindings.h"
+#include "GaitSurface.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -112,6 +114,7 @@ bool UBeholderEyeControl::Observe(int32 Slot, const TArray<AActor*>& Candidates)
         if (!IsValid(Target) || Target->GetWorld()!=GetWorld() || Target==GetOwner() ||
             Target->IsOwnedBy(GetOwner()) || Target->IsAttachedTo(GetOwner())) return false;
     if (!OpenLid(Driver)) return false;
+    GaitSurface::YieldSeat(GetOwner(),Slot);
     auto& Watch=Watches[Slot];
     Watch.Candidates.Reset();
     for (auto* Target:Candidates) Watch.Candidates.AddUnique(Target);
@@ -138,17 +141,11 @@ void UBeholderEyeControl::ScanLane(FBeholderEyeState& Eye,AActor* Leg,double Ope
     Eye.Target=Eye.Visible ? Hit.GetActor() : nullptr;
 }
 
-bool UBeholderEyeControl::Refresh(int32 Slot)
+static bool EyeBasis(AActor* Body,int32 Slot,FBeholderEyeState& Eye,AActor*& Driver,AActor*& Leg)
 {
-    auto& Eye=Eyes[Slot];
-    auto& Watch=Watches[Slot];
-    Eye.Visible=false;
-    Eye.Extended=false;
-    Eye.Role=ERole::Free;
-    if (RollGuard) Eye.Target=nullptr;
-    auto* Socket=SocketOf(GetOwner(),Slot);
-    auto* Driver=Socket ? Socket->GetChildActor() : nullptr;
-    auto* Leg=ObjectField<AActor>(Driver,"Leg7ZLeg");
+    auto* Socket=SocketOf(Body,Slot);
+    Driver=Socket ? Socket->GetChildActor() : nullptr;
+    Leg=ObjectField<AActor>(Driver,"Leg7ZLeg");
     auto* Root=ObjectField<USceneComponent>(Leg,"LegRoot");
     auto* Array=Field<FArrayProperty>(Leg,"Points");
     auto* Inner=Array ? CastField<FStructProperty>(Array->Inner) : nullptr;
@@ -161,7 +158,43 @@ bool UBeholderEyeControl::Refresh(int32 Slot)
     const FVector Edge=Frame.TransformVector(Points[40]-Points[39]);
     Eye.Extended=Edge.Size()>1.e-6 && FVector::Dist(Eye.Origin,Socket->GetComponentLocation())>1.e-4;
     Eye.Axis=Eye.Extended ? Edge.GetSafeNormal() : Socket->GetForwardVector();
-    if (Eye.Origin.ContainsNaN() || !Eye.Axis.IsNormalized()) return false;
+    return !Eye.Origin.ContainsNaN() && Eye.Axis.IsNormalized();
+}
+
+AActor* UBeholderEyeControl::SightPose(int32 Slot,double Dt,FVector& Origin,FVector& Axis,double& HalfAngle)
+{
+    if (!Eyes.IsValidIndex(Slot)) return nullptr;
+    AActor *Driver,*Leg;
+    FBeholderEyeState Pose;
+    if (!EyeBasis(GetOwner(),Slot,Pose,Driver,Leg) || Flag(Driver,"FootLocked") ||
+        Flag(Driver,"Leg7ZCarrying") || Flag(Driver,"Leg7ZRunning") || Flag(Driver,"Leg7ZContactLatched") ||
+        Flag(Driver,"Leg7ZMeleeActive") || Watches[Slot].Charging) return nullptr;
+    if (RollGuard)
+    {
+        if (Pose.Extended) return nullptr;
+    }
+    else if (!OwnsLid(Driver))
+    {
+        if (Pose.Extended || !GaitSurface::WatchFromSeat(GetOwner(),Slot,Dt)) return nullptr;
+    }
+    const auto* Angles=VectorOf(Driver,"Leg7ZLidCurrent");
+    if (!Angles || Angles->GetMin()<15.) return nullptr;
+    Origin=Pose.Origin;
+    Axis=Pose.Axis;
+    HalfAngle=FMath::Min(60.,Angles->GetMin()*(RollGuard ? .85 : .95));
+    return Leg;
+}
+
+bool UBeholderEyeControl::Refresh(int32 Slot)
+{
+    auto& Eye=Eyes[Slot];
+    auto& Watch=Watches[Slot];
+    Eye.Visible=false;
+    Eye.Extended=false;
+    Eye.Role=ERole::Free;
+    if (RollGuard) Eye.Target=nullptr;
+    AActor *Driver,*Leg;
+    if (!EyeBasis(GetOwner(),Slot,Eye,Driver,Leg)) return false;
     if (Flag(Driver,"FootLocked") || (!Upper(Slot) && Flag(GetOwner(),"WalkActive")))
     {
         Eye.Role=ERole::Support;
@@ -210,7 +243,20 @@ FBeholderEyeState UBeholderEyeControl::ReadEye(int32 Slot)
 {
     if (!Eyes.IsValidIndex(Slot)) return {};
     if (!Refresh(Slot) && Watches[Slot].Charging) StopCharge(Slot);
-    return Eyes[Slot];
+    auto Eye=Eyes[Slot];
+    if (!RollGuard && Eye.Role==ERole::Free && Watches[Slot].Candidates.IsEmpty())
+        if (auto* Sight=GetOwner()->FindComponentByClass<UDetectSightComponent>())
+        {
+            const auto View=Sight->ReadView(Slot);
+            if (View.HalfAngle>0.)
+            {
+                Eye.Role=ERole::Observe;
+                Eye.Visible=View.GainPerSecond>0.;
+                Eye.Target=View.Target;
+                Eye.LastSeen=View.Focus;
+            }
+        }
+    return Eye;
 }
 
 int32 UBeholderEyeControl::ChargingCount() const

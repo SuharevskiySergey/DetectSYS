@@ -111,6 +111,30 @@ struct FSupport
     {
         return FMath::Min(Material,Health*Capacity(Points,Length,Socket.UnrotateVector(Force)));
     }
+
+    // Производная перегрузки |F| - Limit(F) при фиксированной форме
+    // цепи. Поворот силы к наиболее удалённой точке уменьшает плечо.
+    FVector OverloadGradient(FVector Force) const
+    {
+        const double Size=Force.Size();
+        const FVector Axis=Force/Size;
+        const FVector Local=Socket.UnrotateVector(Axis);
+        FVector Farthest=FVector::ZeroVector;
+        double MaxSq=0.,Along=0.;
+        for (const FVector& Point:Points)
+        {
+            const auto Delta=Point-Points[0];
+            const double Depth=Delta|Local;
+            const FVector Offset=Delta-Local*Depth;
+            if (Offset.SizeSquared()<=MaxSq) continue;
+            MaxSq=Offset.SizeSquared();
+            Farthest=Offset;
+            Along=Depth;
+        }
+        const double Reach=FMath::Sqrt(MaxSq);
+        if (Reach<1.e-9 || Material<=Health*LegLimit*(1.-Reach/Length)) return Axis;
+        return Axis-Socket.RotateVector(Farthest)*(Health*LegLimit*Along/(Reach*Size*Length));
+    }
 };
 
 struct FForces
@@ -128,11 +152,13 @@ struct FForces
 inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Budget,FForces& Out)
 {
     double Sum=0.;
+    int Contacts=0;
     FVector Mean=FVector::ZeroVector;
     for (const auto& Leg:Legs)
     {
         Mean+=Leg.Arm*Leg.Share;
         Sum+=Leg.Share;
+        if (Leg.Share>0.) ++Contacts;
     }
     if (Sum>0.) Mean/=Sum;
     FVector X=FVector::ZeroVector,Y=X,Z=X;
@@ -155,6 +181,33 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
     const double Assist=Budget>0. ? FMath::Clamp(.12+.18*(4.-Sum),.12,.62) : 0.;
     auto Supply=[&]()
     {
+        // В симметричной тройке вертикаль проходит через диагональ.
+        // Дать разгруженному углу небольшой распор по линии двух гнёзд.
+        // У такой пары нет ни результирующей силы, ни момента. Проверять
+        // оба плеча: даже небольшой поворот может исчерпать запас соседа.
+        if (!Budget && Full && Contacts==3 && (Out.Total.Force-Request.Force).Size()<1.e-6 &&
+            (Out.Total.Torque-Request.Torque).Size()<1.e-7)
+        {
+            constexpr double Brace=.01*Weight;
+            for (int K=0;K<8;++K)
+            {
+                if (!Legs[K].Share || Out.Feet[K].SizeSquared()>=Brace*Brace) continue;
+                for (int L=0;L<8;++L)
+                {
+                    if (L==K || !Legs[L].Share || Out.Feet[L].SizeSquared()<4.*Brace*Brace) continue;
+                    const auto Line=(Legs[K].Arm-Legs[L].Arm).GetSafeNormal();
+                    const auto Push=Line*((Out.Feet[K]|Line)<0. ? -Brace : Brace);
+                    const auto A=Out.Feet[K]+Push,B=Out.Feet[L]-Push;
+                    const double LimitA=Legs[K].Limit(A),LimitB=Legs[L].Limit(B);
+                    if (A.Size()>LimitA || B.Size()>LimitB) continue;
+                    Out.Feet[K]=A; Out.Feet[L]=B;
+                    Out.Limits[K]=LimitA; Out.Limits[L]=LimitB;
+                    Out.Total.Add(Legs[K].Arm,Push);
+                    Out.Total.Add(Legs[L].Arm,-Push);
+                    break;
+                }
+            }
+        }
         Out.Field.Supply(Request.Force-Out.Total.Force,Request.Torque-Out.Total.Torque,Budget);
         Out.Total.Force+=Out.Field.Applied.Force;
         Out.Total.Torque+=Out.Field.Applied.Torque;
@@ -163,6 +216,11 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
     auto Pair=[&](FVector Moment)
     {
         return FVector(Moment|(Y^Z),Moment|(Z^X),Moment|(X^Y))/Det;
+    };
+    auto ShareForce=[&](int K,FVector F,FVector Twist)
+    {
+        const auto& Leg=Legs[K];
+        return (F/Sum+(Twist^(Leg.Arm-Mean)))*Leg.Share;
     };
     for (double Fraction:{1.-Assist,1.,.65,.4,.2,.08,0.})
     {
@@ -176,7 +234,7 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
             {
                 const auto& Leg=Legs[K];
                 if (!Leg.Share) continue;
-                const FVector F=(Target/Sum+(Twist^(Leg.Arm-Mean)))*Leg.Share;
+                const FVector F=ShareForce(K,Target,Twist);
                 Out.Limits[K]=Leg.Limit(F);
                 Out.Feet[K]=F.GetClampedToMaxSize(Out.Limits[K]);
                 Out.Total.Add(Leg.Arm,Out.Feet[K]);
@@ -201,7 +259,7 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
         {
             const auto& Leg=Legs[K];
             if (!Leg.Share) continue;
-            const auto Next=Out.Feet[K]+(F/Sum+(Twist^(Leg.Arm-Mean)))*Leg.Share;
+            const auto Next=Out.Feet[K]+ShareForce(K,F,Twist);
             Out.Limits[K]=Leg.Limit(Next);
             Out.Feet[K]=Next.GetClampedToMaxSize(Out.Limits[K]);
             Out.Total.Add(Leg.Arm,Out.Feet[K]);
@@ -209,6 +267,41 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
         if (Supply()) return true;
         if ((Out.Total.Force-Request.Force).SizeSquared()+
             (Out.Total.Torque-Request.Torque).SizeSquared()/(Radius*Radius)>=Error*(1.-1.e-9)) break;
+    }
+    if (Budget || !Full) return false;
+    // Усечение перегруженных сил может застрять, даже когда достаточно
+    // немного повернуть тягу на одной диагонали. Стартуем с точного
+    // баланса и корректируем только внутренние усилия: из каждой поправки
+    // вычитаем распределение с той же результирующей силой и моментом.
+    const auto Start=Pair(Request.Torque-(Mean^Request.Force));
+    for (int K=0;K<8;++K) if (Legs[K].Share) Out.Feet[K]=ShareForce(K,Request.Force,Start);
+    for (int Pass=0;Pass<=48;++Pass)
+    {
+        double Excess=0.;
+        int Worst=INDEX_NONE;
+        Out.Total={};
+        for (int K=0;K<8;++K)
+        {
+            if (!Legs[K].Share) continue;
+            const auto F=Out.Feet[K];
+            Out.Limits[K]=Legs[K].Limit(F);
+            Out.Total.Add(Legs[K].Arm,F);
+            const double Over=F.Size()-Out.Limits[K];
+            if (Over>Excess) { Worst=K; Excess=Over; }
+        }
+        if (Worst<0) return Supply();
+        if (Pass==48) return false;
+        const auto G=Legs[Worst].OverloadGradient(Out.Feet[Worst]);
+        const auto Twist=Pair((Legs[Worst].Arm-Mean)^G);
+        const double Slope=G|(G-ShareForce(Worst,G,Twist));
+        if (!(Slope>1.e-10)) return false;
+        // При двух почти насыщенных лапах поправки по очереди возвращают
+        // соседку на границу. Перейти чуть дальше касательной плоскости;
+        // допуск на силу от этого не меняется.
+        const double Step=((Pass<8 ? 1.04 : 1.35)*Excess+.001)/Slope;
+        for (int K=0;K<8;++K)
+            if (Legs[K].Share) Out.Feet[K]+=ShareForce(K,G,Twist)*Step;
+        Out.Feet[Worst]-=G*Step;
     }
     return false;
 }

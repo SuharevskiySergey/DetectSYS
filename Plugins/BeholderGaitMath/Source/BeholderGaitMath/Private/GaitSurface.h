@@ -4,6 +4,7 @@
 
 class AActor;
 class UWorld;
+struct FBeholderMotionGoal;
 
 namespace GaitSurface
 {
@@ -19,10 +20,20 @@ bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Poi
 void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
 int32 DeployStand(AActor* Controller,AActor* Body);
+// Одно желание с обязательной опорой. Preview не является запасной целью.
+bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,
+    int Index,const FBeholderMotionGoal* Preview);
+enum class EProgress { Moving, Arrived, Retry, Failed };
+EProgress AdvanceSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker);
 void ForgetStand(AActor* Body);
 bool OwnsMotion(AActor* Body);
+bool AwaitingFirstStance(AActor* Body);
+bool IsTelekinesisSuppressed(AActor* Body);
 void TickMotions(UWorld* World,double Seconds);
 bool GazeDirection(AActor* Body,FVector Origin,FVector& Direction);
+bool CanRedirectEye(AActor* Body);
+bool WatchFromSeat(AActor* Body,int Slot,double Dt);
+void YieldSeat(AActor* Body,int Slot);
 bool ResolveLoads(FVector Center,const TArray<FVector>& Contacts,const TArray<FVector>& Normals,
     const TArray<double>& Grip,FVector Load,TArray<FVector>& Reactions,FVector Moment=FVector::ZeroVector);
 }

@@ -225,9 +225,12 @@ def tick(dt):
             planted = current
             up = body.get_actor_up_vector().z
             events = run['events']
-            if (globals().get('require_stroke', False) and moving >= 0
-                    and (order := nav.get_editor_property('CommandGoal'))
-                    and order.actor_has_tag('BeholderEdge')):
+            # На T тип манёвра больше не задаётся тегом цели. Номер в HUD
+            # начинается с единицы, а индекс в GaitMotion — с нуля.
+            wish = state.selected_goal+1
+            order = nav.get_editor_property('CommandGoal')
+            if (globals().get('require_stroke', False) and moving >= 0 and order
+                    and wish in (10, 11, 12, 13, 15, 16, 18, 19, 20, 21)):
                 # These orders share one body, including the incoming stance
                 # and leg shapes left by the previous obstacle.
                 target_pos = order.get_actor_location()
@@ -270,10 +273,8 @@ def tick(dt):
                 # The shell stays upright. Test the supporting plane and
                 # the physical sockets actually carrying load instead.
                 assert up > (.9659 if moving >= 0 else .999)
-                if moving >= 0 and moving != slot:
-                    order = nav.get_editor_property('CommandGoal')
-                    if order and order.actor_has_tag('BeholderSurface'):
-                        run.setdefault('cornerBeats', []).append(swing)
+                if moving >= 0 and moving != slot and wish in (3, 4):
+                    run.setdefault('cornerBeats', []).append(swing)
                 if len(ids) == 12 and all(n.x < -.999 for n in normals):
                     assert set(ids) == {4, 5, 6, 7}
                     event('wall')
@@ -445,10 +446,15 @@ def tick(dt):
                     event('summit')
                 if 'summit' in events and p.z < join.z+.1:
                     event('down')
-            if nav.get_editor_property('CommandGoal') == goal:
+            if wish >= 23:
                 event('road')
+                if check_arrival or wish == 27:
+                    assert order == goal
+                else:
+                    offset = (1400., 3040., 4110., 11000.)[wish-23]
+                    assert (order.get_actor_location()-join-u.Vector(offset, 0, 0)).length() < .01
             if p.x > join.x+2.:
-                assert nav.get_editor_property('CommandGoal') == goal
+                assert 'road' in events
             if moving != slot and moving >= 0:
                 run['swings'] += 1
             if now-last > .5 or moving != slot:
@@ -460,6 +466,9 @@ def tick(dt):
                     return
                 assert abs(p.x-end_x) < .11 and abs(p.y-join.y) < .11
                 assert len(ids) == 12 and nav.get_editor_property('Result') == 2
+                assert wish == 23 and state.reached and not nav.get_editor_property('Active')
+                assert state.velocity.length() < .001 and state.angular_velocity.length() < .0001
+                run['lastWish'] = wish
                 run['completed'] = True
             elif p.x < (end_x if len(report['runs']) == 1 else run['start'][0]+60.):
                 return

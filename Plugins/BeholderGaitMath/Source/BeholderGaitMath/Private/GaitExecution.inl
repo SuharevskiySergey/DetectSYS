@@ -143,10 +143,13 @@ bool FPlan::Resolve(const FSample& S,const FSample* Before,const GaitDynamics::F
 bool FPlan::Integrate(int J,GaitDynamics::FState& State,GaitDynamics::FForces& Forces,
     GaitDynamics::FForces* First) const
 {
+    return IntegrateSpan(Route[J-1],Route[J],RatesOfBody[J],State,Forces,First);
+}
+
+bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::FSpeed& Exit,
+    GaitDynamics::FState& State,GaitDynamics::FForces& Forces,GaitDynamics::FForces* First) const
+{
     using namespace GaitDynamics;
-    const auto& A=Route[J-1];
-    const auto& B=Route[J];
-    const auto& Exit=RatesOfBody[J];
     const double H=B.Seconds*.5;
     const FVector TargetCenter=Center(B);
     const FQuat Q=B.Body.GetRotation();
@@ -190,8 +193,8 @@ bool FPlan::Integrate(int J,GaitDynamics::FState& State,GaitDynamics::FForces& F
             if (!RollPath.IsEmpty() || A.Arrest)
             {
                 const auto Need=Demand(State,Half ? Exit : Mid,H);
-                UE_LOG(LogTemp,Warning,TEXT("Dynamics force %d half %d need %s torque %s entry %s desired %s"),
-                    J,Half,*Need.Force.ToString(),*Need.Torque.ToString(),*State.Velocity.ToString(),
+                UE_LOG(LogTemp,Warning,TEXT("Dynamics force half %d need %s torque %s entry %s desired %s"),
+                    Half,*Need.Force.ToString(),*Need.Torque.ToString(),*State.Velocity.ToString(),
                     *(Half ? Exit : Mid).Linear.ToString());
             }
             return false;
@@ -204,10 +207,28 @@ bool FPlan::Integrate(int J,GaitDynamics::FState& State,GaitDynamics::FForces& F
     return State.Center.Equals(TargetCenter,1.e-6) && State.Orientation.Equals(Q,1.e-8);
 }
 
-bool FPlan::PrepareDynamics(int Through)
+// Одна ветвь поиска может растянуть даже общий с соседями префикс.
+// При пробе не сохраняем ни интервалы, ни производные пробного движения.
+bool FPlan::TrialDynamics()
+{
+    if (Cursor || TimedThrough || Prescribed || Route.Num()<2) return false;
+    auto PriorRates=MoveTemp(RatesOfBody);
+    TArray<double> Seconds;
+    Seconds.Reserve(Route.Num());
+    for (const auto& S:Route) Seconds.Add(S.Seconds);
+    const bool Fits=PrepareDynamics(Route.Num()-1,true);
+    TimedThrough=0;
+    RatesOfBody=MoveTemp(PriorRates);
+    for (int J=1;J<Route.Num();++J) Route[J].Seconds=Seconds[J];
+    return Fits;
+}
+
+bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
 {
     using namespace GaitDynamics;
+    if (Cursor<EntryBrake) Through=FMath::Min(Through,EntryBrake);
     if (Through<=Cursor || (TimedThrough>=Through && RatesOfBody.Num()==Route.Num())) return true;
+    if (JoinedStride) TriedJoin=JoinedStride=false;
     RatesOfBody.SetNum(Route.Num());
     const bool Fixed=Prescribed || !RollPath.IsEmpty() || Route[Cursor].Falling || Route[Cursor].Arrest;
     const double MaxSpin=MaxAngularSpeed.GetValueOnGameThread();
@@ -230,6 +251,11 @@ bool FPlan::PrepareDynamics(int Through)
         for (int Dir:{1,-1})
         {
             double V=Dir>0 ? FMath::Sqrt(Dynamics.Velocity.SizeSquared()+900.*Dynamics.Omega.SizeSquared()) : 0.;
+            if (Dir<0 && FinalSpeed && Through+1==Route.Num() && StrideTimes.IsValidIndex(Through))
+            {
+                const FVector Along=(Center(Route[Through])-Center(Route[Through-1])).GetSafeNormal();
+                V=FMath::Max(0.,FinalSpeed->Linear|Along);
+            }
             double Dt=0.;
             for (int L=0;L<Through-Cursor;++L)
             {
@@ -307,8 +333,9 @@ bool FPlan::PrepareDynamics(int Through)
         if (Fixed || Pass==11) break;
         for (int J=Cursor+1;J<=Through;++J) Route[J].Seconds*=Scale[J];
     }
-    UE_LOG(LogTemp,Display,TEXT("Dynamics refusal %d/%d dt %.7f at %s entry %s spin %s"),
-        Failed,Through,Route[Failed].Seconds,*Center(Route[Failed]).ToString(),*Dynamics.Velocity.ToString(),*Dynamics.Omega.ToString());
+    if (!TrialPlan)
+        UE_LOG(LogTemp,Display,TEXT("Dynamics refusal %d/%d dt %.7f at %s entry %s spin %s"),
+            Failed,Through,Route[Failed].Seconds,*Center(Route[Failed]).ToString(),*Dynamics.Velocity.ToString(),*Dynamics.Omega.ToString());
     return false;
 }
 

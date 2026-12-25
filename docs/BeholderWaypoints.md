@@ -69,6 +69,26 @@ local +Z away from the supporting material. A wall or ceiling still needs
 
 ## Play controls
 
+**`T` или `7` — [трасса из 27 желаний](BeholderDynamics.md#очередь-желаний-на-трассе-t).**
+Вверху видны текущая точка и расстояние до неё. `C` переключает
+[сопровождение корпуса](BeholderDynamics.md#плавный-ход-между-точками)
+и свободный полёт, `Backspace` возвращает на арену.
+
+**K (Л) — телекинез.** Нажать один раз в окне Play, чтобы отключить поле
+у активного Бехолдера, ещё раз — чтобы включить. Удерживать клавишу не нужно.
+Рядом со шкалой внимания показано фактическое состояние: зелёное
+**«Телекинез: ВКЛ»** или оранжевое **«Телекинез: ВЫКЛ»**.
+
+В стойке, на ходу и в полёте переключение действует сразу. Выбор сохраняется
+при смене стенда и возврате на арену до конца Play. Новый Бехолдер появляется
+со сложенными лапами: надпись **«ВКЛ до опоры»** означает, что поле удерживает
+его только до первой постановки лап. В этот момент ещё одно нажатие отменяет
+ожидающее отключение. [Поведение при срыве и торможении](BeholderDynamics.md#срыв-и-диагностика).
+Для проверки [прохождения без телекинеза](BeholderDynamics.md#прохождение-без-телекинеза)
+выбрать после отключения `4` (разрыв) или `T` (вся трасса).
+Для проверки [отключения на ходу](BeholderDynamics.md#отключение-поля-во-время-быстрого-шага)
+начать `T` с включённым полем и нажать `K` при переносе лапы на первой прямой.
+
 Focus the game viewport. The **top row** chooses a stand; either **Ctrl**
 plus a digit selects speed without restarting it. Speed selection carries
 over to the next stand in the same Play session. **Ctrl+6–9** are unused.
@@ -81,7 +101,7 @@ over to the next stand in the same Play session. **Ctrl+6–9** are unused.
 | 4 | Gap | 8 |
 | 5 | Yellow tile | 9 |
 | 6 / R | Roll | 10 |
-| 7 / T | Full course | 11 |
+| 7 / T | [Трасса по порядку желаний](BeholderDynamics.md#очередь-желаний-на-трассе-t) | 11 |
 | 8 / F | Outside corner | 12 |
 | 9 / G | Thin plate: full roll, 1.2 m left along the underside, back to the rim and up | 13 |
 | 0 | High steps | 14 |
@@ -841,7 +861,7 @@ Each includes the return journey.
 | 10/13 | Pull-up | Shift forward, bring the rear feet in and step up 105 cm. |
 | 11/13 | Second pull-up | Plan a new crossing for the next 75 cm rise. |
 | 12/13 | Descent | Step down 75 cm, then 105 cm, without bracing on either riser. |
-| 13/13 | Obstacle course | Walk onto the original road and follow its green finish marker. |
+| 13/13 | Полоса препятствий | [Дорожные точки и финиш](BeholderDynamics.md#очередь-желаний-на-трассе-t). |
 
 `GaitStands.cpp` builds the approach at runtime. Each intermediate
 destination is issued after successful arrival with a valid stance.
@@ -1452,17 +1472,26 @@ recorded 123 transfers and zero sampled slip. At 3 Hz **T** crossed
 the gap and completed the shortened course, including tile loss and
 recovery. See `Saved/Gap_ba5bbd6c4df64293a6a3fa398ef70a21/`.
 
-In an isolated `StrideParity` editor copy, run `tools/native-staging/check_walk_course.py`
-on `Lvl_ThirdPerson` with a unique output stem `tag` and `end_x=13660`
-(world cm). It cancels loading, checks the streamed actors, follows the
-same body through the thirteen sections, checks the active finish, walks
-past the obstacles, restarts, switches to R and returns
-to the arena. To check `StandComplete` on the continuous route without
-waiting for 20 km, pass `short_finish=True` and `end_x=3060`. Only that
-PIE copy of the finish is moved, 4 m past the join. In contrast,
-`check_gait_start.py` with `cases=['finish']` and a fresh
-`tag` instead starts the demo 4 m from the actual finish in PIE. This
-checks arrival without waiting for the long straight section.
+### Проверка финиша трассы
+
+В изолированном `StrideParity` на `Lvl_ThirdPerson` задать каждому запуску
+свой `tag`. [`check_walk_course.py`](../tools/native-staging/check_walk_course.py)
+с `end_x=13660` (мировые см) проверяет отмену загрузки, состав подуровня,
+проход одним Бехолдером через 13 участков до контрольной отметки, повторный
+запуск `T`, переход на `R` и возврат на арену.
+
+Для проверки завершения [очереди желаний](BeholderDynamics.md#очередь-желаний-на-трассе-t)
+передать `short_finish=True`, `end_x=3060`. Только в первом экземпляре
+подуровня в PIE финиш перемещается на 4 м за стык с дорогой. Через 100 м
+от старта должны выполниться `StandComplete`, `SelectedGoal=22` и `Reached`
+при нулевых скоростях и 12 нагруженных когтях. Указатель в карте не меняется.
+
+[`check_gait_start.py`](../tools/native-staging/check_gait_start.py) с
+`cases=['finish']` ставит обычного Бехолдера за 4 м до настоящего финиша.
+Так проверяется прибытие на дальнем конце дороги. Для подтверждения всего
+маршрута нужен непрерывный проход от старта до точки 27.
+
+### Проверка внешних углов
 
 `tools/native-staging/check_edges.py` takes a fresh `tag` and `cases`
 in the isolated copy. Cases 12–14 exercise the three round trips.

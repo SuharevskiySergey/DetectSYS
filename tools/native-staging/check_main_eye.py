@@ -22,7 +22,7 @@ phase = 'boot'
 closed_at = None
 
 
-def inspect_mesh(opening):
+def inspect_mesh(mesh, opening):
     vertices, triangles, _, _, _ = u.ProceduralMeshLibrary.get_section_from_procedural_mesh(mesh, 0)
     assert max(p.length() for p in vertices) < 1.01
     if opening == 0.:
@@ -53,6 +53,35 @@ def inspect_mesh(opening):
     return [p.to_tuple() for p in tips]
 
 
+def sockets(owner):
+    shell = owner.get_editor_property('Shell')
+    assert shell.get_material(0).get_name() == 'M_BeholderSixSockets'
+    by_face = {}
+    for lid in owner.get_components_by_class(u.BeholderMainLid):
+        assert lid.get_attach_parent() == shell and lid.component_has_tag('BeholderMainEye')
+        assert lid.get_material(0).get_name() == 'M_BeholderMainEye'
+        assert lid.get_collision_enabled() == u.CollisionEnabled.NO_COLLISION
+        assert lid.get_num_sections() == 1 and lid.is_mesh_section_visible(0)
+        assert lid.is_visible() and not lid.hidden_in_game
+        pose = lid.get_relative_transform()
+        assert pose.translation.length() < .0001
+        assert math.dist(pose.scale3d.to_tuple(), (shell.static_mesh.get_bounds().sphere_radius,)*3) < .0001
+        normal = pose.rotation.rotate_vector(u.Vector(1, 0, 0)).to_tuple()
+        face, = [i for i, axis in enumerate(axes) if math.dist(normal, axis) < .0001]
+        assert face not in by_face
+        by_face[face] = lid
+    assert len(by_face) == 6
+    return by_face
+
+
+def check_editor():
+    actor, = [a for a in u.get_editor_subsystem(u.EditorActorSubsystem).get_all_level_actors()
+              if a.get_actor_label() == 'Beholder_Gait_Demo']
+    assert not any(c.component_has_tag('BeholderGlobe') for c in
+                   actor.get_components_by_class(u.ProceduralMeshComponent))
+    return {faces[i]: inspect_mesh(lid, 0.) for i, lid in sockets(actor).items()}
+
+
 def shot(w, key):
     path = home/(tag+'_'+str(key)+'.png')
     report['images'].append(path.name)
@@ -60,19 +89,27 @@ def shot(w, key):
 
 
 def tick(dt):
-    global phase, body, control, eyes, mesh, globe, camera, index, stable, closed_at, fixed_lid, ball, tris
+    global phase, body, control, eyes, lids, globe, camera, index, stable, closed_at, fixed_lid, ball, tris
     try:
         w = editor.get_game_world()
         if phase == 'end':
             if w or level.is_in_play_in_editor():
                 return
             u.unregister_slate_post_tick_callback(handle)
+            if 'error' not in report:
+                try:
+                    report['after'] = check_editor()
+                    assert report['before'] == report['after']
+                    report['passed'] = True
+                except Exception:
+                    report['error'] = traceback.format_exc()
             report['finalPIE'] = False
             (home/(tag+'.json')).write_text(json.dumps(report))
             u.EditorPythonScripting.set_keep_python_script_alive(False)
             return
         assert time.monotonic() < deadline
         if phase == 'boot':
+            report['before'] = check_editor()
             phase = 'setup'
             level.editor_request_begin_play()
             return
@@ -90,15 +127,11 @@ def tick(dt):
             if not eyes:
                 assert now < 15., 'No eye controller on the demo'
                 return
-            mesh, = [m for m in body.get_components_by_class(u.ProceduralMeshComponent)
-                     if m.component_has_tag('BeholderMainEye')]
-            assert mesh.get_attach_parent().get_name() == 'Shell'
+            lids = sockets(body)
             globe, = [m for m in body.get_components_by_class(u.ProceduralMeshComponent)
                       if m.component_has_tag('BeholderGlobe')]
-            assert globe.get_attach_parent() == mesh
-            for part in (mesh, globe):
-                assert part.get_num_sections() == 1 and part.get_collision_enabled() == u.CollisionEnabled.NO_COLLISION
-                assert part.get_material(0).get_name() == 'M_BeholderMainEye'
+            assert globe.get_num_sections() == 1 and globe.get_collision_enabled() == u.CollisionEnabled.NO_COLLISION
+            assert globe.get_material(0).get_name() == 'M_BeholderMainEye'
             ball, tris, _, _, _ = u.ProceduralMeshLibrary.get_section_from_procedural_mesh(globe, 0)
             assert len(ball)==63*129+2 and len(tris)==126*128*3
             assert math.dist(ball[0].to_tuple(),(.441,0,0)) < 1.e-5
@@ -114,16 +147,13 @@ def tick(dt):
         face = eyes.get_editor_property('MainEyeFace')
         opening = eyes.get_editor_property('MainEyeOpening')
         assert 0 <= face < 6 and 0. <= opening <= 1.
-        relative = mesh.get_relative_transform()
-        assert math.dist(relative.rotation.rotate_vector(u.Vector(1,0,0)).to_tuple(), axes[face]) < .0001
-        for part in (mesh, globe):
-            assert part.is_visible() and part.is_mesh_section_visible(0) and not part.hidden_in_game
+        mesh = lids[face]
+        assert sockets(body) == lids and globe.get_attach_parent() == mesh
+        assert globe.is_visible() and globe.is_mesh_section_visible(0) and not globe.hidden_in_game
+        assert eyes.is_antimagic_active() == (opening == 1.)
         pivot = globe.get_relative_transform()
         assert math.dist(pivot.translation.to_tuple(),(.555,0,0)) < .00001
         aim = pivot.rotation.rotate_vector(u.Vector(1,0,0))
-        mask = mesh.get_attach_parent().get_material(0).get_vector_parameter_value('SocketAxis')
-        scale = 1./math.sqrt(1.-.437**2)
-        assert math.dist((mask.r,mask.g,mask.b),[a*scale for a in axes[face]]) < .00001
         if not opening:
             report['closed_frames'] += 1
         if report['rows']:
@@ -135,7 +165,7 @@ def tick(dt):
                 current, indices, _, _, _ = u.ProceduralMeshLibrary.get_section_from_procedural_mesh(globe, 0)
                 assert len(ball) == len(current) and list(indices) == list(tris)
                 assert all(a.to_tuple() == b.to_tuple() for a,b in zip(ball,current))
-                report['closed'].append([face,now,inspect_mesh(0.)])
+                report['closed'].append([face,now,inspect_mesh(mesh, 0.)])
         report['rows'].append([now,face,opening,body.get_actor_location().x])
         axis = mesh.get_forward_vector()
         pos = body.get_actor_location()
@@ -144,22 +174,25 @@ def tick(dt):
             offset = axis*129. + mesh.get_right_vector()*92.
         if index == len(poses)-1:
             offset = axis*560. + u.Vector(-124,0,92)
+        if index in (5, 6, 10) and stable >= 26:
+            offset = u.Vector(155, -161, 119)
+            axis = u.Vector()
         camera.set_actor_location_and_rotation(pos+offset, (axis*42.-offset).rotator(), False, True)
         if (face,opening) != poses[index]:
             return
         stable += 1
         if index == 0:
             if stable == 1:
-                fixed_lid = inspect_mesh(1.)
+                fixed_lid = inspect_mesh(mesh, 1.)
             report['gaze'].append([now,*aim.to_tuple()])
             if stable in (10, 36, 54, 80, 100):
-                assert inspect_mesh(1.) == fixed_lid
+                assert inspect_mesh(mesh, 1.) == fixed_lid
                 shot(w,'look'+str(stable))
             if stable > 20 and abs(aim.y) > .14:
                 side = 'positive' if aim.y > 0 else 'negative'
                 if side not in report and math.dist(aim.to_tuple(),report['gaze'][-5][1:]) < .00001:
                     report[side] = [now,*aim.to_tuple()]
-                    assert fixed_lid == inspect_mesh(1.)
+                    assert fixed_lid == inspect_mesh(mesh, 1.)
                     shot(w,side)
             if stable == 160:
                 assert 'positive' in report and 'negative' in report
@@ -171,13 +204,17 @@ def tick(dt):
         if stable < capture:
             return
         if stable == capture:
-            report['poses'].append([face,opening,inspect_mesh(opening)])
-            if index <= 10 or index == len(poses)-1:
-                shot(w,index)
-        if index == 5:
-            if stable == 23:
-                shot(w,'closed_side')
-            if stable < 28:
+            report['poses'].append([face,opening,inspect_mesh(mesh, opening)])
+            for i, lid in lids.items():
+                if i != face:
+                    inspect_mesh(lid, 0.)
+            shot(w,index)
+        if index == 5 and stable == 23:
+            shot(w,'closed_side')
+        if index in (5, 6, 10):
+            if stable == 34:
+                shot(w,'overview'+str(index))
+            if stable < 39:
                 return
         if stable < capture+5:
             return
@@ -191,14 +228,14 @@ def tick(dt):
             assert eyes.get_editor_property('RequestedFace') == face
             assert eyes.get_editor_property('RequestedOpening') == amount
             return
-        assert report['rows'][-1][-1] > report['rows'][0][-1]+20.
+        assert body.get_editor_property('StanceValid')
         assert len(report['closed']) == 7 and report['closed_frames'] >= 6*30
         assert all((home/f).stat().st_size > 1000 for f in report['images'])
-        report['passed'] = True
     except Exception:
         report['error'] = traceback.format_exc()
     phase = 'end'
-    level.editor_request_end_play()
+    if level.is_in_play_in_editor():
+        level.editor_request_end_play()
 
 
 u.EditorPythonScripting.set_keep_python_script_alive(True)

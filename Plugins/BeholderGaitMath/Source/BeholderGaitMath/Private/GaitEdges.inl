@@ -25,6 +25,7 @@ struct FPlanner
     int ArcStart=0,ArcGrip=0,ArcEnd=0;
     bool Launching=false;
     bool Vault=false;
+    bool Overlap=false;
     int StartPush=0;
     double Takeoff=0.,Runout=0.,LandingCarry=0.;
     static constexpr double Degree=UE_DOUBLE_PI/180.;
@@ -212,13 +213,14 @@ struct FPlanner
             // corner. Only wrap the shaft while the lip is in its way.
             const double WrapWeight=Vault && NearFace ? Smooth((Thickness*.5+16.-RootHeight)/34.) :
                 Smooth((Range-RootHeight*FMath::Sign(Height))/Range);
+            const double Around=Overlap ? 32. : 15.;
             const double Weight=WrapWeight*
-                Smooth((FMath::Abs(Height)-2.)/15.)*Smooth(NearFace ? (36.-Reach)/45. : (15.-Reach)/40.);
+                Smooth((FMath::Abs(Height)-2.)/15.)*Smooth(NearFace ? (36.-Reach)/45. : (Around-Reach)/40.);
             if (Weight>0. || !Guides.IsEmpty())
             {
                 // The departing wrist has to clear both corners even when
                 // the socket is outside but the first bend is still inside.
-                const FVector Rim=Mid+D*(NearFace ? 22. : 18.)+Side*Lateral;
+                const FVector Rim=Mid+D*(NearFace ? 22. : Overlap ? 24. : 18.)+Side*Lateral;
                 const double Cross=Weight*Smooth(NearFace ? (56.-((Control[1]-Mid)|D))/50. : (35.-Across)/35.);
                 // During an early turn the socket can still be above the
                 // plate. Keep the proximal bend level with it until it
@@ -422,7 +424,12 @@ struct FPlanner
                 Foot.Grip=T<.22 ? Old.Grip : T>.78 ? Target.Grip : 0.;
                 if (Foot.Grip>0.) Foot.Offset=-Foot.Normal*.8;
                 const bool Around=Thin && !Via.IsZero();
-                const FVector Lift=Old.Head()+(Extend ? Old.Rotation.GetAxisZ()*40. : Old.Normal*(Around ? 12. : 24.));
+                // При переходе от одного ребра к следующему длинный отрыв
+                // по нормали проходит сквозь соседнюю опорную лапу. На той
+                // же грани ведём кисть ближе к стене до выхода из-под неё.
+                const bool AlongFace=Flip && !Thin && !Extend && !Fold && (Old.Normal|Target.Normal)>.999;
+                const double LiftHeight=Around || AlongFace ? 12. : 24.;
+                const FVector Lift=Old.Head()+(Extend ? Old.Rotation.GetAxisZ()*40. : Old.Normal*LiftHeight);
                 const double Clearance=Thin && Extend ? 12. : Around ? 15. : 24.;
                 // The returning socket turns towards the far face while
                 // the claws close. Tuck sooner to clear that face even
@@ -854,20 +861,17 @@ struct FPlanner
                 At+=S.Seconds;
                 const FVector Was=P.Center(S);
                 const FQuat OldRotation=S.Body.GetRotation();
-                const auto& Last=Route[I-1];
                 Stroke(S,Section,At);
-                // SceneComponent can discard a translation within FVector's
-                // default Equals tolerance. Coalesce it before fitting legs
-                // and loads, favouring the exact destination on approach.
-                const FVector AtRoot=S.Body.GetLocation();
-                if (AtRoot.Equals(Finish)) S.Body.SetLocation(Finish);
-                else if (AtRoot.Equals(Last.Body.GetLocation())) S.Body.SetLocation(Last.Body.GetLocation());
+                // Уточняем только конечную точку. Склеивание близких поз
+                // меняет знак начального ускорения при расчёте касательных.
+                if (I==End && S.Body.GetLocation().Equals(Finish)) S.Body.SetLocation(Finish);
                 for (int K:{S.Swing,S.Partner})
                 {
                     if (K<0) continue;
                     const double Bias=SocketBias[I-Start-1];
                     auto& Foot=S.Foot(K);
-                    if (Thin && Bias>0. && (S.RimPivot || Section==ArcGrip || Section==ArcGrip+1))
+                    if (Thin && Bias>0. && (S.RimPivot || (Overlap && Section>=ArcStart-1 && Section<=ArcStart)
+                        || Section==ArcGrip || Section==ArcGrip+1))
                     {
                         // Blend the turning socket into the free end only.
                         // A planted tripod always stays in world space.
@@ -1162,12 +1166,16 @@ struct FPlanner
         Guide(OnArc(Pivot-38.+InsetArc)-N*13.);
         if (!Move(Lip-D*29.+N*65.)) return false;
         Guide(OnArc(EntryDistance-PushDistance));
-        Launching=true;
-        if (!Release(Rear)) return false;
+        // Без поля пара гнёзд не задаёт момент вокруг соединяющей их оси.
+        // На длинной дуге успеваем зацепиться снизу до снятия заднего ряда.
+        Overlap=IsTelekinesisSuppressed(P.Host.Get());
+        Launching=!Overlap;
+        auto Catch=[&]() { return Pair(Hands,Far-D*21.,M,65.,true,Rim); };
+        if (!(Overlap ? Catch() : Release(Rear))) return false;
         // This guide marks completion of the tuck. Its position is
         // evaluated from elapsed time, not from the number of samples.
         Guide(OnArc(EntryDistance-PushDistance));
-        if (!Pair(Hands,Far-D*21.,M,65.,true,Rim)) return false;
+        if (!(Overlap ? Release(Rear) : Catch())) return false;
         Launching=false;
         Guide(OnArc(EntryDistance),CatchAngle);
         ArcStart=Guides.Num()-1;
@@ -1222,7 +1230,8 @@ struct FPlanner
         const FVector Exit=FQuat(Side,Angle).RotateVector(D);
         const double Turn=Angle+.5*UE_DOUBLE_PI;
         const auto Near=Lip+Exit*19.;
-        const auto Deep=Lip+Exit*68.;
+        const bool Compact=IsTelekinesisSuppressed(P.Host.Get());
+        const auto Deep=Lip+Exit*(Compact ? 56. : 68.);
         const auto Via=Lip+(N+M)*44.;
         P.ChangingFeet=true;
         // Prepare the leading row for tension before reaching over the
@@ -1308,6 +1317,9 @@ struct FPlanner
 
     bool Mantle(bool Assisted)
     {
+        const bool Compact=IsTelekinesisSuppressed(P.Host.Get());
+        const double Stride=Compact ? 66. : 105.;
+        const double Spread=Compact ? 85. : 105.;
         const FVector Over=Far-D*44.+N*48.;
         const FVector Low=Lip-D*82.+N*FMath::Max(113.,Rise+74.);
         const FVector High=Far+D*76.+N*92.;
@@ -1331,7 +1343,7 @@ struct FPlanner
             // now happens against the high claws, with the rear row driving.
             if (!Move(Low)) return false;
             Guide(Lip-D*96.+N*(105.+Rise*.20),-.075);
-            if (!Pair(Lead,Far+D*103.,N,113.,true,Over)) return false;
+            if (!Pair(Lead,Far+D*(Compact ? 48. : 103.),N,113.,true,Over)) return false;
             Guide(Lip-D*75.+N*(105.+Rise*.46),-.13);
             if ((Assisted && !Release(Hands)) || !Pair(Rear,Lip-D*48.,N,90.,true)) return false;
             Guide(Lip-D*53.+N*(105.+Rise*.60),-.12);
@@ -1341,13 +1353,13 @@ struct FPlanner
             Guide(Lip+D*23.+N*(105.+Rise*.79),.035);
             if (!Move(High)) return false;
             Guide(Far+D*59.+N*92.,.065);
-            if (!Pair(Lead,To-N*105.+D*105.,N,105.,true)) return false;
+            if (!Pair(Lead,To-N*105.+D*Stride,N,Spread,true)) return false;
             Guide(FMath::Lerp(Far+N*96.,To,.63),.04);
             if (!Move(To)) return false;
             // Finish the pull into the last two landings, leaving room
             // for the trailing foot to brake the body on the upper bank.
             Guide(FMath::Lerp(Far+N*100.,To,.84),.02);
-            if (!Pair(Rear,To-N*105.-D*105.,N,105.)) return false;
+            if (!Pair(Rear,To-N*105.-D*Stride,N,Spread)) return false;
             Guide(To);
         }
         else
@@ -1358,6 +1370,7 @@ struct FPlanner
             Guide(FMath::Lerp(Far+N*96.,To,.64),-.03);
             if (!Pair(Lead,Far+D*(Assisted ? 103. : 130.),N,113.,true) ||
                 !Pair(Rear,Far+D*29.,N,93.,true) || (Assisted && !Release(Hands))) return false;
+            if (Compact && !Pair(Lead,Far+D*56.,N,113.,true)) return false;
             Guide(Far+D*52.+N*91.,-.055);
             if (!Move(Middle)) return false;
             Guide(Lip+D*22.+N*(105.+Rise*.78),-.065);
@@ -1367,11 +1380,11 @@ struct FPlanner
             Guide(Lip-D*57.+N*(105.+Rise*.61),-.135);
             if (!Pair(Rear,Lip-D*145.,N,90.,true)) return false;
             Guide(Lip-D*76.+N*(105.+Rise*.49),-.15);
-            if (!Pair(Lead,From-N*105.+D*105.,N,105.,true,Over)) return false;
+            if (!Pair(Lead,From-N*105.+D*Stride,N,Spread,true,Over)) return false;
             Guide(Lip-D*103.+N*(105.+Rise*.14),-.065);
             if (!Move(From)) return false;
             Guide(FMath::Lerp(Lip+N*105.,From,.87)-N*5.,.035);
-            if (!Pair(Rear,From-N*105.-D*105.,N,105.)) return false;
+            if (!Pair(Rear,From-N*105.-D*Stride,N,Spread)) return false;
             Guide(From);
         }
         return CarryThrough();
@@ -1456,6 +1469,8 @@ bool FPlan::RetryEdge()
 {
     if (Cursor || EdgeRetryNormal.IsZero()) return false;
     const FVector Normal=EdgeRetryNormal;
+    TimedThrough=0;
+    RatesOfBody.Reset();
     if (RetrySingles)
     {
         // A different wrist timing changes the entire fitted stroke.

@@ -20,7 +20,7 @@ static bool UpperSeats(FPlan& P)
         Live.Last[I]=R->Quaternion();
         Live.Foot(K).Point=Frame.TransformPosition(Points->Last());
         Live.Foot(K).Rotation=Frame.GetRotation()*Live.Last[I];
-        Live.Foot(K).Angles=*Angles;
+        Live.Foot(K).Angles=Conditions.FindChecked(P.Host).Lookout[I]>0. ? FVector::ZeroVector : *Angles;
     }
     Base=MoveTemp(Live);
     P.Assist=true;
@@ -673,6 +673,25 @@ static bool Recover(AActor* Body,FPlan& Source)
                 if (Prepared) Order->Method="Replant";
                 break;
             }
+    // Поле может пропасть ещё при затягивании опор у кромки. Если
+    // четыре кисти всё ещё держат исходную грань, затормозить и отойти
+    // от края на этих кистях. Проверить целиком и выбег, и возврат:
+    // без места для нового замаха остаётся обычное торможение.
+    if (!Prepared && Source.EdgePass && Source.Obstructed<0 && Count==4 && Status.Suppressed &&
+        Status.Order && Status.Order->Navigator.IsValid() && (Initial.Up()|Status.Order->Normal)<-.999 &&
+        Initial.Body.GetRotation().Equals(Source.Route[0].Body.GetRotation(),.001))
+    {
+        const FVector Back=Source.Center(Source.Route[0])-A.Center;
+        if (Back.Size()>30. && Back.Size()<100. && (Back|A.Velocity)<0.)
+        {
+            FGoal Retreat;
+            Retreat.Center=A.Center+Back.GetClampedToMaxSize(55.);
+            Retreat.Orientation=A.Orientation.Rotator();
+            Retreat.Seconds=1.1;
+            Prepared=Track(*P,Retreat,false);
+            if (Prepared) Order->Method="Retreat";
+        }
+    }
     if (!Prepared && Source.Obstructed<0 && Count>=2 && Source.EdgePass)
         Prepared=StopOnHolds(*P);
     if (!Prepared && (Count || (!Status.Suppressed && A.Velocity.Z>=-.01)))
