@@ -523,7 +523,7 @@ bool FStand::ContinueTrail(float Dt)
     Retries=0;
     if (Part!=EPart::Down) return StartWish();
     Part=EPart::Gate;
-    return Contacts==12;
+    return Math::GaitMotion(Body.Get()).PlantedSlots.Num()==4;
 }
 
 bool FStand::Update(APlayerController* PC,float Dt)
@@ -581,7 +581,8 @@ bool FStand::Update(APlayerController* PC,float Dt)
     }
     const bool LossTest=Number==Walk && Part==Trail::EPart::Recovery;
     const double DropX=Origin.X+(LossTest ? Trail::Loss : 0.);
-    if ((Number==9 || LossTest) && !Dropped && Tile.IsValid() && Contacts>=12 && Focus.X>DropX+.5 &&
+    if ((Number==9 || LossTest) && !Dropped && Tile.IsValid() && Focus.X>DropX+.5 &&
+        Math::GaitMotion(Body.Get()).PlantedSlots.Num()>=4 &&
         Tips.ContainsByPredicate([&](const FVector& Tip)
         {
             return Tip.X>DropX-180. && Tip.X<DropX-60. && Tip.Y<Origin.Y && Tip.Z<Origin.Z-100.;
@@ -592,6 +593,19 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Dropped=true;
     }
     if (Number==Walk) return ContinueTrail(Dt);
+    if (Number==13)
+    {
+        const auto Motion=Math::GaitMotion(Body.Get());
+        // После срыва прежний маршрут отменён. Навигатор сообщает отказ
+        // цели, но устойчивый перехват не является отказом стенда.
+        if (Motion.Reached && (Motion.Method=="Swing" || Motion.Method=="Damp") &&
+            !Motion.PlantedSlots.IsEmpty() && Flag(Body.Get(),"StanceValid"))
+        {
+            Phase=EPhase::Done;
+            Body->Tags.AddUnique("StandCaught");
+            return true;
+        }
+    }
     if (Flag(Nav.Get(),"Active")) return true;
     if ((Number==9 || (Number>=Trip && Number<=Shove)) && !Dropped) return false;
     if (Number!=10 && IndexOf(Nav.Get(),"Result")!=2) return false;
@@ -862,6 +876,7 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
         TEXT("Срыв во время шага"),TEXT("Обрушение половины пола"),TEXT("Падение и приземление"),TEXT("Боковой толчок"),
         TEXT("Поворот на ходу"),TEXT("Разворот на месте"),TEXT("Боковой ход лицом к цели")};
     const TCHAR* State=S->Phase==EPhase::Loading ? TEXT("Загрузка") :
+        S->Phase==EPhase::Done && S->Body.IsValid() && S->Body->ActorHasTag("StandCaught") ? TEXT("Перехват · удержание") :
         S->Phase==EPhase::Done ? TEXT("Финиш") : S->Phase==EPhase::Fault ? TEXT("Остановка") :
         S->Phase==EPhase::Return ? TEXT("Возвращение") :
         S->Phase==EPhase::UnderSheet ? TEXT("По потолку влево") :

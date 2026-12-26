@@ -63,7 +63,8 @@ def stand(w, now):
         assert (p-start).length() < .001 and len(ids) == 12 and set(ids) == {0, 2, 4, 6}
         assert abs(legs+s.field_force.z-4900.) < .01
         if phase == 'ready':
-            assert not s.suppressed and s.field_spent > 0.
+            # Разрешение поля не разгружает уже устойчивые лапы.
+            assert not s.suppressed and abs(legs-4900.) < .01
             report.update(assisted=legs, field=s.field_force.z)
             shot(w, 'on')
             phase, changed = 'initial', now
@@ -93,23 +94,26 @@ def stand(w, now):
         runner, = [a for a in tagged if a.get_class() == body.get_class()]
         assert runner != body
         origin = runner.get_actor_location()
+        rate = u.SystemLibrary.get_console_variable_float_value('beholder.LegForceRate')
+        assert rate > 0.
+        report['deploymentEnd'] = .75 + 1225. / rate
         phase = 'start'
     assert api.gait_motion(body).suppressed  # Клавиша относится только к активному телу.
     s, p, ids, legs = sample(runner)
     if phase == 'start':
-        if not ids:
-            assert not s.suppressed and (p-origin).length() < .001
+        if not s.suppressed and s.elapsed < report['deploymentEnd'] - 1.e-6:
+            assert (p-origin).length() < .001
             if s.field_spent > 0. and len(report['images']) == 2:
                 shot(w, 'placing')
             return False
-        assert s.suppressed and len(report['images']) == 3
+        assert ids and s.suppressed and len(report['images']) == 3
         if p.x > origin.x+2. and s.velocity.length() > 5. and api.swing_slots(runner):
             report.update(inherited=True, onSpeed=s.velocity.length())
             press(w)
             phase, changed = 'resume', now
     elif phase == 'resume':
         assert not s.suppressed
-        if now-changed > .35 and s.field_spent > 0. and s.velocity.length() > 5. and api.swing_slots(runner):
+        if now-changed > .35 and s.velocity.length() > 5. and api.swing_slots(runner):
             report.update(offSpeed=s.velocity.length(), offX=p.x)
             press(w)
             phase, changed = 'stride', now
@@ -123,7 +127,7 @@ def stand(w, now):
             phase, changed = 'restore', now
     else:
         assert phase == 'restore' and not s.suppressed
-        if now-changed >= .25 and s.field_spent > 0.:
+        if now-changed >= .25 and p.x > report['offX']+2.:
             press(w, 'BackSpace')
             phase = 'back'
     return False
@@ -140,8 +144,10 @@ def flight(w, now):
         assert str(api.gait_motion(body).method) == 'Levitate'
         phase = 'rise'
     elif phase == 'rise':
+        assert str(s.method) == 'Levitate', (s.method, s.elapsed, p)
         if s.reached:
             assert not ids and abs(s.field_force.z-4900.) < .01 and s.velocity.length() < .001
+            assert abs(p.z-start.z-155.) < .001
             top, mark = p.z, s.elapsed
             press(w)
             phase = 'fall'
@@ -197,7 +203,16 @@ def tick(dt):
                      if a.get_actor_label() == 'Beholder_Gait_Demo']
             if not body.get_editor_property('StanceValid') or body.get_editor_property('GaitActive'):
                 return
-            phase, start = 'ready', body.get_actor_location()
+            assert api.gait_motion(body).suppressed
+            press(w)
+            phase, start = 'enable', body.get_actor_location()
+            return
+        if phase == 'enable':
+            assert not api.gait_motion(body).suppressed
+            if case == 'flight' and now-report['keys'][0][0] < 1.:
+                assert body.get_editor_property('StanceValid') and not body.get_editor_property('GaitActive')
+                return
+            phase = 'ready'
         if not (stand if case == 'stand' else flight)(w, now):
             return
     except Exception:

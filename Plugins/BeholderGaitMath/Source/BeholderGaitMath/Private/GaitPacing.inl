@@ -1,8 +1,289 @@
+// На раздельных продольных полосах одна сторона может просесть независимо
+// от другой. Оставляем там обычный шаг с резервом для местной перестановки.
+// Поперечные ступени проходим на ходу, если под зеркальной точкой каждого
+// когтя есть продолжение той же плиты.
+static bool AcrossDeck(const FPlan& P,const FPatch& Tip,FVector Origin,FVector Side)
+{
+    const auto Point=Tip.Point-Side*(2.*((Tip.Point-Origin)|Side));
+    FPatch Opposite;
+    return P.Probe(Point+FVector::UpVector,Point-FVector::UpVector,Opposite) &&
+        Opposite.Component==Tip.Component && Opposite.Normal.Z>=.999999 &&
+        FMath::Abs(Opposite.Point.Z-Tip.Point.Z)<.08;
+}
+
+// На ровном участке резервируем путь, а не паузу, для смены несущей
+// диагонали. Все кисти по-прежнему проходят исходные точки взмаха.
+void FPlan::MovingTransfers()
+{
+    using namespace GaitDynamics;
+    const double Rate=LegForceRate.GetValueOnGameThread();
+    const int Last=Route.Num()-1;
+    const auto& Start=Route[0];
+    const FVector Origin=Center(Start),Delta=Center(Route.Last())-Origin;
+    const double Distance=Delta.Size();
+    if (!(Rate>0.) || !FMath::IsFinite(Rate) || Last<4 || Last%4 || Distance<12. ||
+        FMath::Abs(Delta.Z)>.0001 || Start.Up().Z<.999999 ||
+        !Route.Last().Body.GetRotation().Equals(Start.Body.GetRotation(),1.e-7) ||
+        !Dynamics.Omega.IsNearlyZero()) return;
+    // Статические плиты с небольшой разницей высот. На стыке каждую
+    // точку опоры проверяем отдельно. Проверить изменённую
+    // траекторию и весь тормозной путь до отказа от исходного цикла.
+    const auto Deck=Start.Feet[0].Component;
+    const auto Side=(FVector::UpVector^Delta).GetSafeNormal();
+    bool Mixed=Algo::AnyOf(StepClearance,[](double H){return H>0.;});
+    for (int Index:{0,Last})
+        for (const auto& Foot:Route[Index].Feet)
+        {
+            if (!Foot.Tripod || Foot.Contoured) return;
+            Mixed|=Foot.Component!=Deck || Foot.SplitGrip();
+        }
+    if (Mixed)
+        for (int Index:{0,Last})
+            for (const auto& Foot:Route[Index].Feet)
+            for (const auto& Tip:Foot.Claws)
+            {
+                const auto* C=Tip.Component.Get();
+                if (!C || !C->GetOwner() || C->IsSimulatingPhysics() || C->ComponentHasTag("BeholderCarrier") ||
+                    C->GetOwner()->Implements<UBeholderContactReceiver>() || Tip.Normal.Z<.999999 ||
+                    FMath::Abs(Tip.Point.Z-Origin.Z+105.)>6.01 || !AcrossDeck(*this,Tip,Origin,Side)) return;
+            }
+    // У проходной точки разделить разгон и разгрузку. Иначе длинная
+    // передача веса сразу после точки вынуждает корпус вернуться назад.
+    const auto* Goal=SurfaceTarget(*this);
+    const bool Arrive=Goal && Center(Route.Last()).Equals(Goal->Center,.1);
+    const FVector Incoming=Goal && Origin.Equals(Goal->Center,.1) ? Goal->Velocity : Dynamics.Velocity;
+    const FVector Outgoing=Arrive ? Goal->Velocity : FVector::ZeroVector;
+    const FVector Axis=Delta/Distance;
+    if ((Arrive && !Goal->AngularVelocity.IsNearlyZero()) ||
+        (!Outgoing.IsNearlyZero() && !Outgoing.GetSafeNormal().Equals(Axis,1.e-6)) ||
+        (!Incoming.IsNearlyZero() && !Incoming.GetSafeNormal().Equals(Axis,1.e-6))) return;
+    // Оценка времени смены тяги из m·Δv и допустимого dF/dt.
+    // Фактическое распределение усилий проверяется в TimeStride.
+    auto Runway=[Rate](double V) { return V*FMath::Sqrt(.01*Mass*V/Rate); };
+    const double Entry=Incoming.Size()>10. ? Runway(Incoming.Size()) : 0.;
+    const double Exit=Runway(Outgoing.Size());
+    if (Entry+Exit>.45*Distance) return;
+    const int Count=Last/4;
+    const double SwingSeconds=Pace==1 ? .9 : Pace==2 ? .65 : Pace==4 ? .36 : .45;
+    TArray<FSample> Path;
+    Path.Reserve(Last+6);
+    Path.Add(Start);
+    if (Entry>0.)
+    {
+        auto& Ramp=Path.Add_GetRef(Start);
+        Ramp.OpenBeforeLoad=Ramp.MidSwing=false;
+        Ramp.Unload=-1;
+        Ramp.Transfer=0.;
+        Ramp.Seconds=2.*Entry/Incoming.Size();
+    }
+    double Total=0.;
+    for (int J=1;J<=Last;J+=Count)
+    {
+        const int K=Route[J].Swing;
+        if (K<0 || K>=4 || !Route[J-1].Loaded(K) || Route[J+Count-1].Swing>=0) return;
+        const int Previous=Route[J-1].LastLanding;
+        // Два противоположных гнезда можно снять по очереди на одной
+        // несущей диагонали. Для смены диагонали переносим до половины веса.
+        const bool Same=Previous>=0 && Previous<4 &&
+            (((Roots[2*K]*Start.Body).GetLocation()-Origin).GetSafeNormal2D()|
+             ((Roots[2*Previous]*Start.Body).GetLocation()-Origin).GetSafeNormal2D())<-.99;
+        double Load=Same ? .025*Weight : Previous<0 ? .15*Weight : .5*Weight;
+        auto& Shift=Path.Add_GetRef(Route[J-1]);
+        Shift.OpenBeforeLoad=Shift.MidSwing=false;
+        Shift.Unload=K;
+        Shift.Transfer=1.;
+        // При выходе с длинного шага все четыре лапы могут уже делить
+        // вес поровну. Последнее касание тогда не указывает, на какой
+        // диагонали стоит корпус. Зарезервировать ход по реальным силам.
+        if (Mixed && J==1 && OnFeet())
+        {
+            FForces Next;
+            if (Resolve(Shift,nullptr,{FVector::UpVector*Weight},Next,1<<K))
+                for (int L=0;L<4;++L)
+                    Load=FMath::Max(Load,(Next.Feet[L]-Effort.Feet[L]).Size());
+        }
+        Shift.Seconds=FMath::Max(.25,1.05*Load/Rate);
+        Total+=Shift.Seconds;
+        for (int L=J;L<J+Count;++L)
+        {
+            auto& Pose=Path.Add_GetRef(Route[L]);
+            Pose.Seconds=FMath::Max(StrideTimes[L],SwingSeconds/Count);
+            Total+=Pose.Seconds;
+        }
+    }
+    // Последний участок на четырёх опорах: место для торможения, если
+    // продолжение не прошло проверку до последнего касания.
+    auto& Brake=Path.Add_GetRef(Route.Last());
+    Brake.Seconds=FMath::Max(.4,SwingSeconds);
+    Total+=Brake.Seconds;
+    const double Speed=(Distance-Entry-Exit)/Total;
+    if (!(Speed>0.) || !FMath::IsFinite(Speed)) return;
+    double Time=0.;
+    for (int J=1;J+1<Path.Num();++J)
+    {
+        auto& S=Path[J];
+        if (J>1 || Entry==0.) Time+=S.Seconds;
+        const auto Base=S;
+        Orient(S,Start.Body.GetRotation(),Origin+Axis*(Entry+Speed*Time));
+        S.Acceleration=FVector::ZeroVector;
+        for (int K=0;K<4;++K)
+        {
+            const int I=2*K;
+            auto& Chain=S.Points[I];
+            const auto Frame=Roots[I]*S.Body;
+            const auto& Seed=Base.Points[I];
+            S.Last[I]=(Frame.GetRotation().Inverse()*S.Feet[K].Rotation).GetNormalized();
+            Chain[40]=Frame.InverseTransformPosition(S.Feet[K].Head());
+            Chain[39]=Chain[40]-S.Last[I].GetAxisZ()*(Seed[40]-Seed[39]).Size();
+            const FVector Span=Chain[39]-Chain[1],Old=Seed[39]-Seed[1];
+            const double Limit=Limits[I]-.000001;
+            if (Span.Size()>38.*Limit) return;
+            // Равномерная доля смещения гнезда. При полном выдвижении
+            // уменьшать изгиб всей цепи, сохраняя обе крайние секции.
+            double Bow=1.;
+            for (int L=2;L<=39;++L)
+            {
+                const FVector A=Span/38.,B=Seed[L]-Seed[L-1]-Old/38.;
+                if ((A+Bow*B).SizeSquared()<=Limit*Limit) continue;
+                const double Dot=A|B;
+                Bow=(-Dot+FMath::Sqrt(Dot*Dot+B.SizeSquared()*(Limit*Limit-A.SizeSquared())))/B.SizeSquared();
+            }
+            for (int L=2;L<39;++L)
+            {
+                const double U=double(L-1)/38.;
+                Chain[L]=Chain[1]+Span*U+(Seed[L]-Seed[1]-Old*U)*Bow;
+            }
+        }
+    }
+    // Если подбор вылета укоротил последний цикл на несколько сантиметров,
+    // попробовать дотормозить над уже поставленными кистями. Это не должно
+    // сместить опоры перед сменой поверхности или проходной точкой.
+    const FVector Extra=(Intent.GetLocation()-Brake.Body.GetLocation())*FVector(1.,1.,0.);
+    if (Extra.SizeSquared()>FMath::Square(Scalar(Owner.Get(),"Acceptance")) &&
+        Extra.SizeSquared()<144. && Extra.GetSafeNormal().Equals(Delta.GetSafeNormal(),1.e-7) &&
+        !SurfaceTarget(*this,true) && !Flag(Owner.Get(),"Pursuing") && !Scalar(Owner.Get(),"AttackRange"))
+    {
+        auto Stop=Brake;
+        Stop.Body.AddToTranslation(Extra);
+        Stop.ExitVelocity=FVector::ZeroVector;
+        FSweepBatch Batch;
+        if ((!Goal || (Goal->Velocity.IsNearlyZero() && Goal->AngularVelocity.IsNearlyZero() &&
+             Goal->Center.Equals(Center(Stop),.1))) &&
+            Arrest::Fit(*this,Brake,Stop) && Balance(Stop,Center(Stop),-1) &&
+            Clear(Path.Last(1),Stop,Batch,true))
+        {
+            Brake=MoveTemp(Stop);
+            End=Brake.Body;
+        }
+    }
+    if (Mixed)
+    {
+        auto Trial=Continuation(Start);
+        Trial->Route=Path;
+        Trial->FootDrive=true;
+        if (Arrive) Trial->FinalSpeed=GaitDynamics::FSpeed{Outgoing,FVector::ZeroVector};
+        FSweepBatch Sweeps;
+        for (int J=1;J<Path.Num();++J)
+            if (!Trial->Clear(Path[J-1],Path[J],Sweeps,true))
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Transfer sweep %d slot %d"),J,Sweeps.Slot);
+                return;
+            }
+        if (!Trial->TimeStride(Speed))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Transfer timing rejected %.2f at %s entry %s"),Speed,*Origin.ToString(),*Trial->Dynamics.Velocity.ToString());
+            return;
+        }
+    }
+    StrideSpeed=Speed;
+    Route=MoveTemp(Path);
+    StrideTimes.SetNum(Route.Num());
+    for (int J=1;J<Route.Num();++J) StrideTimes[J]=Route[J].Seconds;
+}
+
+// Внутри цикла движение по инерции. На входе и выходе — участки
+// постоянного ускорения: dx = (v0+v1) dt/2. Никакой записи в Dynamics.
+bool FPlan::TimeStride(double Limit)
+{
+    using namespace GaitDynamics;
+    const int EndIndex=Route.Num()-1;
+    const FVector Axis=(Center(Route.Last())-Dynamics.Center).GetSafeNormal();
+    if (Axis.IsZero() || !Dynamics.Omega.IsNearlyZero() || (Axis|Dynamics.Velocity)<-1.e-6 ||
+        !(Axis^Dynamics.Velocity).IsNearlyZero() || !OnFeet() ||
+        (FinalSpeed && (!FinalSpeed->Angular.IsNearlyZero() ||
+         (!FinalSpeed->Linear.IsNearlyZero() && !FinalSpeed->Linear.GetSafeNormal().Equals(Axis,1.e-6))))) return false;
+    const double Exit=FinalSpeed ? FinalSpeed->Linear.Size() : 0.;
+    const double Rate=LegForceRate.GetValueOnGameThread();
+    TArray<double,TInlineAllocator<64>> Original;
+    for (int J=Cursor+1;J<=EndIndex;++J) Original.Add(Route[J].Seconds);
+    RatesOfBody.SetNum(Route.Num());
+    for (double Speed=Limit;Speed>=Limit*.25;Speed*=.85)
+    {
+        auto State=Dynamics;
+        auto F=Effort;
+        int J=Cursor+1;
+        for (;J<=EndIndex;++J)
+        {
+            const double V=J==EndIndex ? Exit : Speed;
+            const double Sum=(State.Velocity|Axis)+V;
+            if (!(Sum>0.)) break;
+            Route[J].Seconds=2.*((Center(Route[J])-State.Center)|Axis)/Sum;
+            if (Route[J].Seconds<.0002) break;
+            RatesOfBody[J]={Axis*V,FVector::ZeroVector};
+            if (!Integrate(J,State,F)) break;
+        }
+        if (J<=EndIndex) continue;
+        TimedThrough=EndIndex;
+        TimedForceRate=Rate;
+        return true;
+    }
+    for (int J=Cursor+1;J<=EndIndex;++J) Route[J].Seconds=Original[J-Cursor-1];
+    return false;
+}
+
+void FPlan::JoinMovingStride()
+{
+    if (TriedJoin || !Ahead || Ahead->Baking.IsValid() || Ahead->Checked+1!=Ahead->Route.Num() ||
+        Ahead->StrideSpeed<=0. || FinalSpeed || !OnFeet() || Cursor+2>=Route.Num() ||
+        !Traffic->Moving.IsEmpty() || !Ahead->SupportsCurrent(&Ahead->Route[0])) return;
+    TriedJoin=true;
+    const int Last=Route.Num()-1;
+    const auto Axis=(Center(Route.Last())-Dynamics.Center).GetSafeNormal();
+    const auto NextAxis=(Center(Ahead->Route.Last())-Center(Route.Last())).GetSafeNormal();
+    if (!Axis.Equals(NextAxis,1.e-7)) return;
+    auto State=Dynamics;
+    auto F=Effort;
+    for (int J=Cursor+1;J<Last;++J) if (!Integrate(J,State,F)) return;
+    // Меняется только ещё не начатый тормозной участок. Попробовать
+    // меньшую скорость на стыке, если следующая разгрузка требует времени.
+    for (double Scale:{1.,.75,.5,.25})
+    {
+        const double Speed=FMath::Min(State.Velocity.Size(),Ahead->StrideSpeed)*Scale;
+        if (Speed<.001) return;
+        auto Next=Ahead->Continuation(Ahead->Route[0]);
+        Next->Route=Ahead->Route;
+        Next->FootDrive=true;
+        Next->Dynamics=State;
+        Next->Effort=F;
+        Next->FinalSpeed=Ahead->FinalSpeed;
+        auto Coast=Route.Last();
+        Coast.Seconds=2.*(Center(Coast)-State.Center).Size()/(State.Velocity.Size()+Speed);
+        const GaitDynamics::FSpeed Exit{Axis*Speed,FVector::ZeroVector};
+        if (!IntegrateSpan(Route[Last-1],Coast,Exit,Next->Dynamics,Next->Effort,nullptr,Last) ||
+            !Next->TimeStride(Ahead->StrideSpeed)) continue;
+        Route.Last().Seconds=Coast.Seconds;
+        RatesOfBody[Last]=Exit;
+        JoinedStride=true;
+        return;
+    }
+}
+
 // Сквозной темп разрешён только с полностью проверенным продолжением.
 // Считаем оба цикла из текущего состояния, включая торможение в конце
 // второго. На стыке у них одна касательная, без стоячего хвоста первого.
 void FPlan::JoinStride()
 {
+    if (StrideSpeed>0.) { JoinMovingStride(); return; }
     if (TriedJoin || !Ahead || Handoff<=Cursor+1 || FinalSpeed || !StrideTimes.IsValidIndex(Handoff) ||
         Ahead->Baking.IsValid() || Ahead->Checked+1!=Ahead->Route.Num() ||
         !Ahead->ArrivalEnd || !Ahead->StrideTimes.IsValidIndex(Ahead->TravelEnd()) ||
@@ -17,11 +298,11 @@ void FPlan::JoinStride()
     // растягивание этого остатка потребовало бы резкого торможения.
     const int Start=BetweenSamples ? Cursor+1 : Cursor;
     auto Trial=Continuation(Route[Start]);
+    Trial->FootDrive=FootDrive;
     Trial->Dynamics=Dynamics;
     if (BetweenSamples)
     {
-        GaitDynamics::FForces Forces;
-        if (!Integrate(Start,Trial->Dynamics,Forces)) return;
+        if (!Integrate(Start,Trial->Dynamics,Trial->Effort)) return;
     }
     const int Joint=Handoff-Start;
     Trial->Route.Reserve(Joint+1+Ahead->Checked);
@@ -41,6 +322,7 @@ void FPlan::JoinStride()
     {
         Route[Start+J].Seconds=Trial->Route[J].Seconds;
         RatesOfBody[Start+J]=Trial->RatesOfBody[J];
+        if (Trial->ReleaseTimes.IsValidIndex(J)) ReleaseTimes[Start+J]=Trial->ReleaseTimes[J];
     }
     for (int J=1;J<=Ahead->Checked;++J)
         Ahead->Route[J].Seconds=Trial->Route[Joint+J].Seconds;
@@ -62,13 +344,18 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         (A.Swing>=0 && B.Swing>=0 && (A.Swing!=B.Swing || A.Partner!=B.Partner))) return false;
 
     FState Cut=State;
+    const auto Prior=Last;
     if (!Integrate(J,Cut,Last,&First)) return false;
     Cut=State;
     const double Half=B.Seconds*.5;
-    Cut.Advance(First.Total,FMath::Min(Seconds,Half));
-    if (Seconds>Half) Cut.Advance(Last.Total,Seconds-Half);
-
     const double U=Seconds/B.Seconds;
+    if (!ReachLoads.IsEmpty())
+        Cut.AdvanceRamp(First.Total,{FMath::Lerp(First.Total.Force,Last.Total.Force,U)},Seconds);
+    else
+    {
+        Cut.Advance(First.Total,FMath::Min(Seconds,Half));
+        if (Seconds>Half) Cut.Advance(Last.Total,Seconds-Half);
+    }
     Pose=A;
     Pose.Seconds=Seconds;
     Pose.MidSwing=Pose.OpenBeforeLoad=false;
@@ -76,8 +363,16 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     Pose.Transfer=FMath::Lerp(A.Transfer,B.Transfer,U);
     Pose.ExitVelocity=Cut.Velocity;
     if (A.Swing<0) { Pose.Swing=B.Swing; Pose.Partner=B.Partner; }
-    Orient(Pose,Cut.Orientation,Cut.Center);
-    for (int K=0;K<A.Count();++K)
+    // На неподвижной передаче веса не пересобирать цепи заново: у
+    // предельно выпрямленной секции округление может превысить её длину.
+    bool Stationary=A.Swing<0 && B.Swing<0 && A.Body.Equals(B.Body,0.) &&
+        Center(A).Equals(Cut.Center,1.e-8) && A.Body.GetRotation().Equals(Cut.Orientation,1.e-10);
+    for (int K=0;Stationary && K<A.Count();++K)
+        Stationary=A.Points[FSample::Slot(K)]==B.Points[FSample::Slot(K)] &&
+            A.Foot(K).Angles==B.Foot(K).Angles && A.Foot(K).Rotation==B.Foot(K).Rotation &&
+            A.Foot(K).Head()==B.Foot(K).Head() && A.Loaded(K)==B.Loaded(K);
+    if (!Stationary) Orient(Pose,Cut.Orientation,Cut.Center);
+    for (int K=0;!Stationary && K<A.Count();++K)
     {
         const int I=FSample::Slot(K);
         const auto Frame=Roots[I]*Pose.Body;
@@ -121,12 +416,48 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     FSweepBatch Batch;
     if (!Clear(A,Pose,Batch,true) || !Clear(Pose,B,Batch,true)) return false;
     auto AtCut=State;
-    if (!IntegrateSpan(A,Pose,{Cut.Velocity,Cut.Omega},AtCut,Last,&First)) return false;
+    FForces Aim;
+    Aim.Total.Force=FMath::Lerp(Prior.Total.Force,Last.Total.Force,U);
+    const auto Goal=Last;
+    auto Split=[&](double Fraction)
+    {
+        for (int K=0;K<8;++K)
+            Aim.Feet[K]=FMath::Lerp(Prior.Feet[K],Goal.Feet[K],Fraction);
+        AtCut=State;
+        Last=Prior;
+        return IntegrateSpan(A,Pose,{Cut.Velocity,Cut.Omega},AtCut,Last,&First,J,nullptr,&Aim);
+    };
+    if (!Split(U))
+    {
+        // В начале нового цикла сначала погасить остаток ускорения
+        // предыдущего. На смену диагонали в этом кадре остаётся меньшая
+        // доля dF/dt. Остаток передачи до отрыва проверяем ниже целиком.
+        if (StrideSpeed<=0. || !OnFeet() || A.Swing>=0 || B.Swing>=0 || B.Unload<0 ||
+            (!Split(.85*U) && !Split(.5*U) && !Split(0.))) return false;
+    }
     auto EndState=AtCut;
-    FForces Tail;
+    FForces Tail=Last;
     FSample EndPose=B;
     EndPose.Seconds-=Seconds;
-    if (!IntegrateSpan(Pose,EndPose,RatesOfBody[J],EndState,Tail,nullptr)) return false;
+    if (!IntegrateSpan(Pose,EndPose,RatesOfBody[J],EndState,Tail,nullptr,J)) return false;
+    // Конечная скорость та же, но после дробления распределение сил
+    // может измениться. Проверить вход в следующий такт из нового состояния.
+    bool Released=false;
+    for (int L=J+1;L<=TimedThrough;++L)
+    {
+        if (!Integrate(L,EndState,Tail)) return false;
+        // Выдвижение свободной кисти не разгружает опору: внутренние
+        // усилия продолжают влиять на движение до снятия нагруженной лапы.
+        if (!OnFeet()) break;
+        if (L+1<Route.Num() && Route[L].Swing<0 && Route[L+1].Swing>=0 &&
+            Route[L].Loaded(Route[L+1].Swing))
+        {
+            // После первого отрыва изменившийся распор может проявиться
+            // при следующей передаче веса на другую диагональ.
+            if (Released) break;
+            Released=true;
+        }
+    }
     State=AtCut;
     return true;
 }

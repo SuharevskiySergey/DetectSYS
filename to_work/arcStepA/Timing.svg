@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 884" width="1200" height="884">
+<title>Игровое время на трассе T и на низких ступенях</title>
+<rect width="1200" height="884" fill="#111e2b"/>
+<g font-family="Segoe UI, sans-serif" font-size="17" fill="#d5e2ec">
+<text x="45" y="53" text-anchor="start" fill="#fff" font-size="31">Движение без телекинеза</text>
+<text x="45" y="88" text-anchor="start" fill="#d5e2ec" font-size="17">UE 5.9    /    500 кг    /    Запрос длинного шага 1 м/с    /    Игровое время, с</text>
+<text x="45" y="146" text-anchor="start" fill="#fff" font-size="23">До отметки 206 м на T   ·   8 Гц   ·   3 500 Н/с</text>
+<text x="860" y="146" text-anchor="end" fill="#9aafc5" font-size="18">flexA</text>
+<text x="1000" y="146" text-anchor="end" fill="#55dfc4" font-size="18">arcStepA</text>
+<text x="1150" y="146" text-anchor="end" fill="#fff" font-size="18">Ускорение</text>
+<text x="45" y="191" text-anchor="start" fill="#d5e2ec" font-size="17">До ступеней</text>
+<rect x="300.00" y="178" width="6.50" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="188" width="5.70" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="191" text-anchor="end" fill="#9aafc5" font-size="17">45,88</text>
+<text x="1000" y="191" text-anchor="end" fill="#55dfc4" font-size="17">40,25</text>
+<text x="1150" y="191" text-anchor="end" fill="#fff" font-size="17">1,14×</text>
+<text x="45" y="228" text-anchor="start" fill="#d5e2ec" font-size="17">Низкие ступени</text>
+<rect x="300.00" y="215" width="24.28" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="225" width="3.59" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="228" text-anchor="end" fill="#9aafc5" font-size="17">171,38</text>
+<text x="1000" y="228" text-anchor="end" fill="#55dfc4" font-size="17">25,38</text>
+<text x="1150" y="228" text-anchor="end" fill="#fff" font-size="17">6,75×</text>
+<text x="45" y="265" text-anchor="start" fill="#d5e2ec" font-size="17">Потолок, разрыв, плитка</text>
+<rect x="300.00" y="252" width="53.85" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="262" width="54.61" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="265" text-anchor="end" fill="#9aafc5" font-size="17">380,12</text>
+<text x="1000" y="265" text-anchor="end" fill="#55dfc4" font-size="17">385,50</text>
+<text x="1150" y="265" text-anchor="end" fill="#fff" font-size="17">0,99×</text>
+<text x="45" y="302" text-anchor="start" fill="#d5e2ec" font-size="17">Блок и тонкая плита</text>
+<rect x="300.00" y="289" width="142.73" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="299" width="128.99" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="302" text-anchor="end" fill="#9aafc5" font-size="17">1 007,50</text>
+<text x="1000" y="302" text-anchor="end" fill="#55dfc4" font-size="17">910,50</text>
+<text x="1150" y="302" text-anchor="end" fill="#fff" font-size="17">1,11×</text>
+<text x="45" y="339" text-anchor="start" fill="#d5e2ec" font-size="17">Уступы и выход на дорогу</text>
+<rect x="300.00" y="326" width="104.89" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="336" width="94.56" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="339" text-anchor="end" fill="#9aafc5" font-size="17">740,38</text>
+<text x="1000" y="339" text-anchor="end" fill="#55dfc4" font-size="17">667,50</text>
+<text x="1150" y="339" text-anchor="end" fill="#fff" font-size="17">1,11×</text>
+<text x="45" y="376" text-anchor="start" fill="#d5e2ec" font-size="17">Дорога 96–137,1 м</text>
+<rect x="300.00" y="363" width="172.43" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="373" width="140.30" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="376" text-anchor="end" fill="#9aafc5" font-size="17">1 217,12</text>
+<text x="1000" y="376" text-anchor="end" fill="#55dfc4" font-size="17">990,38</text>
+<text x="1150" y="376" text-anchor="end" fill="#fff" font-size="17">1,23×</text>
+<text x="45" y="413" text-anchor="start" fill="#d5e2ec" font-size="17">Склоны, сферы и трубы</text>
+<rect x="300.00" y="400" width="417.60" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="410" width="157.52" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="413" text-anchor="end" fill="#9aafc5" font-size="17">2 947,75</text>
+<text x="1000" y="413" text-anchor="end" fill="#55dfc4" font-size="17">1 111,88</text>
+<text x="1150" y="413" text-anchor="end" fill="#fff" font-size="17">2,65×</text>
+<rect x="45.00" y="444" width="1105.00" height="7" rx="3" fill="#2d4358"/>
+<text x="45" y="489" text-anchor="start" fill="#fff" font-size="20">Всего с развёртыванием</text>
+<text x="860" y="489" text-anchor="end" fill="#9aafc5" font-size="20">6 510,125</text>
+<text x="1000" y="489" text-anchor="end" fill="#55dfc4" font-size="20">4 131,375</text>
+<text x="1150" y="489" text-anchor="end" fill="#fff" font-size="20">1,58×</text>
+<text x="45" y="563" text-anchor="start" fill="#fff" font-size="23">Три ступени на T   ·   20–28,4 м   ·   15 Гц</text>
+<text x="860" y="563" text-anchor="end" fill="#9aafc5" font-size="18">flexA</text>
+<text x="1000" y="563" text-anchor="end" fill="#55dfc4" font-size="18">arcStepA</text>
+<text x="1150" y="563" text-anchor="end" fill="#fff" font-size="18">Ускорение</text>
+<text x="45" y="613" text-anchor="start" fill="#d5e2ec" font-size="17">500 Н/с на лапу</text>
+<rect x="300.00" y="600" width="422.87" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="610" width="110.73" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="613" text-anchor="end" fill="#9aafc5" font-size="17">422,87</text>
+<text x="1000" y="613" text-anchor="end" fill="#55dfc4" font-size="17">110,73</text>
+<text x="1150" y="613" text-anchor="end" fill="#fff" font-size="17">3,82×</text>
+<text x="45" y="651" text-anchor="start" fill="#d5e2ec" font-size="17">2 000 Н/с на лапу</text>
+<rect x="300.00" y="638" width="205.73" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="648" width="34.60" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="651" text-anchor="end" fill="#9aafc5" font-size="17">205,73</text>
+<text x="1000" y="651" text-anchor="end" fill="#55dfc4" font-size="17">34,60</text>
+<text x="1150" y="651" text-anchor="end" fill="#fff" font-size="17">5,95×</text>
+<text x="45" y="689" text-anchor="start" fill="#d5e2ec" font-size="17">2 500 Н/с на лапу</text>
+<rect x="300.00" y="676" width="185.87" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="686" width="28.53" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="689" text-anchor="end" fill="#9aafc5" font-size="17">185,87</text>
+<text x="1000" y="689" text-anchor="end" fill="#55dfc4" font-size="17">28,53</text>
+<text x="1150" y="689" text-anchor="end" fill="#fff" font-size="17">6,51×</text>
+<text x="45" y="727" text-anchor="start" fill="#d5e2ec" font-size="17">3 000 Н/с на лапу</text>
+<rect x="300.00" y="714" width="175.87" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="724" width="25.47" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="727" text-anchor="end" fill="#9aafc5" font-size="17">175,87</text>
+<text x="1000" y="727" text-anchor="end" fill="#55dfc4" font-size="17">25,47</text>
+<text x="1150" y="727" text-anchor="end" fill="#fff" font-size="17">6,91×</text>
+<text x="45" y="765" text-anchor="start" fill="#d5e2ec" font-size="17">3 500 Н/с на лапу</text>
+<rect x="300.00" y="752" width="164.07" height="7" rx="3" fill="#9aafc5"/>
+<rect x="300.00" y="762" width="22.93" height="7" rx="3" fill="#55dfc4"/>
+<text x="860" y="765" text-anchor="end" fill="#9aafc5" font-size="17">164,07</text>
+<text x="1000" y="765" text-anchor="end" fill="#55dfc4" font-size="17">22,93</text>
+<text x="1150" y="765" text-anchor="end" fill="#fff" font-size="17">7,15×</text>
+<text x="45" y="823" text-anchor="start" fill="#d5e2ec" font-size="16">Низкие ступени: вход 20 см/с, выход с остановкой. На каждой строке одинаковый предел изменения силы.</text>
+<text x="45" y="850" text-anchor="start" fill="#d5e2ec" font-size="16">Полосы сравнимы внутри своего раздела. Время отсчитывается по игровым часам, а не по времени работы ПК.</text>
+</g>
+</svg>

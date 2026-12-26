@@ -42,11 +42,85 @@ def press(w, name):
     assert player.apply_input(request)
 
 
+def check_reach(s, ids, forces, swing):
+    """Сверка по опубликованным точкам и гнёздам, независимо от LegLimits."""
+    center = body.get_editor_property('Shell').get_world_location()
+    moment = (s.field_torque+s.contact_torque)/49.
+    audit = report.setdefault('audit', dict(chains=0, loaded=0, moment=0., longest=0.))
+    for i in (0, 2, 4, 6):
+        driver = body.get_editor_property('Driver'+str(i)).get_editor_property('ChildActor')
+        leg = driver.get_editor_property('Leg7ZLeg')
+        frame = leg.get_editor_property('LegRoot').get_world_transform()
+        points = list(leg.get_editor_property('Points'))
+        limit = leg.get_editor_property('RuntimeMaxLength')
+        assert len(points) == 41 and abs(limit*frame.scale3d.x*40.-250.) < .001
+        longest = max((b-a).length() for a, b in zip(points, points[1:]))
+        assert longest <= limit+.00001
+        audit['longest'] = max(audit['longest'], longest*frame.scale3d.x)
+        audit['chains'] += 1
+        load = sum((v for j, v in zip(ids, forces) if j == i), u.Vector())
+        f = s.socket_forces[i]
+        assert (load*4900.-f).length() < .001
+        moment += (frame.translation-center).cross(load)
+        if f.length() > .001:
+            assert i not in swing
+            axis = f/f.length()
+            arm = max((frame.transform_location(v)-frame.translation).cross(axis).length() for v in points)
+            margin = 4910.*max(0., 1.-arm/(40.*limit*frame.scale3d.x))-f.length()
+            assert margin >= -.01
+            audit['loaded'] += 1
+            audit['margin'] = min(audit.get('margin', margin), margin)
+    audit['moment'] = max(audit['moment'], (moment-api.drive_moment(body)).length())
+    assert audit['moment'] < .001
+
+
+def change_tempo(w, s, x, swing):
+    """После измерения старого интервала задать предел для следующего."""
+    global measure_force_rate
+    changes = globals().get('tempo_changes', ())
+    if not changes:
+        return
+    index = len(report.setdefault('tempo', []))
+    if index >= len(changes):
+        return
+    distance, phase_name, rate, speed = changes[index]
+    if x < distance or phase_name not in ('any', 'swing' if swing else 'hold'):
+        return
+    for key, value in [('beholder.LegForceRate', rate), ('beholder.WalkSpeed', speed)]:
+        if value is not None:
+            assert value > 0.
+            u.SystemLibrary.execute_console_command(w, key+' '+str(value))
+            assert abs(u.SystemLibrary.get_console_variable_float_value(key)-value) < .00001
+    measure_force_rate = u.SystemLibrary.get_console_variable_float_value('beholder.LegForceRate')
+    report['tempo'].append([s.elapsed, x, s.velocity.x, swing, measure_force_rate,
+                            u.SystemLibrary.get_console_variable_float_value('beholder.WalkSpeed')])
+
+
 def observe(w, now):
     global previous, before, off
     p = body.get_editor_property('Shell').get_world_location()-origin
     s = api.gait_motion(body)
     n = s.selected_goal
+    if globals().get('measure_force_rate') and len(s.socket_forces) == 8:
+        prev = report.get('force_sample')
+        report['force_sample'] = [s.elapsed, [v.to_tuple() for v in s.socket_forces]]
+        if prev:
+            dt = s.elapsed-prev[0]
+            assert dt >= 0.
+            for slot, (v, f) in enumerate(zip(prev[1], s.socket_forces)):
+                change = (f-u.Vector(*v)).length()
+                # На участке с разрушаемой плиткой исчезновение реакции
+                # допустимо только у действительно сорванной лапы.
+                if (n == 7 and not tile.get_actor_enable_collision() and f.length() == 0. and change and
+                        any(4300. < tip.x-origin.x < 4420. and tip.y < origin.y and
+                            abs(tip.z-origin.z+105.) < 1. for tip in before.get(slot, []))):
+                    continue
+                assert change <= measure_force_rate*dt+.0001, (slot, dt, change, v, f)
+                if dt:
+                    key = 'deployment_rate' if n < 0 and previous < 0 else 'movement_rate'
+                    report[key] = max(report.get(key, 0.), change/dt)
+                    maxima = report.setdefault('rate_by_slot', [0.]*8)
+                    maxima[slot] = max(maxima[slot], change/dt)
     failed = body.actor_has_tag('StandFailed')
     if n < 0 and previous < 0:
         assert not failed and now-start < 25.
@@ -54,6 +128,23 @@ def observe(w, now):
     ids, tips, normals, forces = api.claw_contacts(body)
     swing = list(api.swing_slots(body))
     held = sorted(set(ids))
+    planted = sorted(s.planted_slots)
+    if globals().get('measure_stride') and n == 0:
+        # Сравнивать реальный ход и импульс, в том числе пока все кисти
+        # стоят на месте. Редкие строки основного отчёта пропускают касания.
+        report.setdefault('stride', []).append([
+            now-start, s.elapsed, p.x, s.velocity.x, s.linear_impulse.x, swing, planted,
+            [v.z for v in s.socket_forces], s.field_spent])
+        if swing:
+            assert len(swing) == 1 and len(planted) == 3
+            assert not s.socket_forces[swing[0]].length()
+            if globals().get('measure_reach'):
+                assert len(held) == 3 and all(s.socket_forces[i].length() > 0. for i in held)
+        if globals().get('measure_reach'):
+            check_reach(s, ids, forces, swing)
+            report.setdefault('reach', []).append([
+                s.elapsed, p.x, s.velocity.x, swing, [v.to_tuple() for v in s.socket_forces],
+                list(s.leg_limits), s.field_spent])
     report['frames'] += 1
     report['legs'] = sorted(set(report['legs']).union(held))
     if globals().get('collect_pacing', False):
@@ -76,7 +167,7 @@ def observe(w, now):
         report['blocked'] = row
         return True
     assert not body.actor_has_tag('StandComplete'), row
-    assert not set(swing).intersection(held)
+    assert not set(swing).intersection(planted) and set(held) <= set(planted)
     assert len(ids) == len(held)*3 and len(held) >= 2 and body.get_editor_property('StanceValid'), row
     assert nav.get_editor_property('Pace') == 4
     assert (s.linear_impulse-s.velocity*5.).length() < .005
@@ -101,6 +192,11 @@ def observe(w, now):
             report['maxSlip'] = max(report['maxSlip'], (t-before[i][digit]).length())
         current[i].append(t)
     assert report['maxSlip'] < .01
+    if n == 0 and globals().get('measure_reach'):
+        for i, positions in current.items():
+            if i not in before:
+                report.setdefault('landings', []).append([i, [(tip-origin).to_tuple() for tip in positions]])
+        change_tempo(w, s, p.x, swing)
     before = current
     if n < 0:
         report.setdefault('recovery', []).append(row)
@@ -109,11 +205,11 @@ def observe(w, now):
     if n != previous:
         if previous >= 0:
             assert (p-u.Vector(*points[previous])).length() < .15, row
-            assert not swing and len(held) == 4, row
+            assert not swing and len(planted) == 4, row
             assert body.get_actor_up_vector().z*(-1 if previous in (9, 11) else 1) > .9999
             assert body.get_actor_forward_vector().x > .9999
             if previous in (2, 10, 14):
-                assert held == [1, 3, 5, 7] and all(a.z < -.999 for a in normals)
+                assert planted == [1, 3, 5, 7] and all(a.z < -.999 for a in normals)
             if previous in (9, 11):
                 assert all(a.y > .999 for a in normals)
             if previous in (0, 21, 22, 23, 24, 25):
@@ -191,9 +287,9 @@ def tick(dt):
         if now < 4. or now == last:
             return
         last = now
-        assert now < 1700., (phase, previous, report['rows'][-1:])
+        assert now < (45000. if globals().get('measure_force_rate') else 1700.), (phase, previous, report['rows'][-1:])
         if phase == 'arena':
-            if off:
+            if not off:
                 press(w, 'K')
             phase = 'choose'
             return

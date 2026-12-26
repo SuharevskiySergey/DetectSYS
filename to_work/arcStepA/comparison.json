@@ -1,0 +1,338 @@
+{
+ "flexA": {
+  "tag": "roadBaseFull_816b0511256a",
+  "dll": "6986b8c59eb8b79262a4cd396fd4645afd75fa73f62aa3dfcff4774f62feb7db",
+  "fps": 8,
+  "parts": [
+   {
+    "name": "Развёртывание",
+    "through": 0,
+    "seconds": 3.125
+   },
+   {
+    "name": "Прямая",
+    "through": 1,
+    "seconds": 42.75
+   },
+   {
+    "name": "Низкие ступени",
+    "through": 2,
+    "seconds": 171.375
+   },
+   {
+    "name": "Потолок и ворота",
+    "through": 5,
+    "seconds": 107.125
+   },
+   {
+    "name": "Разрыв",
+    "through": 6,
+    "seconds": 165.25
+   },
+   {
+    "name": "Плитка",
+    "through": 8,
+    "seconds": 107.75
+   },
+   {
+    "name": "Толстый блок",
+    "through": 13,
+    "seconds": 542.875
+   },
+   {
+    "name": "Тонкая плита",
+    "through": 16,
+    "seconds": 464.625
+   },
+   {
+    "name": "Высокие уступы",
+    "through": 21,
+    "seconds": 527.125
+   },
+   {
+    "name": "Подход к дороге",
+    "through": 22,
+    "seconds": 213.25
+   },
+   {
+    "name": "Подъём",
+    "through": 23,
+    "seconds": 312.625
+   },
+   {
+    "name": "Низкий проход",
+    "through": 24,
+    "seconds": 419.5
+   },
+   {
+    "name": "Обход стены",
+    "through": 25,
+    "seconds": 485.0
+   },
+   {
+    "name": "Склоны, сферы и трубы",
+    "through": 26,
+    "seconds": 2947.75
+   }
+  ],
+  "seconds": 6510.125,
+  "checkpoint": [
+   6518.0,
+   26,
+   [
+    20702.623893763575,
+    0.0,
+    0.0021104556578848133
+   ]
+  ]
+ },
+ "arcStepA": {
+  "tag": "roadFull_dfda4ffc876e",
+  "dll": "cf9f0cf2bc0e1ad96cc449e4a15a20b363e62abb856b5ee4e9dde8168e4456bf",
+  "fps": 8,
+  "parts": [
+   {
+    "name": "Развёртывание",
+    "through": 0,
+    "seconds": 3.25
+   },
+   {
+    "name": "Прямая",
+    "through": 1,
+    "seconds": 37.0
+   },
+   {
+    "name": "Низкие ступени",
+    "through": 2,
+    "seconds": 25.375
+   },
+   {
+    "name": "Потолок и ворота",
+    "through": 5,
+    "seconds": 112.125
+   },
+   {
+    "name": "Разрыв",
+    "through": 6,
+    "seconds": 167.75
+   },
+   {
+    "name": "Плитка",
+    "through": 8,
+    "seconds": 105.625
+   },
+   {
+    "name": "Толстый блок",
+    "through": 13,
+    "seconds": 486.0
+   },
+   {
+    "name": "Тонкая плита",
+    "through": 16,
+    "seconds": 424.5
+   },
+   {
+    "name": "Высокие уступы",
+    "through": 21,
+    "seconds": 486.625
+   },
+   {
+    "name": "Подход к дороге",
+    "through": 22,
+    "seconds": 180.875
+   },
+   {
+    "name": "Подъём",
+    "through": 23,
+    "seconds": 179.25
+   },
+   {
+    "name": "Низкий проход",
+    "through": 24,
+    "seconds": 418.875
+   },
+   {
+    "name": "Обход стены",
+    "through": 25,
+    "seconds": 392.25
+   },
+   {
+    "name": "Склоны, сферы и трубы",
+    "through": 26,
+    "seconds": 1111.875
+   }
+  ],
+  "seconds": 4131.375,
+  "checkpoint": [
+   4142.75,
+   26,
+   [
+    20700.33595800525,
+    0.0,
+    0.0021104556578848133
+   ]
+  ]
+ },
+ "steps": [
+  {
+   "rate": 500,
+   "fps": 15,
+   "flexA": {
+    "tag": "roadOriginal500_e619efa3d32a",
+    "time": 422.86668872088194,
+    "central": 350.4000182747841,
+    "top": 20.0,
+    "stops": 2352,
+    "paused": 139,
+    "stationary": 2433,
+    "back": 0,
+    "steps": 68,
+    "slip": 0.0,
+    "rate": 499.99999999999426,
+    "frames": 6343
+   },
+   "arcStepA": {
+    "tag": "roadrate500_3c48c7ca79e0",
+    "time": 110.7333391085267,
+    "central": 70.23268615725655,
+    "top": 21.474441819443513,
+    "stops": 0,
+    "paused": 0,
+    "stationary": 0,
+    "back": 0,
+    "steps": 26,
+    "slip": 0.0,
+    "rate": 499.99999999999426,
+    "frames": 1661
+   }
+  },
+  {
+   "rate": 2000,
+   "fps": 15,
+   "flexA": {
+    "tag": "roadOriginal2000_840b21c070c2",
+    "time": 205.7333440631628,
+    "central": 173.60000905394554,
+    "top": 20.0,
+    "stops": 817,
+    "paused": 44,
+    "stationary": 804,
+    "back": 0,
+    "steps": 68,
+    "slip": 0.0,
+    "rate": 1999.999999999977,
+    "frames": 3086
+   },
+   "arcStepA": {
+    "tag": "roadrate2000_b41ff6263cea",
+    "time": 34.60000180453062,
+    "central": 20.008924805862762,
+    "top": 59.988003598822495,
+    "stops": 0,
+    "paused": 0,
+    "stationary": 0,
+    "back": 0,
+    "steps": 26,
+    "slip": 0.0,
+    "rate": 1999.999999999977,
+    "frames": 519
+   }
+  },
+  {
+   "rate": 2500,
+   "fps": 15,
+   "flexA": {
+    "tag": "roadOriginal2500_b472c886f15c",
+    "time": 185.86667636036873,
+    "central": 157.3333415389061,
+    "top": 20.0,
+    "stops": 691,
+    "paused": 53,
+    "stationary": 687,
+    "back": 0,
+    "steps": 68,
+    "slip": 0.0,
+    "rate": 2499.999999999985,
+    "frames": 2788
+   },
+   "arcStepA": {
+    "tag": "roadrate2500_0c75932aea00",
+    "time": 28.53333482146263,
+    "central": 15.63668257272316,
+    "top": 74.98500449846085,
+    "stops": 0,
+    "paused": 0,
+    "stationary": 0,
+    "back": 0,
+    "steps": 26,
+    "slip": 0.0,
+    "rate": 2499.999999999985,
+    "frames": 428
+   }
+  },
+  {
+   "rate": 3000,
+   "fps": 15,
+   "flexA": {
+    "tag": "roadOriginal3000_866055897e66",
+    "time": 175.8666758388281,
+    "central": 148.80000776052475,
+    "top": 20.0,
+    "stops": 646,
+    "paused": 44,
+    "stationary": 633,
+    "back": 0,
+    "steps": 68,
+    "slip": 0.0,
+    "rate": 2999.999999999998,
+    "frames": 2638
+   },
+   "arcStepA": {
+    "tag": "roadrate3000_674e4b0f3e51",
+    "time": 25.466667994856834,
+    "central": 13.710548350516468,
+    "top": 89.9820053981999,
+    "stops": 0,
+    "paused": 0,
+    "stationary": 0,
+    "back": 0,
+    "steps": 26,
+    "slip": 0.0,
+    "rate": 2999.999999999998,
+    "frames": 382
+   }
+  },
+  {
+   "rate": 3500,
+   "fps": 15,
+   "flexA": {
+    "tag": "roadOriginal_8714e7f2691f",
+    "time": 164.06667522341013,
+    "central": 139.20000725984573,
+    "top": 20.0,
+    "stops": 582,
+    "paused": 44,
+    "stationary": 569,
+    "back": 0,
+    "steps": 68,
+    "slip": 0.0,
+    "rate": 3499.99999999996,
+    "frames": 2461
+   },
+   "arcStepA": {
+    "tag": "roadauditSteps_f6d468ed8123",
+    "time": 22.933334529399872,
+    "central": 11.835416885307687,
+    "top": 100.00000000001009,
+    "stops": 0,
+    "paused": 0,
+    "stationary": 0,
+    "back": 0,
+    "steps": 26,
+    "slip": 0.0,
+    "rate": 3499.99999999996,
+    "frames": 344
+   }
+  }
+ ]
+}

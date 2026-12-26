@@ -5,6 +5,7 @@
 - **Обязательно уведомлять о пробелах.** Если вопрос или работа затрагивает незаполненное значение `—` в поле или ячейке, сообщить пользователю: «⚠️ Не заполнено: `файл` → раздел → параметр: —». Обычное тире в предложении не является пропуском. Не назначать значение самостоятельно. Если без него нельзя продолжить, запросить решение; иначе оставить прочерк и продолжить работу. После согласования обновить исходное поле.
 - [Бехолдер](boss.md): корпус, лапы, глаза, когти и веки — его свойства. Бой определяется [boss_fight.md](boss_fight.md). Во всех вопросах движения приоритет имеет [movmetnt.md](movmetnt.md), включая бой, повреждения и восстановление.
 - Качение с шагами заблокировано. Когда оно понадобится, до реализации напомнить пользователю вопрос 13 из `movmetnt.md`. Решение о зарядке луча при нейтрализации отдельно отложено в §10 `boss_fight.md`.
+- Когда начнётся работа над ближними атаками Бехолдера, задать пользователю [вопросы об атаке корпусом с кувырком](boss_fight.md#61-атака-корпусом-с-кувырком).
 
 ## Unreal scratch space (Sergey, Windows)
 - Use `D:\OCUE\work` for NEW temporary UE builds and isolated hosts instead of `%TEMP%\opencode`. Keep active runs on their original paths. For new gait runs the base drivers and the StrideParity project descriptor are staged on D: (see `D:\OCUE\README.md`); check dependencies and hard-coded paths before use. Do not change system TEMP or move the user's project.

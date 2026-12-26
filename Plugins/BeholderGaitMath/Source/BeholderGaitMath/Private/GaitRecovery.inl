@@ -610,6 +610,8 @@ static bool StopOnHolds(FPlan& P,int Lost=INDEX_NONE)
     return false;
 }
 
+#include "GaitSuspension.inl"
+
 // При отсутствии следующего желания постепенно гасим обе скорости.
 // Конечная точка свободна и определяется доступным тормозным путём.
 static bool Recover(AActor* Body,FPlan& Source)
@@ -621,7 +623,7 @@ static bool Recover(AActor* Body,FPlan& Source)
     auto P=From(Source);
     if (!P) return false;
     const auto& Status=Conditions.FindChecked(Body);
-    const auto& A=P->Dynamics;
+    const auto A=P->Dynamics;
     if (Source.Obstructed>=0)
     {
         const int K=Source.Obstructed/2+4*(Source.Obstructed%2);
@@ -635,6 +637,28 @@ static bool Recover(AActor* Body,FPlan& Source)
     const int Count=Holds(Initial);
     bool Prepared=false;
     Order->Method="Brake";
+    if (Count && !Source.OnTrack() && (!Source.Suspension.IsEmpty() ||
+        (Status.Suppressed && (Count<=2 || (Source.EdgePass && Suspension::AcrossRim(Initial))))))
+    {
+        using Suspension::ECatch;
+        if ((Count<=4 && (Suspension::Swing(*P,ECatch::Both) || Suspension::Swing(*P,ECatch::Outer) ||
+            Suspension::Swing(*P,ECatch::Inner) || Suspension::Swing(*P,ECatch::Lateral))) ||
+            Suspension::Swing(*P,ECatch::None))
+        {
+            Order->Method=Status.Suppressed ? "Swing" : "Damp";
+            // Завершать восстановление только после затухания обоих
+            // импульсов и выхода на статические усилия во всех гнёздах.
+            const auto& Speed=P->RatesOfBody.Last();
+            const auto& Load=P->Suspension.Last().Total;
+            Order->Continue=!Speed.Linear.IsNearlyZero(1.e-7) || !Speed.Angular.IsNearlyZero(1.e-9) ||
+                !Load.Force.Equals(FVector::UpVector*Weight,1.e-5) || !Load.Torque.IsNearlyZero(1.e-6);
+            Order->Scheduled=Duration(*P);
+            Install(Body,P,Order);
+            return true;
+        }
+        P=From(Source);
+        if (!P) return false;
+    }
     if (Source.RollPath.IsValidIndex(Source.Cursor))
     {
         auto Runout=From(Source);

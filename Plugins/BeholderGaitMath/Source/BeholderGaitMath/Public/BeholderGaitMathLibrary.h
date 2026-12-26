@@ -43,6 +43,8 @@ struct FBeholderMotionState
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector ContactTorque=FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<double> LegLimits;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SocketForces;
+    /** Кисти на опоре, включая касание до набора нагрузки. */
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<int32> PlantedSlots;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double Elapsed=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector LinearImpulse=FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector AngularImpulse=FVector::ZeroVector;

@@ -159,7 +159,6 @@ struct FPlanner
         const FVector Out=(Root-P.Center(S)).GetSafeNormal();
         const FVector Back=-Foot.Rotation.GetAxisZ();
         const double Span=(Root-Tip).Size();
-        const double Scale=Frame.GetScale3D().X;
         auto& Points=S.Points[I];
         S.Last[I]=(Frame.GetRotation().Inverse()*Foot.Rotation).GetNormalized();
         if (Span<1.e-7)
@@ -267,6 +266,18 @@ struct FPlanner
         }
         Control[Count++]=Wrist;
         Control[Count++]=Tip;
+        return Round(S,K,Start,Blend,Control,Count);
+    }
+
+    bool Round(FSample& S,int K,const FSample& Start,double Blend,const FVector* Control,int Count) const
+    {
+        const int I=FSample::Slot(K);
+        const auto Frame=P.Roots[I]*S.Body;
+        const FVector Root=Control[0],Tip=Control[Count-1];
+        const FVector Out=(Root-P.Center(S)).GetSafeNormal();
+        const FVector Back=-S.Foot(K).Rotation.GetAxisZ();
+        const double Scale=Frame.GetScale3D().X;
+        auto& Points=S.Points[I];
         FVector Curve[82];
         double Arc[82]={};
         int Used=0;

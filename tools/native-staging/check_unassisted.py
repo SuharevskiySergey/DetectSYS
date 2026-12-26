@@ -312,7 +312,7 @@ def tick(dt):
                       if a.get_actor_label() == 'Beholder_Gait_Demo']
             if not arena.get_editor_property('StanceValid') or arena.get_editor_property('GaitActive'):
                 return
-            if suppressed:
+            if not suppressed:
                 press(w, 'K')
             phase = 'choose'
             return

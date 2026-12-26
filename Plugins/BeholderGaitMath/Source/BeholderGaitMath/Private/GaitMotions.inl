@@ -99,6 +99,7 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
 static bool Validate(FPlan& P)
 {
     if (P.Route.Num()<2) return false;
+    if (!P.TimedThrough) P.AllowTransfers();
     FSweepBatch Batch;
     for (int J=P.Cursor+1;J<P.Route.Num();++J)
     {
@@ -184,6 +185,20 @@ static bool ResumeWithoutField(FPlan& P)
 
     const auto& Start=P.Dynamics;
     const auto& Next=P.Route[P.Cursor+1];
+    // В том числе после дробления: сначала проверить остаток с прежними
+    // скоростями и длительностями, не растягивая уже начатый интервал.
+    if (P.TimedForceRate==LegForceRate.GetValueOnGameThread() && P.RatesOfBody.Num()==P.Route.Num())
+    {
+        FState State=Start;
+        FForces Loads=P.Effort;
+        int J=P.Cursor+1;
+        while (J<=P.Checked && P.Integrate(J,State,Loads)) ++J;
+        if (J>P.Checked)
+        {
+            P.TimedThrough=P.Checked;
+            return true;
+        }
+    }
     if (P.PrepareDynamics(P.Checked,true))
     {
         const auto Mid=Midpoint(Start,P.Center(Next),Next.Body.GetRotation(),P.RatesOfBody[P.Cursor+1],Next.Seconds);
@@ -341,8 +356,15 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
     if (Air) T=FMath::Max(T,Range/Limit);
     else if (Range>65.) return false;
     bool Folding=false;
+    double UnloadSeconds=0.;
     for (int K=0;K<Initial.Count();++K)
+    {
         Folding|=(Air || !Initial.Loaded(K)) && !Initial.Points[FSample::Slot(K)].Last().IsZero();
+        if (Air && Initial.Loaded(K))
+            UnloadSeconds=FMath::Max(UnloadSeconds,P.Effort.Feet[K].Size()/LegForceRate.GetValueOnGameThread());
+    }
+    if (UnloadSeconds>120. || (UnloadSeconds>0. &&
+        (!P.Dynamics.Velocity.IsNearlyZero() || !P.Dynamics.Omega.IsNearlyZero()))) return false;
     if (Folding) T=FMath::Max(T,.40);
     for (int Trial=0;Trial<24 && T<=120.;++Trial,T*=1.28)
     {
@@ -351,6 +373,9 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
         const double Dt=T/Count;
         Begin(P);
         P.Levitating=Air;
+        // При взлёте из стойки поле принимает вес до втягивания лап.
+        const int Wait=FMath::CeilToInt(UnloadSeconds*30.);
+        for (int J=0;J<Wait;++J) Append(P,Initial,P.Dynamics,UnloadSeconds*1.001/Wait);
         bool Safe=true;
         for (int J=1;J<=Count && Safe;++J)
         {
@@ -376,7 +401,7 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
                 S.OpenBeforeLoad=Folding && J==56;
             }
         }
-        if (!Safe || !P.PrepareDynamics(Count)) continue;
+        if (!Safe || !P.PrepareDynamics(Wait+Count)) continue;
         return Validate(P);
     }
     return false;
@@ -709,34 +734,7 @@ static void Install(AActor* Body,const TSharedPtr<FPlan>& Plan,const TSharedPtr<
     Refusals.Remove(Body);
     // Смена команды не расходует времени. В частности, освобождённая
     // или исчезнувшая кисть не может сохранять силу из предыдущей фазы.
-    if (P.Cursor<P.Checked)
-    {
-        auto Probe=P.Dynamics;
-        FForces Last;
-        if (P.Integrate(P.Cursor+1,Probe,Last,&P.Effort))
-        {
-            const auto& Pose=P.Route[P.Cursor];
-            P.Reactions.Init(FVector::ZeroVector,Pose.Count());
-            auto* Shares=Field<FArrayProperty>(Body,"FootShares");
-            double Total=0.;
-            for (const auto& F:P.Effort.Feet) Total+=F.Size();
-            auto* Values=Shares && CastField<FDoubleProperty>(Shares->Inner) ?
-                Shares->ContainerPtrToValuePtr<TArray<double>>(Body) : nullptr;
-            if (Values) Values->Init(0.,8);
-            bool Held=false;
-            for (int K=0;K<Pose.Count();++K)
-            {
-                P.Reactions[K]=P.Effort.Feet[K]/Weight;
-                const bool Locked=!P.Reactions[K].IsZero();
-                Held|=Locked;
-                if (Values && Locked) (*Values)[FSample::Slot(K)]=P.Effort.Feet[K].Size()/Total;
-                auto* Driver=P.Drivers[FSample::Slot(K)].Get();
-                SetFlag(Driver,"FootLocked",Locked);
-                SetFlag(Driver,"Leg7ZCarrying",Locked);
-            }
-            SetFlag(Body,"StanceValid",Held);
-        }
-    }
+    P.Stance(Body);
     if (auto* Eyes=Body->FindComponentByClass<UBeholderEyeControl>())
     {
         if (Eyes->ChargingCount() && P.Assist)

@@ -35,6 +35,17 @@ struct FState
         Velocity+=DV;
         Omega+=DW;
     }
+
+    // Линейная смена силы и момента между узлами. Вращение интегрируем
+    // по вектору углового перемещения на коротком интервале.
+    void AdvanceRamp(const FWrench& A,const FWrench& B,double Dt)
+    {
+        const auto Average=(A.Torque+B.Torque)*.5;
+        const auto Start=Omega;
+        Advance({(A.Force+B.Force)*.5,(A.Torque*2.+B.Torque)/3.},Dt);
+        Omega=Start+Average*(Dt/Inertia);
+        Center+=(A.Force-B.Force)*(100.*Dt*Dt/(12.*Mass));
+    }
 };
 
 inline FVector Turn(const FQuat& To,const FQuat& From)
@@ -149,7 +160,8 @@ struct FForces
 // Распределение по гнёздам. Относительно взвешенного центра сил чистая
 // пара имеет вид w_i (x × r_i); её матрица — тензор инерции набора точек.
 // На двух опорах недоступная компонента остаётся телекинезу.
-inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Budget,FForces& Out)
+inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Budget,FForces& Out,
+    const FForces* Aim=nullptr)
 {
     double Sum=0.;
     int Contacts=0;
@@ -185,7 +197,7 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
         // Дать разгруженному углу небольшой распор по линии двух гнёзд.
         // У такой пары нет ни результирующей силы, ни момента. Проверять
         // оба плеча: даже небольшой поворот может исчерпать запас соседа.
-        if (!Budget && Full && Contacts==3 && (Out.Total.Force-Request.Force).Size()<1.e-6 &&
+        if (!Aim && !Budget && Full && Contacts==3 && (Out.Total.Force-Request.Force).Size()<1.e-6 &&
             (Out.Total.Torque-Request.Torque).Size()<1.e-7)
         {
             constexpr double Brace=.01*Weight;
@@ -222,6 +234,60 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
         const auto& Leg=Legs[K];
         return (F/Sum+(Twist^(Leg.Arm-Mean)))*Leg.Share;
     };
+    // Из каждой поправки вычитаем распределение с той же силой и моментом.
+    // Исправляем только внутренний распор, сохраняя точный баланс.
+    auto FitInternal=[&]()
+    {
+        for (int Pass=0;Pass<=48;++Pass)
+        {
+            double Excess=0.;
+            int Worst=INDEX_NONE;
+            Out.Total={};
+            for (int K=0;K<8;++K)
+            {
+                if (!Legs[K].Share) continue;
+                auto& F=Out.Feet[K];
+                // При касании проекция может оставить след округления на
+                // ещё ненагруженной лапе. У такого вектора нет оси для
+                // Capacity. Не принимать его за перегрузку и не переключать
+                // из-за него несущую диагональ. Supply проверит новый итог.
+                if (F.SizeSquared()<1.e-24) F=FVector::ZeroVector;
+                Out.Limits[K]=Legs[K].Limit(F);
+                Out.Total.Add(Legs[K].Arm,F);
+                const double Over=F.Size()-Out.Limits[K];
+                if (Over>Excess) { Worst=K; Excess=Over; }
+            }
+            if (Worst<0) return Supply();
+            if (Pass==48) return false;
+            const auto G=Legs[Worst].OverloadGradient(Out.Feet[Worst]);
+            const auto Twist=Pair((Legs[Worst].Arm-Mean)^G);
+            const double Slope=G|(G-ShareForce(Worst,G,Twist));
+            if (!(Slope>1.e-10)) return false;
+            // При двух почти насыщенных лапах поправки по очереди возвращают
+            // соседку на границу. Перейти чуть дальше касательной плоскости;
+            // допуск на силу от этого не меняется.
+            const double Step=((Pass<8 ? 1.04 : 1.35)*Excess+.001)/Slope;
+            for (int K=0;K<8;++K)
+                if (Legs[K].Share) Out.Feet[K]+=ShareForce(K,G,Twist)*Step;
+            Out.Feet[Worst]-=G*Step;
+        }
+        return false;
+    };
+    // При дроблении интервала проецируем промежуточные усилия на
+    // требуемую силу и момент. Сохраняем внутренний распор между лапами.
+    if (Aim && Full && !Budget)
+    {
+        FWrench Base;
+        for (int K=0;K<8;++K) if (Legs[K].Share) Base.Add(Legs[K].Arm,Aim->Feet[K]);
+        const FVector Delta=Request.Force-Base.Force;
+        const FVector Twist=Pair(Request.Torque-Base.Torque-(Mean^Delta));
+        Out={};
+        for (int K=0;K<8;++K) if (Legs[K].Share)
+            Out.Feet[K]=Aim->Feet[K]+ShareForce(K,Delta,Twist);
+        // На пределе одной лапы сначала поправить её тягу. Переход сразу
+        // к равным долям при торможении мог перебросить половину веса.
+        if (FitInternal()) return true;
+    }
     for (double Fraction:{1.-Assist,1.,.65,.4,.2,.08,0.})
     {
         Out=FForces{};
@@ -270,40 +336,10 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
     }
     if (Budget || !Full) return false;
     // Усечение перегруженных сил может застрять, даже когда достаточно
-    // немного повернуть тягу на одной диагонали. Стартуем с точного
-    // баланса и корректируем только внутренние усилия: из каждой поправки
-    // вычитаем распределение с той же результирующей силой и моментом.
+    // немного повернуть тягу на одной диагонали. Начать с равных долей.
     const auto Start=Pair(Request.Torque-(Mean^Request.Force));
     for (int K=0;K<8;++K) if (Legs[K].Share) Out.Feet[K]=ShareForce(K,Request.Force,Start);
-    for (int Pass=0;Pass<=48;++Pass)
-    {
-        double Excess=0.;
-        int Worst=INDEX_NONE;
-        Out.Total={};
-        for (int K=0;K<8;++K)
-        {
-            if (!Legs[K].Share) continue;
-            const auto F=Out.Feet[K];
-            Out.Limits[K]=Legs[K].Limit(F);
-            Out.Total.Add(Legs[K].Arm,F);
-            const double Over=F.Size()-Out.Limits[K];
-            if (Over>Excess) { Worst=K; Excess=Over; }
-        }
-        if (Worst<0) return Supply();
-        if (Pass==48) return false;
-        const auto G=Legs[Worst].OverloadGradient(Out.Feet[Worst]);
-        const auto Twist=Pair((Legs[Worst].Arm-Mean)^G);
-        const double Slope=G|(G-ShareForce(Worst,G,Twist));
-        if (!(Slope>1.e-10)) return false;
-        // При двух почти насыщенных лапах поправки по очереди возвращают
-        // соседку на границу. Перейти чуть дальше касательной плоскости;
-        // допуск на силу от этого не меняется.
-        const double Step=((Pass<8 ? 1.04 : 1.35)*Excess+.001)/Slope;
-        for (int K=0;K<8;++K)
-            if (Legs[K].Share) Out.Feet[K]+=ShareForce(K,G,Twist)*Step;
-        Out.Feet[Worst]-=G*Step;
-    }
-    return false;
+    return FitInternal();
 }
 
 struct FSpeed

@@ -28,7 +28,8 @@ struct FDisplay
     double Seconds=0.,Distance=0.,Speed=0.;
     TWeakObjectPtr<UBeholderEyeControl> Eyes;
     int Selection=INDEX_NONE;
-    TOptional<bool> FieldOverride;
+    // Новая сессия начинает ход на лапах. K сохраняет выбор при смене стенда.
+    bool FieldOff=true;
     bool PendingOff=false;
 
     void SelectField(bool Suppress)
@@ -38,7 +39,7 @@ struct FDisplay
         const bool Defer=Suppress && GaitSurface::AwaitingFirstStance(Body.Get());
         if (Defer || UBeholderGaitMathLibrary::SuppressTelekinesis(Body.Get(),Suppress))
         {
-            FieldOverride=Suppress;
+            FieldOff=Suppress;
             PendingOff=Defer;
         }
     }
@@ -214,7 +215,7 @@ void Track(AActor* Navigator,AActor* Host)
     D.Seconds=D.Distance=D.Speed=0.;
     D.Eyes.Reset();
     D.ApplySpeed();
-    if (NewBody && D.FieldOverride.IsSet()) D.SelectField(D.FieldOverride.GetValue());
+    if (NewBody) D.SelectField(D.FieldOff);
     if (auto* Eyes=UBeholderGaitMathLibrary::EyeControl(Host))
     {
         // Show the eye towards the initial spectator, then retain body-local orientation.
