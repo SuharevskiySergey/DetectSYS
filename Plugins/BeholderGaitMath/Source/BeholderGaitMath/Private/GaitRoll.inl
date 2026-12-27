@@ -1,7 +1,5 @@
 static TAutoConsoleVariable<float> RollSteer(TEXT("beholder.RollSteer"),1.f,
     TEXT("Next R run: signed steering demand (-1 mirror, 0 straight, 1 normal)."));
-static TAutoConsoleVariable<float> RollGrip(TEXT("beholder.RollGrip"),.65f,
-    TEXT("Next R run: coefficient of friction at the rolling contact."));
 static TAutoConsoleVariable<int32> RollInvert(TEXT("beholder.RollInvert"),0,
     TEXT("Next R run: coast another half turn and stand up on the opposite side."));
 
@@ -567,14 +565,13 @@ bool FPlan::RollSupport(AActor* Body)
     auto* FieldShares=Field<FArrayProperty>(Body,"FootShares");
     if (!FieldShares || !CastField<FDoubleProperty>(FieldShares->Inner)) return false;
     const bool Valid=RollContact(S);
-    if (!Valid) Effort={};
     auto& Shares=*FieldShares->ContainerPtrToValuePtr<TArray<double>>(Body);
     Shares.Init(0.,8);
     Reactions.Init(FVector::ZeroVector,8);
     for (int K=0;K<8;++K)
     {
         const int I=FSample::Slot(K);
-        Reactions[K]=Effort.Feet[K]/GaitDynamics::Weight;
+        if (Valid) Reactions[K]=Effort.Feet[K]/GaitDynamics::Weight;
         Shares[I]=Reactions[K].Z;
         SetFlag(Drivers[I].Get(),"FootLocked",Shares[I]>0.);
         SetFlag(Drivers[I].Get(),"Leg7ZCarrying",Shares[I]>0.);

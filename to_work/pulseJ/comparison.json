@@ -1,0 +1,1370 @@
+{
+ "archive": "Pulse_ca98d948ea174d8299a8932681dce23a",
+ "dll": "b24ff5a2175ae66962215008679c45eb58e5199719b9c249c48d3ab9ad171a74",
+ "reference": "Linked_6b5b9a6b4be1487983c1e5e96a4006b8",
+ "referenceDLL": "815404a76d4e44e9857900fb393a94b1c4122847f3f4c00ab1f1a7da4ea9bf63",
+ "identifiers": {
+  "linkAbare": "bare_81bfde88",
+  "linkAcourse": "course_53c71a32",
+  "pulsebare": "bare_f65671a6",
+  "pulsecourse": "course_8af06a1e"
+ },
+ "modes": {
+  "bare": "без телекинеза",
+  "course": "с телекинезом"
+ },
+ "newBuild": "pulseJ",
+ "fps": 8,
+ "fromGoal": 0,
+ "through": 26,
+ "totals": {
+  "linkAbare": 9721.5,
+  "pulsebare": 7746.0,
+  "linkAcourse": 4206.875,
+  "pulsecourse": 3807.625,
+  "pulseB": 8719.5,
+  "pulseC": 8788.25,
+  "pulseD": 3965.25,
+  "pulseG": 7915.5,
+  "pulseO": 3807.0,
+  "pulseP": 3807.875
+ },
+ "parts": [
+  {
+   "name": "Прямая",
+   "through": 1,
+   "linkAbare": 185.125,
+   "pulsebare": 128.25,
+   "linkAcourse": 167.375,
+   "pulsecourse": 122.5,
+   "pulseB": 131.125,
+   "pulseC": 131.125,
+   "pulseD": 122.625,
+   "pulseG": 128.25,
+   "pulseO": 122.5,
+   "pulseP": 122.5
+  },
+  {
+   "name": "Низкие ступени",
+   "through": 2,
+   "linkAbare": 132.0,
+   "pulsebare": 82.125,
+   "linkAcourse": 100.375,
+   "pulsecourse": 92.25,
+   "pulseB": 82.25,
+   "pulseC": 82.125,
+   "pulseD": 92.5,
+   "pulseG": 82.125,
+   "pulseO": 92.25,
+   "pulseP": 92.25
+  },
+  {
+   "name": "Потолок и ворота",
+   "through": 5,
+   "linkAbare": 338.0,
+   "pulsebare": 260.375,
+   "linkAcourse": 101.75,
+   "pulsecourse": 96.5,
+   "pulseB": 292.75,
+   "pulseC": 293.25,
+   "pulseD": 104.625,
+   "pulseG": 261.75,
+   "pulseO": 96.5,
+   "pulseP": 96.75
+  },
+  {
+   "name": "Разрыв",
+   "through": 6,
+   "linkAbare": 222.375,
+   "pulsebare": 176.125,
+   "linkAcourse": 99.875,
+   "pulsecourse": 93.375,
+   "pulseB": 199.875,
+   "pulseC": 181.0,
+   "pulseD": 94.75,
+   "pulseG": 179.0,
+   "pulseO": 93.25,
+   "pulseP": 93.25
+  },
+  {
+   "name": "Плитка",
+   "through": 8,
+   "linkAbare": 312.625,
+   "pulsebare": 210.625,
+   "linkAcourse": 68.875,
+   "pulsecourse": 67.0,
+   "pulseB": 221.375,
+   "pulseC": 222.375,
+   "pulseD": 70.25,
+   "pulseG": 216.0,
+   "pulseO": 66.875,
+   "pulseP": 67.0
+  },
+  {
+   "name": "Толстый блок",
+   "through": 13,
+   "linkAbare": 1299.25,
+   "pulsebare": 695.375,
+   "linkAcourse": 346.625,
+   "pulsecourse": 307.5,
+   "pulseB": 1276.75,
+   "pulseC": 1292.5,
+   "pulseD": 338.75,
+   "pulseG": 895.5,
+   "pulseO": 307.0,
+   "pulseP": 307.375
+  },
+  {
+   "name": "Тонкая плита",
+   "through": 16,
+   "linkAbare": 824.875,
+   "pulsebare": 624.625,
+   "linkAcourse": 172.25,
+   "pulsecourse": 156.375,
+   "pulseB": 727.75,
+   "pulseC": 728.25,
+   "pulseD": 185.0,
+   "pulseG": 630.125,
+   "pulseO": 156.25,
+   "pulseP": 156.375
+  },
+  {
+   "name": "Высокие уступы",
+   "through": 21,
+   "linkAbare": 1116.5,
+   "pulsebare": 932.75,
+   "linkAcourse": 502.0,
+   "pulsecourse": 445.0,
+   "pulseB": 1065.5,
+   "pulseC": 1066.375,
+   "pulseD": 501.125,
+   "pulseG": 932.25,
+   "pulseO": 445.25,
+   "pulseP": 445.25
+  },
+  {
+   "name": "Подход к дороге",
+   "through": 22,
+   "linkAbare": 683.125,
+   "pulsebare": 579.125,
+   "linkAcourse": 221.875,
+   "pulsecourse": 186.75,
+   "pulseB": 582.5,
+   "pulseC": 582.5,
+   "pulseD": 187.0,
+   "pulseG": 579.125,
+   "pulseO": 186.75,
+   "pulseP": 186.75
+  },
+  {
+   "name": "Подъём",
+   "through": 23,
+   "linkAbare": 416.875,
+   "pulsebare": 353.75,
+   "linkAcourse": 263.75,
+   "pulsecourse": 224.25,
+   "pulseB": 365.5,
+   "pulseC": 356.625,
+   "pulseD": 224.25,
+   "pulseG": 349.75,
+   "pulseO": 224.25,
+   "pulseP": 224.25
+  },
+  {
+   "name": "Низкий проход",
+   "through": 24,
+   "linkAbare": 850.625,
+   "pulsebare": 707.875,
+   "linkAcourse": 243.375,
+   "pulsecourse": 229.75,
+   "pulseB": 718.75,
+   "pulseC": 718.25,
+   "pulseD": 229.875,
+   "pulseG": 716.25,
+   "pulseO": 229.75,
+   "pulseP": 229.75
+  },
+  {
+   "name": "Обход стены",
+   "through": 25,
+   "linkAbare": 710.75,
+   "pulsebare": 590.0,
+   "linkAcourse": 240.25,
+   "pulsecourse": 229.5,
+   "pulseB": 622.75,
+   "pulseC": 623.125,
+   "pulseD": 229.125,
+   "pulseG": 617.75,
+   "pulseO": 229.5,
+   "pulseP": 229.5
+  },
+  {
+   "name": "Склоны, сферы и трубы",
+   "through": 26,
+   "linkAbare": 2629.375,
+   "pulsebare": 2405.0,
+   "linkAcourse": 1678.5,
+   "pulsecourse": 1556.875,
+   "pulseB": 2432.625,
+   "pulseC": 2510.75,
+   "pulseD": 1585.375,
+   "pulseG": 2327.625,
+   "pulseO": 1556.875,
+   "pulseP": 1556.875
+  }
+ ],
+ "courses": {
+  "linkAbare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 58.676850432188076,
+   "lagGoalIndex": 26,
+   "maxSampledLead": 0.0,
+   "finishLag": 58.676850432188076,
+   "total": {
+    "through": 26,
+    "seconds": 9721.5,
+    "integrated": 9662.823149567812,
+    "swings": 1544,
+    "transfers": 1597
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 185.125,
+     "integrated": 184.57068108698573,
+     "swings": 46,
+     "transfers": 46
+    },
+    {
+     "through": 2,
+     "seconds": 132.0,
+     "integrated": 131.72181771953646,
+     "swings": 20,
+     "transfers": 20
+    },
+    {
+     "through": 5,
+     "seconds": 338.0,
+     "integrated": 332.9416878746525,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 222.375,
+     "integrated": 218.7365707834548,
+     "swings": 48,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 312.625,
+     "integrated": 306.0570726294824,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 1299.25,
+     "integrated": 1289.6886595158148,
+     "swings": 94,
+     "transfers": 108
+    },
+    {
+     "through": 16,
+     "seconds": 824.875,
+     "integrated": 813.5786426648338,
+     "swings": 110,
+     "transfers": 118
+    },
+    {
+     "through": 21,
+     "seconds": 1116.5,
+     "integrated": 1111.0433382432288,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 683.125,
+     "integrated": 681.68468249738,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 416.875,
+     "integrated": 414.5680884753301,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 850.625,
+     "integrated": 841.5869257742552,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 710.75,
+     "integrated": 708.5294174094079,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2629.375,
+     "integrated": 2628.11556489345,
+     "swings": 339,
+     "transfers": 339
+    }
+   ]
+  },
+  "pulsebare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 1.4486332020169357e-05,
+   "maxSampledLag": 0.44322969542213286,
+   "lagGoalIndex": 8,
+   "maxSampledLead": 1.2096279533579946e-10,
+   "finishLag": 0.10533234095601074,
+   "total": {
+    "through": 26,
+    "seconds": 7746.0,
+    "integrated": 7745.894667659044,
+    "swings": 1465,
+    "transfers": 1519
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894057996,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 260.375,
+     "integrated": 260.3750000000014,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 176.125,
+     "integrated": 176.12499999999739,
+     "swings": 39,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 210.625,
+     "integrated": 210.62500000000023,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 695.375,
+     "integrated": 695.3750000000048,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 624.625,
+     "integrated": 624.6249999999975,
+     "swings": 90,
+     "transfers": 98
+    },
+    {
+     "through": 21,
+     "seconds": 932.75,
+     "integrated": 932.7500000000441,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 579.125,
+     "integrated": 579.0476847191421,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 353.75,
+     "integrated": 353.71014935259154,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 707.875,
+     "integrated": 707.9735027628376,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 590.0,
+     "integrated": 590.005504027934,
+     "swings": 196,
+     "transfers": 196
+    },
+    {
+     "through": 26,
+     "seconds": 2405.0,
+     "integrated": 2404.9078267964933,
+     "swings": 351,
+     "transfers": 351
+    }
+   ]
+  },
+  "linkAcourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.01765694969958531,
+   "maxSampledLag": 90.28050224068556,
+   "lagGoalIndex": 25,
+   "maxSampledLead": 0.0,
+   "finishLag": 90.2333546335467,
+   "total": {
+    "through": 26,
+    "seconds": 4206.875,
+    "integrated": 4116.641645366453,
+    "swings": 1512,
+    "transfers": 1547
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 167.375,
+     "integrated": 166.78745225952935,
+     "swings": 46,
+     "transfers": 46
+    },
+    {
+     "through": 2,
+     "seconds": 100.375,
+     "integrated": 92.762153994382,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 101.75,
+     "integrated": 93.22004908617618,
+     "swings": 45,
+     "transfers": 56
+    },
+    {
+     "through": 6,
+     "seconds": 99.875,
+     "integrated": 96.91814421749314,
+     "swings": 38,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 68.875,
+     "integrated": 61.043777099580154,
+     "swings": 50,
+     "transfers": 50
+    },
+    {
+     "through": 13,
+     "seconds": 346.625,
+     "integrated": 335.8537344540166,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 172.25,
+     "integrated": 160.2243297165686,
+     "swings": 82,
+     "transfers": 90
+    },
+    {
+     "through": 21,
+     "seconds": 502.0,
+     "integrated": 485.3312326090496,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 22,
+     "seconds": 221.875,
+     "integrated": 216.18796167866685,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 23,
+     "seconds": 263.75,
+     "integrated": 262.11815428365003,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 24,
+     "seconds": 243.375,
+     "integrated": 232.78989537173288,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 240.25,
+     "integrated": 237.2600851438824,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1678.5,
+     "integrated": 1676.144675451725,
+     "swings": 335,
+     "transfers": 335
+    }
+   ]
+  },
+  "pulsecourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.0020956693422249373,
+   "maxSampledLag": 6.12904211556986,
+   "lagGoalIndex": 16,
+   "maxSampledLead": 6.002665031701326e-11,
+   "finishLag": 0.7253490449147648,
+   "total": {
+    "through": 26,
+    "seconds": 3807.625,
+    "integrated": 3806.8996509550852,
+    "swings": 1465,
+    "transfers": 1502
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 96.5,
+     "integrated": 96.50000000000051,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 93.375,
+     "integrated": 93.37500000000045,
+     "swings": 36,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 67.0,
+     "integrated": 67.0000000000008,
+     "swings": 53,
+     "transfers": 53
+    },
+    {
+     "through": 13,
+     "seconds": 307.5,
+     "integrated": 307.500000000002,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 156.375,
+     "integrated": 156.3750000000083,
+     "swings": 86,
+     "transfers": 94
+    },
+    {
+     "through": 21,
+     "seconds": 445.0,
+     "integrated": 444.99999999999625,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 22,
+     "seconds": 186.75,
+     "integrated": 186.7022853226099,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.2666722917602,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.41120237471227,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.01958447575475,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1556.875,
+     "integrated": 1556.9999064902404,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  },
+  "pulseB": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 1.000444171950221e-11,
+   "maxSampledLag": 54.43322647350942,
+   "lagGoalIndex": 25,
+   "maxSampledLead": 0.0,
+   "finishLag": 54.312121806233336,
+   "total": {
+    "through": 26,
+    "seconds": 8719.5,
+    "integrated": 8665.187878193767,
+    "swings": 1539,
+    "transfers": 1593
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 131.125,
+     "integrated": 130.9427255526541,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.25,
+     "integrated": 82.12944839350007,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 292.75,
+     "integrated": 287.4868820116407,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 199.875,
+     "integrated": 196.2288127430785,
+     "swings": 47,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 221.375,
+     "integrated": 214.46120227137953,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 1276.75,
+     "integrated": 1266.5465523688372,
+     "swings": 94,
+     "transfers": 108
+    },
+    {
+     "through": 16,
+     "seconds": 727.75,
+     "integrated": 715.0860249276484,
+     "swings": 110,
+     "transfers": 118
+    },
+    {
+     "through": 21,
+     "seconds": 1065.5,
+     "integrated": 1060.1094607853242,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 582.5,
+     "integrated": 582.0635857793181,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 365.5,
+     "integrated": 363.6415139232713,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 718.75,
+     "integrated": 711.281247733642,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 622.75,
+     "integrated": 622.7231720124246,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2432.625,
+     "integrated": 2432.4872496910484,
+     "swings": 339,
+     "transfers": 339
+    }
+   ]
+  },
+  "pulseC": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 1.4451436754825409e-05,
+   "maxSampledLag": 56.80995196525146,
+   "lagGoalIndex": 25,
+   "maxSampledLead": 0.0,
+   "finishLag": 56.65857699747903,
+   "total": {
+    "through": 26,
+    "seconds": 8788.25,
+    "integrated": 8731.591423002521,
+    "swings": 1554,
+    "transfers": 1609
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 131.125,
+     "integrated": 130.9427255526541,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.12944839350033,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 293.25,
+     "integrated": 287.2797211041386,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 181.0,
+     "integrated": 177.29966965371227,
+     "swings": 38,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 222.375,
+     "integrated": 214.73455296261784,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 1292.5,
+     "integrated": 1281.8369216597798,
+     "swings": 110,
+     "transfers": 124
+    },
+    {
+     "through": 16,
+     "seconds": 728.25,
+     "integrated": 715.1880437925734,
+     "swings": 110,
+     "transfers": 118
+    },
+    {
+     "through": 21,
+     "seconds": 1066.375,
+     "integrated": 1061.9690477118488,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 582.5,
+     "integrated": 582.2436967214371,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 356.625,
+     "integrated": 354.85405036604516,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 718.25,
+     "integrated": 710.95805490971,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 623.125,
+     "integrated": 623.1453029412551,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2510.75,
+     "integrated": 2509.010187233249,
+     "swings": 347,
+     "transfers": 347
+    }
+   ]
+  },
+  "pulseD": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.014479956214017875,
+   "maxSampledLag": 47.74839615302403,
+   "lagGoalIndex": 23,
+   "maxSampledLead": 0.0,
+   "finishLag": 46.39099440615519,
+   "total": {
+    "through": 26,
+    "seconds": 3965.25,
+    "integrated": 3918.859005593845,
+    "swings": 1500,
+    "transfers": 1537
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.625,
+     "integrated": 122.47178956157079,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.5,
+     "integrated": 92.50229875442417,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 104.625,
+     "integrated": 99.75891361692348,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 94.75,
+     "integrated": 91.18399737591625,
+     "swings": 36,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 70.25,
+     "integrated": 65.1873307250533,
+     "swings": 56,
+     "transfers": 56
+    },
+    {
+     "through": 13,
+     "seconds": 338.75,
+     "integrated": 333.05844393811725,
+     "swings": 92,
+     "transfers": 100
+    },
+    {
+     "through": 16,
+     "seconds": 185.0,
+     "integrated": 172.60787401617597,
+     "swings": 102,
+     "transfers": 110
+    },
+    {
+     "through": 21,
+     "seconds": 501.125,
+     "integrated": 487.465945998208,
+     "swings": 128,
+     "transfers": 128
+    },
+    {
+     "through": 22,
+     "seconds": 187.0,
+     "integrated": 186.734453262771,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.14476945745741,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.875,
+     "integrated": 229.20213453514566,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.125,
+     "integrated": 228.7126122043196,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1585.375,
+     "integrated": 1585.828442147762,
+     "swings": 339,
+     "transfers": 339
+    }
+   ]
+  },
+  "pulseG": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 2.2528884073835798e-06,
+   "maxSampledLag": 50.82383545569792,
+   "lagGoalIndex": 25,
+   "maxSampledLead": 0.0,
+   "finishLag": 50.3730703090514,
+   "total": {
+    "through": 26,
+    "seconds": 7915.5,
+    "integrated": 7865.126929690949,
+    "swings": 1515,
+    "transfers": 1569
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.08612105942012,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.13349168727626,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 261.75,
+     "integrated": 256.6827988446235,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 179.0,
+     "integrated": 175.76624242936407,
+     "swings": 39,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 216.0,
+     "integrated": 209.78954073829823,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 895.5,
+     "integrated": 885.2388060977443,
+     "swings": 98,
+     "transfers": 112
+    },
+    {
+     "through": 16,
+     "seconds": 630.125,
+     "integrated": 618.7984545263876,
+     "swings": 90,
+     "transfers": 98
+    },
+    {
+     "through": 21,
+     "seconds": 932.25,
+     "integrated": 927.812523238109,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 579.125,
+     "integrated": 578.751672256124,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 349.75,
+     "integrated": 348.1259733800857,
+     "swings": 64,
+     "transfers": 64
+    },
+    {
+     "through": 24,
+     "seconds": 716.25,
+     "integrated": 708.4702104629914,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 617.75,
+     "integrated": 617.8185777904264,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2327.625,
+     "integrated": 2327.6525171800977,
+     "swings": 343,
+     "transfers": 343
+    }
+   ]
+  },
+  "pulseO": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.0020956693422249373,
+   "maxSampledLag": 6.129042115570087,
+   "lagGoalIndex": 16,
+   "maxSampledLead": 5.95719029661268e-11,
+   "finishLag": 0.7253490449156743,
+   "total": {
+    "through": 26,
+    "seconds": 3807.0,
+    "integrated": 3806.2746509550843,
+    "swings": 1465,
+    "transfers": 1502
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 96.5,
+     "integrated": 96.50000000000051,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 93.25,
+     "integrated": 93.25000000000045,
+     "swings": 36,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 66.875,
+     "integrated": 66.8750000000008,
+     "swings": 53,
+     "transfers": 53
+    },
+    {
+     "through": 13,
+     "seconds": 307.0,
+     "integrated": 307.00000000000176,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 156.25,
+     "integrated": 156.2500000000083,
+     "swings": 86,
+     "transfers": 94
+    },
+    {
+     "through": 21,
+     "seconds": 445.25,
+     "integrated": 445.2499999999967,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 22,
+     "seconds": 186.75,
+     "integrated": 186.70228532261012,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.2666722917602,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.41120237471227,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.01958447575385,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1556.875,
+     "integrated": 1556.99990649024,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  },
+  "pulseP": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.0020956693422249373,
+   "maxSampledLag": 6.129042115570087,
+   "lagGoalIndex": 16,
+   "maxSampledLead": 5.911715561524034e-11,
+   "finishLag": 0.7253490449156743,
+   "total": {
+    "through": 26,
+    "seconds": 3807.875,
+    "integrated": 3807.1496509550843,
+    "swings": 1465,
+    "transfers": 1502
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 96.75,
+     "integrated": 96.75000000000051,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 93.25,
+     "integrated": 93.25000000000045,
+     "swings": 36,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 67.0,
+     "integrated": 67.0000000000008,
+     "swings": 53,
+     "transfers": 53
+    },
+    {
+     "through": 13,
+     "seconds": 307.375,
+     "integrated": 307.37500000000176,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 156.375,
+     "integrated": 156.3750000000083,
+     "swings": 86,
+     "transfers": 94
+    },
+    {
+     "through": 21,
+     "seconds": 445.25,
+     "integrated": 445.249999999996,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 22,
+     "seconds": 186.75,
+     "integrated": 186.7022853226099,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.2666722917602,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.41120237471227,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.0195844757543,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1556.875,
+     "integrated": 1556.9999064902404,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  }
+ },
+ "experiments": {
+  "B": {
+   "host": "stride59_pulseB",
+   "tag": "bare_918c281f",
+   "dll": "108ecaa076157f74c9608ea829fee5f0ca96aec2ec041c2f8b0010db7b86bf05",
+   "seconds": 8719.5,
+   "report": "9672dee026fb1a42aa494e80a81740ee0b661423a6732e66ebad077b28e49a2b",
+   "log": "626ddf883ef6017bce97ca416bf05f68fe4fc5b93e54fd9a7a82cb0e314bf396",
+   "driver": "bare_918c281f_3fc21a62eddf4522b48842f376d31401.py",
+   "driverHash": "b1b7c15922b77d1d5c33e746a159778e92c8dd317376155acf026ccfa0090286"
+  },
+  "C": {
+   "host": "stride59_pulseC",
+   "tag": "bare_b7b9694b",
+   "dll": "6852e8ad019573193d204dc911b31b0305f68fdc0cb7f78f8ae9b98166ec79b3",
+   "seconds": 8788.25,
+   "report": "520f6f1f714ba9e323d53de0e31c775bc275556aabfc72fa9b0b33d60f3edd03",
+   "log": "5a37bebd8312d458e57a71b4884ce0a12ae0f8447cfb0bfa65e42b88fa89b4e8",
+   "driver": "bare_b7b9694b_fcfa8b3aab3c4835ab5a66482685ceb6.py",
+   "driverHash": "64db6dadc7b57b496a2ff4afee2b2e67342b51c4a74a3dba80280bb65939a27a"
+  },
+  "D": {
+   "host": "stride59_pulseD",
+   "tag": "course_a76c018f",
+   "dll": "6852e8ad019573193d204dc911b31b0305f68fdc0cb7f78f8ae9b98166ec79b3",
+   "seconds": 3965.25,
+   "report": "6866986c988066c8fc547607173dac896bd98bd4cdce5c948aa29d7aa7924b67",
+   "log": "e15c4e08d55f490357af87f3a4d76d7cdf285ab419c06a162db41ec0f4f5b693",
+   "driver": "course_a76c018f_037c164507994aaf86f0c6422ba9b34f.py",
+   "driverHash": "0fbeedc51d9daedcc637a2a2ebbc3ffc869ffcf2d9f12d367a0051661244c045"
+  },
+  "G": {
+   "host": "stride59_pulseG",
+   "tag": "bare_76e684e1",
+   "dll": "66f362132d004ec934e672a7d9da56637361f7356170236701af9398df63acc0",
+   "seconds": 7915.5,
+   "report": "06675ed4c8e01ecf9d0a176447fc6aa3950198dc8a67850d961b6240313fb1e7",
+   "log": "22260bae3d69e3a9e51a54b58f58f32d68a15e01900d2c94c42ccec61110b176",
+   "driver": "bare_76e684e1_f156eac8098245028ee59cd081778a69.py",
+   "driverHash": "5c62c8d5c7b927451bb8ada7264dc8ff4b03b6b73b255480f66d6f2ca3707090"
+  },
+  "O": {
+   "host": "stride59_pulseO",
+   "tag": "course_7036ebb1",
+   "dll": "6316956db71eac24cb9a9ec03cad5217c54a49773190e0f5aa45d4ea9aaae179",
+   "seconds": 3807.0,
+   "report": "ff00152d9b946c090b754add45e00e05831a14435f64cf231309432bcdf98889",
+   "log": "f9b542e0476b74c8b92c6bf00b1923ad6029cc16761a3f6a045dcfb420565b8a",
+   "driver": "course_7036ebb1_8919d2253e1f449e97580891a6caf3f0.py",
+   "driverHash": "7dd4962068380602a0f587eb0c10e79924117fb3dbc57a1355a662b13a573f2d"
+  },
+  "P": {
+   "host": "stride59_pulseP",
+   "tag": "course_ac12fa9f",
+   "dll": "2a7e57584610d75100c25a1f4383a0597f46c3ac3e624ea50a80cc078c43187e",
+   "seconds": 3807.875,
+   "report": "dc76c3311b0d25c1e7aea5d1ce6065969667f4319f847a9ee8385a1eed1db262",
+   "log": "721d1f249385162e52f29cf19326b0b1fd8d0ebf51645d2ae46182ff6ed70897",
+   "driver": "course_ac12fa9f_cef6185bbcd84c94ae97f18ec0011ffb.py",
+   "driverHash": "49926a62dad162bf18c7206d2bcda988c5d7d45c33eee5ae86dccd9252309940"
+  }
+ }
+}

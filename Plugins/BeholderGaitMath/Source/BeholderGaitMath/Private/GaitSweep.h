@@ -120,7 +120,7 @@ bool CheckPair(const FInputs<V>& Input, int First, int Second, Distance Measure)
 }
 
 template<class V, class Distance>
-bool CheckTransition(const FInputs<V>& Input, int MovingSlot, Distance Measure)
+bool CheckTransition(const FInputs<V>& Input, int MovingSlot, Distance Measure, int* Conflict = nullptr)
 {
     if (MovingSlot < -1 || MovingSlot >= Slots || !Input.Valid()) return false;
     TChain<V> Chains[Slots];
@@ -130,7 +130,11 @@ bool CheckTransition(const FInputs<V>& Input, int MovingSlot, Distance Measure)
         for (int J = I + 1; J < Slots; ++J)
         {
             if (MovingSlot != -1 && MovingSlot != I && MovingSlot != J) continue;
-            if (!Chains[I].Clear(Chains[J], Measure)) return false;
+            if (!Chains[I].Clear(Chains[J], Measure))
+            {
+                if (Conflict) *Conflict = (1 << I) | (1 << J);
+                return false;
+            }
         }
     }
     return true;

@@ -61,6 +61,7 @@ bool FPlan::Steer(FVector Travel,double Speed)
     auto Turn=Continuation(Route[0]);
     Turn->FocusPoint=FocusPoint;
     if (!Turn->PivotStep(Angle,RequestedPace)) return false;
+    Turn->PivotInsteadOfStride=true;
     *this=MoveTemp(*Turn);
     return true;
 }

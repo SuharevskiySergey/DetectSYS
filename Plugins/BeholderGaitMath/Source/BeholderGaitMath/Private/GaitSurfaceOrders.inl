@@ -73,6 +73,52 @@ bool RequestSurfaceMotion(AActor* Body,AActor* Nav,AActor* Marker,const FBeholde
     return true;
 }
 
+// Последний взмах может закончиться с нулевой скоростью, но ненулевым
+// тормозным моментом. Оставить тот же маршрут и его владельца до конца
+// проверенного перехода на статические усилия. Сквозных целей это не касается.
+static bool SettleSurface(FPlan& P)
+{
+    using namespace Motion;
+    const auto* Goal=SurfaceTarget(P);
+    if (!P.Effort.Hands.Coupled || !Still(P) || P.MovingDeck || !P.ReachLoads.IsEmpty() ||
+        !P.Suspension.IsEmpty() || P.Cursor+1!=P.Route.Num()) return false;
+    const auto& Here=P.Route.Last();
+    if (Here.Falling || Here.Swing>=0 || Here.Partner>=0 || Holds(Here)<3) return false;
+    if (Goal)
+    {
+        if (!Goal->Velocity.IsZero() || !Goal->AngularVelocity.IsZero() ||
+            !P.Dynamics.Center.Equals(Goal->Center,.1)) return false;
+    }
+    else if (!P.Target.IsValid() || !P.Dynamics.Center.Equals(P.Target->GetActorLocation(),.1)) return false;
+    // Поле уже может уравновесить шар в кадре касания. Однако ускорение
+    // последнего полушага свободной кисти нельзя продлевать в стойке.
+    // Для обычного RequestNavigate тоже доводим эту посадку до равновесия.
+    if (!Goal || Balanced(P))
+    {
+        bool Braking=false;
+        for (int K=0;K<Here.Count();++K)
+            if (Here.Loaded(K) && !P.Effort.Hands.Inertial[K].IsNearlyZero(1.e-5)) Braking=true;
+        if (!Braking || P.OnFeet()) return false;
+    }
+    FSample Rest;
+    const double Delay=SettleTime(P,Here,P.Effort,Rest);
+    if (Delay<0.) return false;
+    Rest.Seconds=FMath::Max(Delay,1./60.);
+    auto State=P.Dynamics;
+    auto Loads=P.Effort;
+    FSweepBatch Sweep;
+    if (!P.Clear(Here,Rest,Sweep,true) ||
+        !P.IntegrateSpan(Here,Rest,{},State,Loads,nullptr,P.Cursor+1) ||
+        !Loads.Total.Force.Equals(FVector::UpVector*GaitDynamics::Weight,1.e-5) ||
+        !Loads.Total.Torque.IsNearlyZero(1.e-6)) return false;
+    P.Route.Add(MoveTemp(Rest));
+    P.RatesOfBody.Add(GaitDynamics::FSpeed{});
+    P.Checked=P.TimedThrough=P.Cursor+1;
+    P.Prescribed=true;
+    UE_LOG(LogTemp,Verbose,TEXT("Surface settling at %s for %.6f s"),*State.Center.ToString(),P.Route.Last().Seconds);
+    return true;
+}
+
 static bool AtSurfaceGoal(const FPlan& P,const FMotionOrder& Order)
 {
     const auto& S=P.Route[P.Cursor];
@@ -82,6 +128,7 @@ static bool AtSurfaceGoal(const FPlan& P,const FMotionOrder& Order)
         (Order.Normal.IsZero() || (S.Up()|Order.Normal)>.999) &&
         D.Center.Equals(G.Center,.1) && D.Orientation.Equals(G.Orientation.Quaternion(),.0001) &&
         D.Velocity.Equals(G.Velocity,.001) && D.Omega.Equals(G.AngularVelocity,.0001) &&
+        (!G.Velocity.IsZero() || !G.AngularVelocity.IsZero() || !Motion::InMotion(P)) &&
         Flag(P.Host.Get(),"StanceValid") && P.Host->GetActorTransform().Equals(S.Body,1.e-6);
 }
 
@@ -99,11 +146,17 @@ EProgress AdvanceSurfaceMotion(AActor* Body,AActor* Nav,AActor* Marker)
         SetIndex(Nav,"Result",Result==EProgress::Arrived ? 2 : -4);
         return Result;
     };
+    if (P->Directed && Motion::HandBack(Body,Nav,Marker,*P))
+    {
+        Order=Conditions.FindChecked(Body).Order;
+        if (!Order) return End(EProgress::Retry);
+    }
     if (P->Directed)
     {
         // TickMotions доводит торможение до конца. Его Reached относится
         // только к восстановлению, даже если оно закончилось над самой целью.
-        if (!Order->Recovering || !P->Running) return End(EProgress::Failed);
+        if (!Order->Recovering || !P->Running || Order->Navigator!=Nav || P->Target!=Marker)
+            return End(EProgress::Failed);
         if (!Order->Reached) return EProgress::Moving;
         if (!P->Dynamics.Velocity.IsNearlyZero() || !P->Dynamics.Omega.IsNearlyZero() ||
             !P->Live(Body) || !P->Stance(Body)) return End(EProgress::Failed);

@@ -30,7 +30,8 @@ using namespace GaitBindings;
 using Math=UBeholderGaitMathLibrary;
 constexpr int Walk=11;
 constexpr int Trip=15,Split=16,Drop=17,Shove=18;
-constexpr int Bend=19,Pivot=20,Strafe=21;
+constexpr int Bend=19,Pivot=20,Strafe=21,Vines=22;
+constexpr double LongGapExtra=600.;
 constexpr double UnderSheetTravel=120.;
 // Distances along the continuous approach, in cm from the single deployment.
 // The streamed start marker is the join with the original obstacle course.
@@ -99,12 +100,12 @@ struct FStand
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
 static TMap<TWeakObjectPtr<UWorld>,int> Pending;
 static FAutoConsoleCommandWithWorldAndArgs Show(TEXT("beholder.Stand"),
-    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 0 return"),
+    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 22 vines, 0 return"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
     {
         int N;
         if (W && W->IsGameWorld() && Args.Num()==1 && LexTryParseString(N,*Args[0]) &&
-            (N==0 || (N>=5 && N<=Strafe))) Pending.Add(W,N);
+            (N==0 || (N>=5 && N<=Vines))) Pending.Add(W,N);
     }));
 
 void Forget(UWorld* W) { Stands.Remove(W); Pending.Remove(W); }
@@ -224,16 +225,19 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         if (auto* M=Mesh->CreateDynamicMaterialInstance(0,Paint)) M->SetVectorParameterValue(TEXT("Color"),Tint);
         return A;
     };
-    const double Length=Number>=Trip ? 240. : Number==10 ? 3000. : Number==5 ? Trail::Straight : Number==6 ? Trail::Wall-Trail::Straight :
-        Number==7 ? -12. : Number==8 ? Trail::BridgeExit : 120.;
-    if (Number>=Bend)
+    const bool Facing=Number>=Bend && Number<=Strafe;
+    const bool Bridge=Number==8 || Number==Vines;
+    const double Extra=Number==Vines ? LongGapExtra : 0.;
+    const double Length=Bridge ? Trail::BridgeExit+Extra : Number>=Trip ? 240. : Number==10 ? 3000. :
+        Number==5 ? Trail::Straight : Number==6 ? Trail::Wall-Trail::Straight : Number==7 ? -12. : 120.;
+    if (Facing)
     {
         if (!Plate({0,0,-115},{1200,1200,20},Slate)) return false;
     }
-    else if (Number==8)
+    else if (Bridge)
     {
-        Plate({(Trail::NearLip-300.)*.5,0,-115},{Trail::NearLip+300.,540,20},Slate);
-        Plate({Trail::FarLip+195.,0,-115},{390,540,20},Mint);
+        if (!Plate({(Trail::NearLip-300.)*.5,0,-115},{Trail::NearLip+300.,540,20},Slate) ||
+            !Plate({Trail::FarLip+Extra+195.,0,-115},{390,540,20},Mint)) return false;
     }
     else if (Number==9)
     {
@@ -281,7 +285,14 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         if (!Tile.IsValid() || !Plate({X,135,-115},{120,270,20},Slate) ||
             !Plate({X,-135,-125},{120,270,20},Slate)) return false;
     }
-    if (Number==8) Plate({Length*.5,0,142},{Length+610.,460,20},Mint,true);
+    const FLinearColor Roof=Number==Vines ? FLinearColor(.015f,.125f,.14f) : Mint;
+    if (Bridge && !Plate({Length*.5,0,142},{Length+610.,460,20},Roof,true)) return false;
+    if (Number==Vines)
+    {
+        // Неподвижные деления на фасаде потолка. Отметки не дают опор.
+        for (int X=0;X<=Length;X+=100)
+            Plate({double(X),-231,142},{X%500 ? 3. : 9.,2,20},X%500 ? Mint : Amber,false,false);
+    }
     if (Number==9) Plate({180,0,142},{970,460,20},Mint,true);
     if (Number==Walk)
     {
@@ -320,7 +331,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     // A non-colliding studio back and metre marks separate the silhouette
     // from unrelated level geometry. Never admit them as contact patches.
     AActor* Focus=nullptr;
-    if (Number>=Bend)
+    if (Facing)
     {
         const FVector Offset=Number==Pivot ? FVector(-320,0,0) : FVector(0,-320,0);
         Goal=Spawn(ATargetPoint::StaticClass(),Offset);
@@ -352,8 +363,8 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Lamp->SetIntensity(Intensity);
         return Actor;
     };
-    Key=Light(FLinearColor(1.f,.93f,.83f),16000.f);
-    Fill=Light(FLinearColor(.51f,.8f,1.f),9000.f);
+    Key=Light(FLinearColor(1.f,.93f,.83f),Number==Vines ? 7200.f : 16000.f);
+    Fill=Light(FLinearColor(.51f,.8f,1.f),Number==Vines ? 4400.f : 9000.f);
     Body=Spawn(Original->GetClass(),FVector::ZeroVector,.25);
     Nav=Spawn(Navigator->GetClass(),{0,0,400});
     Camera=Spawn(ACameraActor::StaticClass(),{-120,-540,70});
@@ -378,7 +389,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Goal->Tags.Add("BeholderSurface");
         Goal->SetActorRotation(FRotator(180,0,0));
     }
-    if (Number==8) Goal->Tags.Add("BeholderAssist");
+    if (Bridge) Goal->Tags.Add("BeholderAssist");
     if (Number>Walk && Number<Trip)
     {
         Goal->Tags.Add("BeholderEdge");
@@ -391,7 +402,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 || Number==Walk ? 4 : 0);
     PC->SetViewTarget(Camera.Get());
     GaitDrive::Track(Nav.Get(),Body.Get());
-    if (Number>=Bend)
+    if (Facing)
         return Math::SetGaitFacing(Body.Get(),Number==Pivot ? EBeholderFacing::TurnInPlace :
             Number==Bend ? EBeholderFacing::Travel : EBeholderFacing::Combat,Focus);
     return true;
@@ -406,8 +417,8 @@ void FStand::BuildMarkers()
         TEXT("За плиткой"),TEXT("Остановка после качения"),TEXT("Трасса"),
         TEXT("Бок блока"),TEXT("Под плитой"),TEXT("На уступе"),
         TEXT("За местом срыва"),TEXT("За обвалом"),TEXT("На нижней площадке"),TEXT("После толчка"),
-        TEXT("После поворота"),TEXT("Разворот на месте"),TEXT("Конец бокового хода")};
-    static_assert(UE_ARRAY_COUNT(Names)==Strafe-5+1);
+        TEXT("После поворота"),TEXT("Разворот на месте"),TEXT("Конец бокового хода"),TEXT("Дальний берег")};
+    static_assert(UE_ARRAY_COUNT(Names)==Vines-5+1);
     // При развороте TargetPoint задаёт только направление взгляда.
     const FVector First=Number==Pivot ? Origin : Goal->GetActorLocation();
     Markers.Add({First,Names[Number-5]});
@@ -466,6 +477,19 @@ bool FStand::BuildTrail()
         Wishes.Add({Section,G,Name});
         Previous=G.Center;
     };
+#if WITH_DEV_AUTOMATION_TESTS
+    // Две остановки на начальной прямой. Только временная метка финиша
+    // копии уровня в PIE; те же RequestSurfaceMotion и проверки прибытия.
+    if (RoadFinish->ActorHasTag("BeholderShortTrail"))
+    {
+        const double X=RoadFinish->GetActorLocation().X-Origin.X;
+        if (!(X>2. && X<Straight)) return false;
+        Add(EPart::Speed,{X*.5,0,0},TEXT("Промежуточная остановка"));
+        Add(EPart::Road,{X,0,0},TEXT("Остановка на опорах"));
+        for (const auto& Point:Wishes) Markers.Add({Point.Goal.Center,Point.Name});
+        return StartWish();
+    }
+#endif
     Add(EPart::Speed,{Straight,0,0},TEXT("Прямая"),20.);
     Add(EPart::Steps,{Wall,0,0},TEXT("За ступенями"));
     Add(EPart::Up,{Wall-12.,0,80},TEXT("Потолок"));
@@ -711,7 +735,7 @@ void FStand::FollowBody(APlayerController* PC,double Dt)
     if (Number==Trip || Number==Split) Offset=FVector(-260,410,72);
     if (Number==Drop) Offset=FVector(-140,-440,45)+FVector::UpVector*(Origin.Z-Focus.Z);
     if (Number==Shove) Offset=FVector(-465,0,155)+FVector::RightVector*(Origin.Y-Focus.Y);
-    if (Number>=Bend)
+    if (Number>=Bend && Number<=Strafe)
         Offset=Number==Bend ? FVector(205,-285,388) :
             Number==Pivot ? FVector(40,330,415) : FVector(432,-190,415);
     if (Number==Walk)
@@ -735,7 +759,10 @@ void FStand::FollowBody(APlayerController* PC,double Dt)
         const double Angle=1.04*Finish-.68*Follow*(1.-Finish);
         Offset=FVector(425.*FMath::Sin(Angle),-425.*FMath::Cos(Angle),80.+195.*Follow*(1.-Finish));
     }
-    const FVector Frame=Opponent.IsValid() ? FMath::Lerp(Focus,Opponent->GetActorLocation(),.42) : Focus;
+    // Горизонт камеры не следует за маятником: видны и перепад, и ход.
+    if (Number==Vines) Offset=FVector(-96,-490,-24);
+    const FVector Frame=Number==Vines ? FVector(Focus.X+32.,Origin.Y,Origin.Z+22.) :
+        Opponent.IsValid() ? FMath::Lerp(Focus,Opponent->GetActorLocation(),.42) : Focus;
     Camera->SetActorLocationAndRotation(Frame+Offset,(-Offset).Rotation());
     if (PC->WasInputKeyJustPressed(EKeys::C) && FreeView.IsValid() && PC->GetPawnOrSpectator()==FreeView.Get())
     {
@@ -805,6 +832,7 @@ void Tick(UWorld* W,float Dt)
     if (PC->WasInputKeyJustPressed(EKeys::Y)) N=Bend;
     if (PC->WasInputKeyJustPressed(EKeys::U)) N=Pivot;
     if (PC->WasInputKeyJustPressed(EKeys::I)) N=Strafe;
+    if (PC->WasInputKeyJustPressed(EKeys::L)) N=Vines;
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) N=0;
     if (N>=0)
     {
@@ -920,7 +948,7 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
         TEXT("По потолку · 6,1 м"),TEXT("Потеря опоры"),TEXT("Качение"),TEXT("Трасса"),
         TEXT("Внешний угол"),TEXT("Тонкая плита · 360°"),TEXT("Подтягивание"),
         TEXT("Срыв во время шага"),TEXT("Обрушение половины пола"),TEXT("Падение и приземление"),TEXT("Боковой толчок"),
-        TEXT("Поворот на ходу"),TEXT("Разворот на месте"),TEXT("Боковой ход лицом к цели")};
+        TEXT("Поворот на ходу"),TEXT("Разворот на месте"),TEXT("Боковой ход лицом к цели"),TEXT("Лианы · 12,1 м")};
     const TCHAR* State=S->Phase==EPhase::Loading ? TEXT("Загрузка") :
         S->Phase==EPhase::Done && S->Body.IsValid() && S->Body->ActorHasTag("StandCaught") ? TEXT("Перехват · удержание") :
         S->Phase==EPhase::Done ? TEXT("Финиш") : S->Phase==EPhase::Fault ? TEXT("Остановка") :
@@ -940,7 +968,7 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
         TEXT("12/13  Спуск на 75 см"),TEXT("12/13  Спуск на 105 см"),TEXT("13/13  Выход на дорожку"),TEXT("13/13  Полоса препятствий")};
     static_assert(UE_ARRAY_COUNT(Parts)==int(Trail::EPart::Road)+1);
     const TCHAR* Shortcuts[]={TEXT("1"),TEXT("2"),TEXT("3"),TEXT("4"),TEXT("5"),TEXT("6 / R"),TEXT("7 / T"),
-        TEXT("8 / F"),TEXT("9 / G"),TEXT("0"),TEXT("Z"),TEXT("X"),TEXT("V"),TEXT("B"),TEXT("Y"),TEXT("U"),TEXT("I")};
+        TEXT("8 / F"),TEXT("9 / G"),TEXT("0"),TEXT("Z"),TEXT("X"),TEXT("V"),TEXT("B"),TEXT("Y"),TEXT("U"),TEXT("I"),TEXT("L")};
     static_assert(UE_ARRAY_COUNT(Shortcuts)==UE_ARRAY_COUNT(Names));
     const TCHAR* Shortcut=Shortcuts[S->Number-5];
     const FString Title=S->Number==Walk ?
@@ -952,7 +980,16 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
         FString::Printf(TEXT("%s   %s   |   %s   |   %d контактов   |   %.0f FPS"),
             Shortcut,Names[S->Number-5],State,S->Contacts,S->FPS);
     S->DrawWishes(*Hud,*Canvas,Title);
-    if (S->Number!=Walk)
+    if (S->Number==Vines && S->Body.IsValid() && S->Nav.IsValid())
+    {
+        const auto Phase=GaitSurface::Status(S->Body.Get(),S->Nav.Get());
+        auto* Font=GEngine->GetSmallFont();
+        const float Span=FMath::Min(560.f,FMath::Max(1.f,Canvas->SizeX-48.f));
+        const double Width=Canvas->K2_TextSize(Font,Phase).X;
+        Hud->DrawRect({.008f,.016f,.032f,.88f},12,80,Span+24,24);
+        Hud->DrawText(Phase,{.46f,1.f,.76f},24,82,Font,Span/FMath::Max(double(Span),Width));
+    }
+    else if (S->Number!=Walk)
         Hud->DrawText(TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),
             FLinearColor::White,24,82,GEngine->GetSmallFont());
 }

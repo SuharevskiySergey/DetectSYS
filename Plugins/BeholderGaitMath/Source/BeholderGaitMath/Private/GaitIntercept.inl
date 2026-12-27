@@ -79,6 +79,7 @@ static bool PredictSwing(FPlan& P,Edge::FPlanner& Rig,const FHook* Hooks,int Cat
     const int Contact=Catch ? FMath::Max(3,1+FMath::CeilToInt(Time*240.)) : 0;
     const int Horizon=!Catch && Count<=2 && Sheet ? 32 : 48;
     FSweepBatch Batch;
+    int BlockedTether=INDEX_NONE;
     for (int J=1;J<=Contact+Horizon;++J)
     {
         const double Dt=J<=Contact ? Time/(Contact-1) : 1./240.;
@@ -86,12 +87,12 @@ static bool PredictSwing(FPlan& P,Edge::FPlanner& Rig,const FHook* Hooks,int Cat
         auto Command=Pull(P,A,State,Loads,Dt);
         FSample S;
         bool Fits=J<=Contact ? Intercept(P,Rig,P.Route[0],Hooks,Catch,J,Contact,Dt,State,Loads,Command,S)
-            : InertiaStep(P,A,S,Dt,State,Loads,&Command);
+            : InertiaSlice(P,A,S,Dt,State,Loads,&Command,BlockedTether);
         if (Fits)
         {
             S.Arrest=true;
             S.ExitVelocity=State.Velocity;
-            if (!P.Clear(A,S,Batch,true))
+            if (!ClearDrift(P,A,S,Batch,Loads))
             {
                 Fits=Fit(P,A,S,Sheet ? &Rig : nullptr) && P.Clear(A,S,Batch,true);
                 for (int K=0;Fits && K<S.Count();++K)
@@ -114,9 +115,16 @@ static bool PredictSwing(FPlan& P,Edge::FPlanner& Rig,const FHook* Hooks,int Cat
         }
         P.RatesOfBody.Add({State.Velocity,State.Omega});
         P.Route.Add(MoveTemp(S));
+        // При повторной интеграции команда — достигнутая тяга приводов.
+        // Для проверки покоя нужен полный результат, включая отдачу кистей.
         P.Suspension.Add(Loads);
     }
     if (P.Route.Num()<2) return false;
+    // До перехвата отбрасывается вся проба. После него укороченный
+    // проверенный участок принимается и требует нового прогноза.
+    if (BlockedTether>=0)
+        Remind(P.Host.Get(),EMoveLimit::WrappedTether,
+            TEXT("прямой трос перекрыт. Прогноз раскачки сокращён до препятствия"),BlockedTether);
     P.TimedThrough=P.Checked=P.Route.Num()-1;
     P.TimedForceRate=LegForceRate.GetValueOnGameThread();
     P.End=P.Route.Last().Body;

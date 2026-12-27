@@ -337,7 +337,7 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     }
     // Keep the shortcuts legible over the light-coloured test decks.
     const FString Controls=TEXT("Ctrl+0  Авто     Ctrl+1–4  Темп     Ctrl+5  Максимум ×5     C  Камера     Backspace  Арена");
-    const FString Stands=TEXT("1  Скорость    2  Ступени    3  Стена    4  Разрыв    5  Плитка    6  Качение    7  Трасса    8  Угол    9  Плита    0  Уступ");
+    const FString Stands=TEXT("1  Скорость    2  Ступени    3  Стена    4  Разрыв    5  Плитка    6  Качение    7  Трасса    8  Угол    9  Плита    0  Уступ    L  Лианы");
     auto* Small=GEngine->GetSmallFont();
     const double Width=Canvas->K2_TextSize(Small,Stands).X;
     const double Scale=FMath::Clamp((Canvas->SizeX-48.)/FMath::Max(1.,Width),.5,1.);
@@ -347,6 +347,19 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const FLinearColor Accent(.46f,1.f,.76f);
     const FLinearColor FieldColor=Suppressed ? FLinearColor(1.f,.64f,.24f) : Accent;
     const FLinearColor Panel(.008f,.016f,.032f,.88f);
+    // Сообщения принадлежат конкретному телу, включая смену стенда в том же мире.
+    double NoticeY=Bottom-138.;
+    const auto Notices=GaitSurface::MovementNotices(D->Body.Get());
+    for (int I=Notices.Num()-1;I>=0 && NoticeY>=130.;--I)
+    {
+        const auto& Notice=Notices[I];
+        if (Notice.Until<=Hud->GetWorld()->GetTimeSeconds()) continue;
+        const double W=FMath::Max(1.,Canvas->K2_TextSize(Small,Notice.Text).X);
+        const double Fit=FMath::Clamp((Canvas->SizeX-48.)/W,0.,1.);
+        NoticeY-=25.;
+        Hud->DrawRect(Panel,12.,NoticeY,W*Fit+24.,24.);
+        Hud->DrawText(Notice.Text,{1.f,.72f,.21f},24.,NoticeY+3.,Small,Fit);
+    }
     const TCHAR* FieldLabel=Suppressed ? TEXT("Телекинез: ВЫКЛ") :
         D->PendingOff ? TEXT("Телекинез: ВКЛ до опоры") : TEXT("Телекинез: ВКЛ");
     const double FieldWidth=Canvas->K2_TextSize(Small,D->PendingOff ? FieldLabel : TEXT("Телекинез: ВЫКЛ")).X+28.;

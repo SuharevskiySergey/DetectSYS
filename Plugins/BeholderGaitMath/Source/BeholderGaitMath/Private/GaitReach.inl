@@ -166,9 +166,12 @@ struct FWindow
             // сохраняя мелкие отсчёты над препятствием в середине дуги.
             const auto Phase=[Count](int Index)
             {
-                return Index==0 ? 0. : Index==Count ? 1. : .20+.68*(Index-1)/(Count-2);
+                return Index==0 ? 0. : Index==Count ? 1. : .315+.64*(Index-1)/(Count-2);
             };
-            const double U=double(J)/Count;
+            // Два длинных краевых интервала нужны для смены плеча силы.
+            // Если двигать кисть там на целый обычный отсчёт, следующий
+            // короткий интервал потребует почти мгновенного разгона.
+            const double U=J==Count ? 1. : (J-1.)/(Count-2);
             auto& Hand=S.Feet[K];
             if (J==Count)
             {
@@ -289,7 +292,22 @@ struct FWindow
             const double Y=Sign*(Pair ? 105. : 70.);
             const double Forward=Pair==0 ? Target+85. : Pair==1 ? Finish-Narrow : Finish+105.;
             const double Back=Pair==0 ? Target-85. : Finish-105.;
-            if (!Move(Front[Bank],Forward,Y,Layout.Flight(),Pair==2) || !Shift(Layout.Relay,1.,Rear[Bank]))
+            // У ребра ближайшая свободная точка для передней лапы может
+            // оставить заднюю прямо на шве. Искать общий сдвиг обеих опор,
+            // пока ни одна ещё не включена в прогноз.
+            double Ahead=Forward;
+            if (!Pair)
+            {
+                FAnchor Site;
+                for (double DX:{0.,-4.,4.,-8.,8.,-12.,12.,-16.,16.,-20.,20.})
+                    if (Landing(Front[Bank],Forward+DX,Y,Site,true) &&
+                        Landing(Rear[Bank],Back-DX,-Y,Site,true))
+                    {
+                        Ahead+=DX;
+                        break;
+                    }
+            }
+            if (!Move(Front[Bank],Ahead,Y,Layout.Flight(),Pair==2) || !Shift(Layout.Relay,1.,Rear[Bank]))
                 return false;
             // Если пришлось обойти ребро передней кистью, сместить вторую
             // в обратную сторону. Середина несущей диагонали остаётся над
@@ -388,6 +406,36 @@ struct FClock
         return P.Clear(PoseAt(Join-1),P.Route[Join],Sweeps,true);
     }
 
+    // Обе границы дуги — покой кисти в мире. Вместо независимой оценки
+    // касательной по двум соседям согласовать скорости по всей дуге.
+    // Крайние интервалы оставлены для передачи момента при смене опоры.
+    bool WristCurve(int Last,int K,double Speed,TArray<FVector>& Velocity) const
+    {
+        if (!(Speed>0.) || K<0 || K>=4 || Last<=At+2) return false;
+        const int N=Last-At;
+        TArray<double> Upper;
+        Upper.SetNumZeroed(N+1);
+        Velocity.Init(FVector::ZeroVector,N+1);
+        const int Start=PoseAt(At).Swing<0 ? 1 : 0;
+        if (!Start) Velocity[0]=Loads.Hands.Velocity[K];
+        for (int I=Start+1;I<N-1;++I)
+        {
+            const auto& A=PoseAt(At+I-1);
+            const auto& B=PoseAt(At+I);
+            const auto& C=PoseAt(At+I+1);
+            const double T=((P.Center(B)-P.Center(A))|Axis)/Speed;
+            const double U=((P.Center(C)-P.Center(B))|Axis)/Speed;
+            if (!(T>0.) || !(U>0.) || B.Swing!=K) return false;
+            const double Pivot=2.*(T+U)-U*Upper[I-1];
+            Upper[I]=T/Pivot;
+            const auto Point=P.HandAt(B,K);
+            Velocity[I]=(3.*((Point-P.HandAt(A,K))*(U/T)+(P.HandAt(C,K)-Point)*(T/U))-
+                U*Velocity[I-1])/Pivot;
+        }
+        for (int I=N-2;I>Start;--I) Velocity[I]-=Upper[I]*Velocity[I+1];
+        return true;
+    }
+
     bool Beat(const FPlan::FReachBeat& B,double Out,double BrakePart=1.,double Rebound=0.,double Boost=0.)
     {
         const int N=B.End-At;
@@ -442,6 +490,9 @@ struct FClock
         }
         FSweepBatch Sweeps;
         const FSample* Prev=&Start;
+        TArray<FVector> Wrist;
+        const int Hand=Flight ? PoseAt(At+1).Swing : INDEX_NONE;
+        const bool Curve=Flight && WristCurve(B.End,Hand,In,Wrist);
         double Time=0.;
         for (int I=1;I<=N;++I)
         {
@@ -514,9 +565,14 @@ struct FClock
                 Next=Loads;
                 const auto* Future=I<N ? &PoseAt(J+1) : nullptr;
                 const double After=Future ? ((P.Center(*Future)-State.Center)|Axis)/In : 0.;
-                const auto ExitHands=P.HandExit(*Prev,*Pose,Future,Dt,After,{State.Velocity,FVector::ZeroVector});
+                auto ExitHands=P.HandExit(*Prev,*Pose,Future,Dt,After,{State.Velocity,FVector::ZeroVector});
+                if (Curve) ExitHands.Velocity[Hand]=Wrist[I];
                 FForces Mid;
-                if (!P.SwingLoads(*Prev,*Pose,ExitHands,Dt,Next,&Mid,Release)) return false;
+                if (!P.SwingLoads(*Prev,*Pose,ExitHands,Dt,Next,&Mid,Release))
+                {
+                    UE_LOG(LogTemp,Verbose,TEXT("Reach wrist %d at %d/%d dt %.6f"),Hand,I,N,Dt);
+                    return false;
+                }
                 // При дроблении первого интервала нужно время не только
                 // на смену плеча, но и на гашение начавшегося крена.
                 if (I==1 && Prev->Swing<0)
@@ -561,7 +617,7 @@ struct FClock
         {
             const double D=(P.Center(PoseAt(B.End))-Initial.Center)|Axis;
             const double Margin=100.*WalkSpeed.GetValueOnGameThread()-FMath::Max(In,Target);
-            for (double Scale:{1.,.6,.35,.2})
+            for (double Scale:{1.6,1.3,1.,.85,.7,.6,.5,.42,.35,.28,.2,.15})
             {
                 const double Boost=FMath::Min(Margin,Scale*FMath::Sqrt(90.*FMath::Max(0.,D)));
                 if (Boost>1. && Try(Target,1.,0.,Boost)) return true;
@@ -672,7 +728,7 @@ bool FPlan::TimeReach()
     // Оставляем 2% резерва. Реальная проверка — для каждого вектора в Beat.
     const double Change=Weight*FMath::Sqrt(.25+.01*.01);
     const double Limit=FMath::Min(100.*Request,.98*Rate*Reach::FLayout{ReachScale}.Exchange()/Change);
-    for (double Factor:{1.,.9,.75,.55,.35,.2,.1,.075,.05,.035,.025,.02,.015})
+    for (double Factor:{1.,.9,.75,.55,.35,.2,.16,.135,.115,.1,.09,.08,.075,.07,.065,.06,.055,.05,.045,.04,.035,.03,.025,.02,.015})
     {
         Reach::FClock Clock(*this);
         if (!Clock.Schedule(Limit*Factor)) continue;
@@ -707,13 +763,26 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
         Route[0].Up().Z<.99999999 || FMath::Abs(Axis.Z)>1.e-8 || !Axis.IsUnit()) return false;
     const double Entry=Carry ? 0. : Dynamics.Velocity.Size()*.4;
     const auto* Goal=SurfaceTarget(*this);
-    const bool Stop=Carry && Goal && Goal->Velocity.IsNearlyZero() && Goal->AngularVelocity.IsNearlyZero() &&
-        Goal->Center.Equals(Dynamics.Center+Axis*Range,.1);
+    // Для обычного навигатора Range уже учитывает дистанцию остановки.
+    // Перед проходной целью со скоростью оставлять место для выхода.
+    const bool Stop=Carry && (Goal ? Goal->Velocity.IsNearlyZero() && Goal->AngularVelocity.IsNearlyZero() &&
+        Goal->Center.Equals(Dynamics.Center+Axis*Range,.1) :
+        Target.IsValid() && !Flag(Owner.Get(),"Pursuing") &&
+        FVector::Dist2D(Intent.GetLocation(),Dynamics.Center+Axis*Range)<.1);
     for (double Scale:{1.,.975,.95,.925,.9,.875,.85,.825,.8,.775,.75,.725,.7,2./3.})
     {
-        if (Carry && (Scale>ReachScale || Scale<ReachScale-.25)) continue;
+        if (Carry && Scale<ReachScale-.25) continue;
         const Reach::FLayout Layout{Scale};
-        if (Range<Layout.Span(Carry>0.)+Entry+(Stop ? -20. : 60.)) continue;
+        // Первый пролёт определяется шириной УЖЕ поставленной диагонали,
+        // поэтому при уменьшении шага он длиннее номинального. Перед
+        // остановкой искать квадрат точно у цели, а не в полушаге от неё.
+        const Reach::FLayout Previous{ReachScale};
+        const double Adjust=Carry ? Previous.Exchange()+Previous.HalfPair()-Layout.Exchange()-Layout.HalfPair() : 0.;
+        const double Tail=Range-Layout.Span(Carry>0.)-Entry-Adjust;
+        // Перед самой целью прежнее сужение на ступени уже не обязательно.
+        // Вход к стоящей диагонали всё равно проверяет Build.
+        if (Carry && Scale>ReachScale && !(Stop && FMath::Abs(Tail)<=20.)) continue;
+        if (Tail<(Stop ? -20. : 60.) || (Stop && Tail>20. && Tail<60.)) continue;
         auto Trial=Continuation(Route[0]);
         Trial->RequestedPace=Mode;
         Trial->Pace=Mode ? Mode : 3;
@@ -724,6 +793,7 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
                 Scale,*Dynamics.Center.ToString(),Window.Travel);
             Trial->Serial=Serial;
             Trial->LastTime=LastTime;
+            Trial->Credit=Credit;
             *this=MoveTemp(*Trial);
             return true;
         }

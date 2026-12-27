@@ -77,7 +77,27 @@ bool FPlan::Resolve(const FSample& S,const FSample* Before,const GaitDynamics::F
         Direct.Feet[K]=Leg.Constrain(Drive,Direct.Limits[K]);
         Direct.Total.Add(Leg.Arm,Direct.Feet[K]);
     }
-    if (Roll && Roll->Pivot.Component.IsValid() && (Roll->ProtectEye || Prescribed))
+    if (Roll && Roll->ShellShare>=0.)
+    {
+        // До касания лап пол держит шар и принимает отдачу выдвижения.
+        // Затем разгружаем точку под шаром, отдавая остаток решателю лап.
+        const double Share=Roll->ShellShare;
+        if (Share>0.)
+        {
+            if (!Prescribed || !Before || !Roll->Pivot.Component.IsValid() || Share>1. || Roll->Pivot.Normal.Z<.99999 ||
+                !C.Equals(Center(*Before),1.e-6) || FMath::Abs(C.Z-Roll->Pivot.Point.Z-Radius)>.21) return false;
+            const FVector Arm=-FVector::UpVector*GaitDynamics::Radius;
+            const auto F=Request.Force*Share;
+            const auto Couple=(Request.Torque-(Arm^Request.Force))*Share;
+            if (F.Z<0. || F.Size()>SurfaceStrength(*this,Roll->Pivot) ||
+                F.Size2D()>Roll->Friction*F.Z+1.e-6 ||
+                Couple.Size2D()>GaitRoll::FSurface::Resistance*GaitDynamics::Radius*F.Z+1.e-6 ||
+                FMath::Abs(Couple.Z)>.025*F.Z*Inertia/(Mass*GaitDynamics::Radius)+1.e-6) return false;
+            Direct.Contact={F,Request.Torque*Share};
+            Direct.Total=Direct.Contact;
+        }
+    }
+    else if (Roll && Roll->Pivot.Component.IsValid() && (Roll->ProtectEye || Prescribed))
     {
         // Нормаль односторонняя. Трение ограничено фактическим прижимом,
         // независимо от закреплённых кистей и сопротивления качению.
@@ -125,7 +145,37 @@ bool FPlan::Resolve(const FSample& S,const FSample* Before,const GaitDynamics::F
     // Первичная стойка должна выдержать отключение поля клавишей K.
     // Пока лапы набирают вес, недостающую часть берёт поле.
     const bool Starting=Deploying && RollPath.IsEmpty() && Before && Before->Feet[0].Tripod;
-    if (!(Starting && Allocate(LegsHere,Residual,0.,Forces)) && !Allocate(LegsHere,Residual,Budget,Forces,Aim))
+    if (!VineAxis.IsZero() && (Release || S.Swing>=0 || (Before && Before->Swing>=0)))
+    {
+        // Два гнезда передают только фактический момент своих сил.
+        // Вращение свободно: его исход прогнозирует Vines::SwingTurn.
+        Forces={};
+        int Held=0;
+        for (int K=0;K<8;++K) if (LegsHere[K].Share)
+        {
+            ++Held;
+            const auto& Leg=LegsHere[K];
+            Forces.Feet[K]=Residual.Force*.5;
+            Forces.Limits[K]=Leg.Limit(Forces.Feet[K]);
+            if (Forces.Feet[K].Size()>Forces.Limits[K]+1.e-8) return false;
+            Forces.Total.Add(Leg.Arm,Forces.Feet[K]);
+        }
+        if (Held!=2) return false;
+    }
+    else if (!VineAxis.IsZero())
+    {
+        // К выходу на двухопорную дугу лапы принимают полный вес даже
+        // при доступном поле. На четырёх захватах доступна разгрузка.
+        if (Budget>0.)
+        {
+            Direct.Field.Supply(FVector::UpVector*(Weight*S.Transfer),FVector::ZeroVector,Budget);
+            Residual.Force-=Direct.Field.Applied.Force;
+        }
+        if (!Allocate(LegsHere,Residual,0.,Forces,Aim)) return false;
+        Forces.Field=Direct.Field;
+        Forces.Total.Force+=Forces.Field.Applied.Force;
+    }
+    else if (!(Starting && Allocate(LegsHere,Residual,0.,Forces)) && !Allocate(LegsHere,Residual,Budget,Forces,Aim))
     {
         if (Roll && Budget>0.)
             UE_LOG(LogTemp,Display,TEXT("Roll load %d arm %s reaction %s field %s torque %s"),S.RollIndex,
@@ -204,7 +254,10 @@ bool FPlan::LimitEffort(const FSample& S,const GaitDynamics::FForces& Previous,
         double Ceiling=BIG_NUMBER;
         if (Field && ReleaseTimes.IsValidIndex(J))
         {
-            Ceiling=Rate*(LeftInSample+ReleaseTimes[J].Left[K]);
+            // При дроблении окна сумма времен и обратное восстановление
+            // реакции из тяги округляются независимо. Начать разгрузку с
+            // малым запасом, чтобы не терять остаток на последнем полушаге.
+            Ceiling=FMath::Max(0.,Rate*(LeftInSample+ReleaseTimes[J].Left[K])-UE_KINDA_SMALL_NUMBER);
             if (To.SizeSquared()>Ceiling*Ceiling) To=To.GetClampedToMaxSize(Ceiling);
         }
         const auto Delta=To-From;
@@ -213,7 +266,11 @@ bool FPlan::LimitEffort(const FSample& S,const GaitDynamics::FForces& Previous,
         Changed=true;
         Required=FMath::Max(Required,(Forces.Feet[K]-From).Size());
         if (!Field) continue;
-        if (K>=S.Count() || !S.Loaded(K)) return false;
+        if (K>=S.Count() || !S.Loaded(K))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Effort in air %d slot %d reaction %.9f step %.9f"),J,FSample::Slot(K),Change,Step);
+            return false;
+        }
         const int I=FSample::Slot(K);
         const auto Frame=Roots[I]*S.Body;
         auto F=Change<=Step ? To : From+Delta*(Step/Change);
@@ -226,7 +283,12 @@ bool FPlan::LimitEffort(const FSample& S,const GaitDynamics::FForces& Previous,
             Frame.GetRotation().UnrotateVector(Drive))*(Status ? Status->Health[I] : 1.);
         Limited.Limits[K]=Strength;
         if (Drive.Size()>Strength+1.e-7 || F.Size()>MaterialLoad(*this,S.Foot(K)) ||
-            (Limited.Hands.Coupled && (Drive-Previous.Drive(K)).Size()>Step+1.e-7)) return false;
+            (Limited.Hands.Coupled && (Drive-Previous.Drive(K)).Size()>Step+1.e-7))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Effort limit %d slot %d load %.9f cap %.9f delta %.9f step %.9f before %.9f ceiling %.9f"),
+                J,I,Drive.Size(),Strength,(Drive-Previous.Drive(K)).Size(),Step,From.Size(),Ceiling);
+            return false;
+        }
         Rest.Add((Frame.GetLocation()-Center(S))*.01,Forces.Feet[K]-F);
     }
     if (!Changed) return true;
@@ -239,6 +301,8 @@ bool FPlan::LimitEffort(const FSample& S,const GaitDynamics::FForces& Previous,
             Forces=Limited;
             return true;
         }
+        if (!Stretch) UE_LOG(LogTemp,Verbose,TEXT("Effort field %d need %.8f torque %.8f applied %.8f"),
+            J,Rest.Force.Size(),Rest.Torque.Size(),Limited.Field.Spent);
     }
     // При подборе времени продолжаем расчёт с пробным решением, чтобы
     // за проход увидеть все перегруженные участки. Публикация запрещена.
@@ -327,7 +391,11 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
     const bool Bare=OnFeet();
     for (int K=0;K<A.Count();++K)
         if (A.Loaded(K) && (K>=B.Count() || !B.Loaded(K)) && !Forces.Feet[K].IsNearlyZero(1.e-7))
-            return false; // Нельзя тратить время полёта на разгрузку перед отрывом.
+        {
+            // Нельзя тратить время полёта на разгрузку перед отрывом.
+            UE_LOG(LogTemp,Verbose,TEXT("Lift refused %d slot %d load %.8f"),J,FSample::Slot(K),Forces.Feet[K].Size());
+            return false;
+        }
     // На дуге отдачи гнёзда поворачиваются. Вместо прямолинейного
     // решения провести полный расчёт до возвращения к заданной ориентации.
     const bool Recoil=!ReachLoads.IsEmpty() && (A.Swing>=0 || B.Swing>=0) &&
@@ -362,17 +430,19 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
     const bool Transfer=Release && Bare && !A.Falling && !B.Ballistic &&
         Coupled(A,B,{FVector::UpVector*Weight},{},Landing,Release,nullptr);
     if (!Aim && Bare && !Release && B.RelayLeft>0 && B.Unload>=0 &&
-        Vault && Route.IsValidIndex(J+B.RelayLeft+1))
+        Route.IsValidIndex(J+B.RelayLeft+1))
     {
         const auto& EndPose=Route[J+B.RelayLeft];
-        if (Route[J+B.RelayLeft+1].Swing==B.Unload &&
-            Resolve(EndPose,nullptr,{FVector::UpVector*Weight},Landing,1<<B.Unload))
+        const auto& Lift=Route[J+B.RelayLeft+1];
+        const bool Withdrawal=Directed && Prescribed && !Lift.Loaded(B.Unload);
+        if (Withdrawal ? Coupled(EndPose,EndPose,{FVector::UpVector*Weight},{},Landing,1<<B.Unload,nullptr) :
+            Lift.Swing==B.Unload && Resolve(EndPose,nullptr,{FVector::UpVector*Weight},Landing,1<<B.Unload))
         {
             // Из текущих усилий к статическому решению следующей тройки.
             // В каждом полушаге Resolve спроецирует ориентир на реальные
             // плечи, ускорения и пределы, а LimitEffort проверит вектор.
             const double Fraction=1./(B.RelayLeft+1.);
-            for (int K=0;K<4;++K)
+            for (int K=0;K<EndPose.Count();++K)
                 Landing.Feet[K]=FMath::Lerp(Forces.Feet[K],Landing.Feet[K],Fraction);
             Aim=&Landing;
         }
@@ -411,7 +481,7 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
             Forces.Field.Supply(FVector::UpVector*(B.VerticalThrust*FieldLimit),FVector::ZeroVector,FieldLimit);
             Forces.Total=Forces.Field.Applied;
         }
-        else if (Prescribed && RollPath.IsValidIndex(B.RollIndex))
+        else if (Prescribed && RollPath.IsValidIndex(B.RollIndex) && RollPath[B.RollIndex].ShellShare<0.)
         {
             // SettleShell уже вычислил импульс контакта. Не восстанавливать
             // силу удара из разности поз за доли миллисекунды: при вращении
@@ -424,10 +494,29 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
             Forces.Contact.Add(-FVector::UpVector*GaitDynamics::Radius,Hit.Ground.Force);
             Forces.Contact.Torque+=Hit.Ground.Torque;
             Forces.Total=Forces.Contact;
+            // При прямом ударе втянутые кисти тормозят вместе с шаром.
+            // Импульс сверх доступной тяги проходит через защёлки ниже.
+            if (Previous.Hands.Coupled && State.Omega.IsNearlyZero(1.e-8) && Forces.Total.Torque.IsNearlyZero(1.e-8))
+            {
+                const auto Accel=(Forces.Total.Force-FVector::UpVector*Weight)*(100./Mass);
+                Forces.Hands=TranslatingHands(B,State.Velocity+Accel*H,Accel);
+            }
         }
         else
         {
             const auto Hands=HandHalf(*this,A,B,StartHands,ExitHands,B.Seconds,Half);
+            if (!VineAxis.IsZero() && B.RelayLeft>=0)
+            {
+                // Разгрузка предыдущей диагонали идёт на ходу. Проекция
+                // ориентира на фактическое ускорение остаётся за Allocate.
+                const double U=1./(2.*(B.RelayLeft+1)-Half);
+                for (int K=4;K<8;++K)
+                {
+                    const double Share=!B.RelayPair ? .25 : B.RelayPair&(1<<K) ? 0. : .5;
+                    Intermediate.Feet[K]=FMath::Lerp(Previous.Feet[K],FVector::UpVector*(Weight*Share),U);
+                }
+                Bias=&Intermediate;
+            }
             if (!Coupled(A,B,Demand(State,Half ? Exit : Mid,H),Hands,Forces,Half ? Release : 0,Bias)) return false;
         }
         if (B.Ballistic || B.VerticalThrust || (A.Falling && !Directed))
@@ -470,6 +559,11 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
             {
                 const int I=FSample::Slot(K);
                 if (!A.Points[I].Last().IsZero() || !B.Points[I].Last().IsZero()) continue;
+                if (Conditions.FindChecked(Host).Health[I]==0.)
+                {
+                    Forces.Hands.Seat[K]+=Forces.Drive(K);
+                    continue;
+                }
                 const auto Delta=Forces.Drive(K)-Previous.Drive(K);
                 Forces.Hands.Seat[K]+=Delta-Delta.GetClampedToMaxSize(H*LegForceRate.GetValueOnGameThread());
             }
@@ -491,7 +585,8 @@ bool FPlan::IntegrateSpan(const FSample& A,const FSample& B,const GaitDynamics::
         if (State.Omega.Size()>MaxAngularSpeed.GetValueOnGameThread()+1.e-5) return false;
         if (Levitating && State.Velocity.Size()>SpeedCap+.0001) return false;
     }
-    return State.Center.Equals(TargetCenter,1.e-6) && State.Orientation.Equals(Q,1.e-8);
+    return State.Center.Equals(TargetCenter,1.e-6) && State.Orientation.Equals(Q,1.e-8) &&
+        (VineAxis.IsZero() || (State.Omega.Equals(Exit.Angular,1.e-6) && State.Velocity.Equals(Exit.Linear,1.e-6)));
 }
 
 // Одна ветвь поиска может растянуть даже общий с соседями префикс.
@@ -572,6 +667,8 @@ static void SmoothTerrainClock(FPlan& P,int Last,TArray<double>& Scale)
         Scale[J]=P.Route[J].TerrainDt*FMath::Exp(Scale[J])/P.Route[J].Seconds;
 }
 
+#include "GaitRefine.inl"
+
 bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
 {
     using namespace GaitDynamics;
@@ -582,14 +679,18 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
         (TimedForceRate!=Rate || ReachRequest!=WalkSpeed.GetValueOnGameThread()))
         return TimeReach();
     if (Through<=Cursor || (TimedThrough>=Through && RatesOfBody.Num()==Route.Num() && TimedForceRate==Rate)) return true;
-    if (!ReachLoads.IsEmpty() || !Suspension.IsEmpty())
+    if (!ReachLoads.IsEmpty() || !Suspension.IsEmpty() || !VineAxis.IsZero())
     {
-        if ((!BankCatch && (Suspension.IsEmpty() ? ReachLoads.Num() : Suspension.Num())!=Route.Num()) ||
+        if ((!BankCatch && VineAxis.IsZero() && (Suspension.IsEmpty() ? ReachLoads.Num() : Suspension.Num())!=Route.Num()) ||
             RatesOfBody.Num()!=Route.Num()) return false;
         auto State=Dynamics;
         auto Loads=Effort;
         for (int J=Cursor+1;J<=Through;++J)
-            if (!Integrate(J,State,Loads)) return false;
+            if (!Integrate(J,State,Loads))
+            {
+                if (!VineAxis.IsZero()) UE_LOG(LogTemp,Verbose,TEXT("Vine integration %d at %s"),J,*State.Center.ToString());
+                return false;
+            }
         TimedThrough=Through;
         TimedForceRate=Rate;
         return true;
@@ -656,6 +757,20 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
     const bool SmoothClock=Terrain && Cursor==EntryBrake && !BetweenSamples &&
         Dynamics.Velocity.IsNearlyZero() && Dynamics.Omega.IsNearlyZero() && !FinalSpeed &&
         Route[Cursor+1].TerrainDt>0.;
+    // TerrainDt — удобная сетка для первого решения, а не нижняя граница
+    // времени. У рельефа уже есть более быстрый вариант, проверенный по
+    // ускорению, угловой скорости и равновесию. Начинать подбор от него.
+    // Заданная скорость на выходе фиксирует производную, а не длительность
+    // всей дуги. UpdateRates сохраняет её и при повторном подборе времени.
+    const bool Optimize=!Fixed && !Cursor && !BetweenSamples && !MovingDeck && !Deploying &&
+        !Opening && !Levitating && !EntryBrake && Through+1==Route.Num() &&
+        Effort.Hands.Coupled && (!Traffic || Traffic->Moving.IsEmpty());
+    TArray<double> Minimum;
+    if (Optimize)
+    {
+        Minimum.SetNumZeroed(Through+1);
+        for (int J=1;J<=Through;++J) Minimum[J]=Route[J].Seconds;
+    }
     if (SmoothClock)
     {
         TArray<double> Scale;
@@ -703,7 +818,7 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
     // цепи. Дать соседним интервалам время согласовать замедление.
     const bool EdgeArc=Bare && EdgePass && !Fixed && ChangingFeet;
     const int Passes=EdgeArc ? 72 : 36;
-    for (int Pass=0;Pass<Passes;++Pass)
+    auto UpdateRates=[&]()
     {
         // Один обратный проход вместо поиска следующего отрыва в каждом
         // полушаге. Пересчитываем и после изменения длительностей.
@@ -748,9 +863,22 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
             if (B.Arrest && !A.Falling && B.OpenBeforeLoad && !B.ExitVelocity.IsZero())
                 Out.Linear=B.ExitVelocity;
             if (J==Route.Num()-1 && FinalSpeed) Out=FinalSpeed.GetValue();
+            else if (J==Route.Num()-1 && !CruiseExit.IsNearlyZero())
+            {
+                // После растяжения последнего шага его старая скорость
+                // может увести корпус назад по дуге перед самым касанием.
+                // Ограничиваем только свободную касательную проходного окна.
+                const auto Along=CruiseExit.GetSafeNormal();
+                const double Speed=((Center(B)-Center(A))|Along)/B.Seconds;
+                Out.Linear=Along*FMath::Clamp(Speed,0.,CruiseExit.Size());
+            }
         }
         if (Terrain)
             JoinAccelerations(*this,Through,Length);
+    };
+    for (int Pass=0;Pass<Passes;++Pass)
+    {
+        UpdateRates();
         FState Trial=Dynamics;
         FForces F=Effort;
         Failed=0;
@@ -799,6 +927,8 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
         }
         if (!Failed)
         {
+            if (Optimize && (Pass || SmoothClock))
+                RefineClock(*this,Through,Minimum,UpdateRates);
             if (Pass && !TrialPlan && UE_LOG_ACTIVE(LogTemp,Verbose))
             {
                 double Moving=0.,Still=0.;
@@ -846,11 +976,10 @@ bool FPlan::PrepareDynamics(int Through,bool TrialPlan)
     return false;
 }
 
-void FPlan::React(int J,const GaitDynamics::FForces& First,const GaitDynamics::FForces& Last,
+void FPlan::React(int J,double Seconds,const GaitDynamics::FForces& First,const GaitDynamics::FForces& Last,
     const FForceSpan* Span,double TailSeconds)
 {
     const auto& S=Route[J];
-    const double Seconds=S.Seconds;
     if (Seconds<=0.) return;
     Simulated+=Seconds;
     // Учитываем только израсходованную часть каждого полушага. Усилие
@@ -865,7 +994,7 @@ void FPlan::React(int J,const GaitDynamics::FForces& First,const GaitDynamics::F
     Impulse+=(Sum(Left.Total.Force,Right.Total.Force)-FVector::UpVector*(Seconds*GaitDynamics::Weight))*
         (GaitDynamics::BodyMass/GaitDynamics::Mass);
     AngularImpulse+=Sum(Left.Total.Torque,Right.Total.Torque);
-    auto Push=[&](const FPatch& Tip,FVector F)
+    auto Push=[&](const FPatch& Tip,FVector F,int Slot=INDEX_NONE)
     {
         auto* C=Tip.Component.Get();
         if (!C || !C->GetOwner()) return;
@@ -873,6 +1002,16 @@ void FPlan::React(int J,const GaitDynamics::FForces& First,const GaitDynamics::F
         auto& Status=Conditions.FindOrAdd(Host);
         if (!Status.Known.Contains(Actor))
         {
+            // Только реальное первое касание. Probe не раскрывает прочность
+            // и не сообщает о материале отвергнутых будущих посадок.
+            if (!Actor->ActorHasTag("BeholderKnown") && (Actor->Implements<UBeholderContactReceiver>() ||
+                C->ComponentTags.ContainsByPredicate([](FName Tag)
+                {
+                    const auto Text=Tag.ToString();
+                    return Text.StartsWith(TEXT("BeholderStrengthN=")) || Text.StartsWith(TEXT("BeholderPierce="));
+                })))
+                Remind(Host.Get(),EMoveLimit::Material,
+                    TEXT("Прочность стала известна при контакте. Перепроверяем нагрузки"),Slot);
             Status.Known.Add(Actor);
             // Изучение материала меняет допустимые нагрузки, а не рельеф.
             // Сохранить геометрию Ahead: перед передачей Live заново проверит
@@ -887,7 +1026,7 @@ void FPlan::React(int J,const GaitDynamics::FForces& First,const GaitDynamics::F
     };
     for (int K=0;K<S.Count();++K)
         if (S.Loaded(K))
-            for (const auto& Tip:S.Foot(K).Claws) Push(Tip,Sum(Left.Feet[K],Right.Feet[K])/(3.*Seconds));
+            for (const auto& Tip:S.Foot(K).Claws) Push(Tip,Sum(Left.Feet[K],Right.Feet[K])/(3.*Seconds),FSample::Slot(K));
     if (RollPath.IsValidIndex(J) && RollPath[J].Pivot.Component.IsValid())
         Push(RollPath[J].Pivot,Sum(Left.Contact.Force,Right.Contact.Force)/Seconds);
     for (const auto& Impact:Last.Impacts)

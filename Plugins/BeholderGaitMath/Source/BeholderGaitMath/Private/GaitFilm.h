@@ -34,7 +34,7 @@ namespace GaitFilm
         }
     };
     bool ClearPeers(const TArray<FVector>& Before,const TArray<FVector>& After,
-        const TArray<double>& MaxRadii,const TArray<double>& Eyes,const FSweep* Sweeps);
+        const TArray<double>& MaxRadii,const TArray<double>& Eyes,const FSweep* Sweeps,int& Conflict);
     void Evaluate(const TArray<FVector>& Route,const TArray<FVector>& Pose,double Diameter,
         bool& Safe,double& Turn,TArray<FVector>& Pair,bool Tapered);
 }

@@ -19,6 +19,12 @@ bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector 
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);
 void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
+struct FMovementNotice
+{
+    double Until;
+    FString Text;
+};
+TConstArrayView<FMovementNotice> MovementNotices(AActor* Body);
 int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr);
 // Одно желание с обязательной опорой. Preview не является запасной целью.
 bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,

@@ -33,9 +33,9 @@ bool UBeholderGaitMathLibrary::CheckGaitTransition(const TArray<FVector>& Before
 }
 
 bool GaitFilm::ClearPeers(const TArray<FVector>& Before,const TArray<FVector>& After,
-    const TArray<double>& MaxRadii,const TArray<double>& Eyes,const FSweep* Sweeps)
+    const TArray<double>& MaxRadii,const TArray<double>& Eyes,const FSweep* Sweeps,int& Conflict)
 {
     auto Input=Inputs(Before,After,MaxRadii,Eyes);
     for (int I=0;I<BeholderGait::Slots;++I) Input.Links[I]=Sweeps[I].Link;
-    return BeholderGait::CheckTransition(Input,-1,SegmentDistance);
+    return BeholderGait::CheckTransition(Input,-1,SegmentDistance,&Conflict);
 }

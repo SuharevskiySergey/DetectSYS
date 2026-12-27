@@ -46,9 +46,8 @@ static GaitDynamics::FHands HandHalf(const FPlan& P,const FSample& A,const FSamp
     return Step;
 }
 
-bool FPlan::Coupled(const FSample& A,const FSample& B,const GaitDynamics::FWrench& Request,
-    const GaitDynamics::FHands& Hands,GaitDynamics::FForces& Forces,int Release,
-    const GaitDynamics::FForces* Aim) const
+static GaitDynamics::FWrench WristLoad(const FPlan& P,const FSample& A,const FSample& B,
+    const GaitDynamics::FWrench& Request,const GaitDynamics::FHands& Hands)
 {
     using namespace GaitDynamics;
     FWrench Cost;
@@ -57,16 +56,25 @@ bool FPlan::Coupled(const FSample& A,const FSample& B,const GaitDynamics::FWrenc
     Cost.Force=(FVector::UpVector*Weight-Request.Force)*(8.*HeadMass/Mass);
     for (int K=0;K<8;++K)
     {
-        const auto Socket=Roots[FSample::Slot(K)]*B.Body;
-        const auto Arm=(Socket.GetLocation()-Center(B))*.01;
+        const auto Socket=P.Roots[FSample::Slot(K)]*B.Body;
+        const auto Arm=(Socket.GetLocation()-P.Center(B))*.01;
         const auto F=Hands.Inertial[K]+FVector::UpVector*HeadWeight;
         Cost.Force+=Hands.Inertial[K];
         Cost.Torque+=Arm^F;
         // На свободной лапе к моменту в гнезде добавляется момент пары.
         // На опоре её вес входит во внешнюю реакцию один раз.
         if (!(K<B.Count() && B.Loaded(K) && K<A.Count() && A.Loaded(K)))
-            Cost.Torque+=((HandAt(B,K)-Socket.GetLocation())*.01)^F;
+            Cost.Torque+=((P.HandAt(B,K)-Socket.GetLocation())*.01)^F;
     }
+    return Cost;
+}
+
+bool FPlan::Coupled(const FSample& A,const FSample& B,const GaitDynamics::FWrench& Request,
+    const GaitDynamics::FHands& Hands,GaitDynamics::FForces& Forces,int Release,
+    const GaitDynamics::FForces* Aim) const
+{
+    using namespace GaitDynamics;
+    const auto Cost=WristLoad(*this,A,B,Request,Hands);
     FWrench External{Request.Force+Cost.Force,Request.Torque+Cost.Torque};
     if (!Resolve(B,&A,External,Forces,Release,Aim,&Hands))
     {

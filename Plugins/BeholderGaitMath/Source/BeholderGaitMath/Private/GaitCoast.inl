@@ -1,17 +1,22 @@
 #include "GaitImpact.inl"
 #include "GaitLanding.inl"
 
-// Концы и касательная у кисти заданы. Уменьшаем остаточный изгиб
-// относительно хорды ровно настолько, чтобы хватало каждой секции.
-static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Limit)
+// Уменьшаем остаточный изгиб относительно хорды ровно настолько, чтобы
+// хватало каждой секции. У захвата сохраняем крайние звенья. Свободная
+// лапа перед натяжением может распрямиться по всей длине, включая кисть.
+static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Limit,bool FreeEnds)
 {
     const int N=Chain.Num()-1;
-    const auto Line=(Chain[N-1]-Chain[1])/(N-2);
-    const auto Old=(Seed[N-1]-Seed[1])/(N-2);
+    const int First=FreeEnds ? 0 : 1,Last=N-First;
+    if (Last<=First) return false;
+    const auto Line=(Chain[Last]-Chain[First])/(Last-First);
+    const auto Old=(Seed[Last]-Seed[First])/(Last-First);
     const double Slack=FMath::Square(Limit)-Line.SizeSquared();
     if (Slack<0.) return false;
-    double Scale=1.;
-    for (int J=2;J<N;++J)
+    // На натянутом тросе запас может быть порядка ошибки вычитания
+    // соседних координат. Строим прямую, не округляя длину ни одного звена.
+    double Scale=FreeEnds && Limit-Line.Size()<1.e-8 ? 0. : 1.;
+    for (int J=First+1;J<=Last && Scale>0.;++J)
     {
         const auto D=Seed[J]-Seed[J-1]-Old;
         const double Dot=Line|D,Size=D.SizeSquared();
@@ -19,11 +24,152 @@ static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Lim
         const double R=FMath::Sqrt(Dot*Dot+Size*Slack);
         Scale=.999999*(Dot>0. ? Slack/(Dot+R) : (R-Dot)/Size);
     }
-    for (int J=2;J<N-1;++J)
-        Chain[J]=Chain[1]+Line*(J-1)+(Seed[J]-Seed[1]-Old*(J-1))*Scale;
+    for (int J=First+1;J<Last;++J)
+        Chain[J]=Chain[First]+Line*(J-First)+(Seed[J]-Seed[First]-Old*(J-First))*Scale;
     for (int J=1;J<=N;++J)
         if ((Chain[J]-Chain[J-1]).Size()>Limit) return false;
     return true;
+}
+
+// После прямой интеграции положения обоих концов уже заданы. У короткой
+// свободной лапы перенос прежнего изгиба может сложить секции в петлю.
+// При конфликте двух лап сначала исправляем свободную. У закреплённой
+// разрешено менять только внутренние звенья, сохраняя оба конца и касательные.
+static bool ClearDrift(const FPlan& P,const FSample& A,FSample& B,FSweepBatch& Sweep,
+    const GaitDynamics::FForces& Loads)
+{
+    const auto& Status=Conditions.FindChecked(P.Host);
+    // Если преграду обнаружили при исполнении, не дожидаться касания
+    // на тормозном пути. Сохраняем концы и касательные, а середину
+    // оставляем на месте или отводим против набегающего движения.
+    auto Flex=[&](int I,double Gain)
+    {
+        auto& Chain=B.Points[I];
+        const auto Old=P.Roots[I]*A.Body,Frame=P.Roots[I]*B.Body;
+        const int N=Chain.Num()-1;
+        for (int J=2;J<N-1;++J)
+        {
+            const double W=Smooth(double(FMath::Min(J-1,N-1-J))/(.3*N));
+            const auto Fixed=Frame.InverseTransformPosition(Old.TransformPosition(A.Points[I][J]));
+            Chain[J]=FMath::Lerp(Chain[J],Fixed,Gain*W);
+        }
+    };
+    if (P.AvoidSlot>=0)
+    {
+        const int I=P.AvoidSlot,K=I/2+4*(I%2);
+        if (K<B.Count() && A.Loaded(K) && B.Loaded(K) && !(B.InterceptMask&(1<<K)))
+        {
+            auto& Chain=B.Points[I];
+            const auto Saved=Chain;
+            const auto Drive=Loads.Drive(K);
+            const auto Local=(P.Roots[I]*B.Body).GetRotation().UnrotateVector(Drive);
+            Flex(I,1.5);
+            if (FitBow(Chain,Chain,P.Limits[I]) && Drive.Size()<=Status.Health[I]*GaitDynamics::Capacity(
+                Chain,(Chain.Num()-1)*P.Limits[I],Local)+1.e-6 && P.Clear(A,B,Sweep,true)) return true;
+            Chain=Saved;
+        }
+    }
+    if (P.Clear(A,B,Sweep,true)) return true;
+    const FSample Original=B;
+    int Fitted=0;
+    auto Blocked=[&]() { return Sweep.Slot>=0 ? 1<<Sweep.Slot : Sweep.Conflict; };
+    for (int Pass=0;Pass<B.Count();++Pass)
+    {
+        const int Candidates=Blocked()&~Fitted;
+        if (!Candidates) break;
+        bool Progress=false;
+        for (int Held=0;Held<2 && !Progress;++Held)
+        for (int K=0;K<B.Count() && !Progress;++K)
+        {
+            const int I=FSample::Slot(K);
+            if (!(Candidates&(1<<I)) || B.Loaded(K)!=bool(Held) || (B.InterceptMask&(1<<K))) continue;
+            auto& Points=B.Points[I];
+            const auto& Seed=Original.Points[I];
+            const int N=Seed.Num()-1;
+            if (N<3 || Seed.Last().IsZero()) continue;
+            const auto Frame=P.Roots[I]*B.Body;
+            const auto Drive=Loads.Drive(K);
+            const auto Local=Frame.GetRotation().UnrotateVector(Drive);
+            auto Try=[&](bool Turn)
+            {
+                if (!FitBow(Points,Points,P.Limits[I],Turn)) return false;
+                if (Turn)
+                {
+                    const auto Edge=Points.Last()-Points.Last(1);
+                    if (!Edge.Size()) return false;
+                    B.Last[I]=(FQuat::FindBetweenNormals(Original.Last[I].GetAxisZ(),Edge/Edge.Size())*Original.Last[I]).GetNormalized();
+                    B.Foot(K).Rotation=Frame.GetRotation()*B.Last[I];
+                }
+                if (Drive.Size()>Status.Health[I]*GaitDynamics::Capacity(Points,N*P.Limits[I],Local)+1.e-6) return false;
+                if (P.Clear(A,B,Sweep,true)) return true;
+                // Первая цепь уже прошла проверку, но мешает ещё одна.
+                const int Other=Blocked();
+                Progress=Other && !(Other&((1<<I)|Fitted));
+                return false;
+            };
+            // При боковом упоре даже малое изменение дуги целиком может
+            // пересечь преграду. На время торможения оставить среднюю
+            // часть в мире, распределяя ход гнезда у концов цепи.
+            if (Held)
+            {
+                for (double Gain:{1.,1.25,1.5})
+                {
+                    Points=Seed;
+                    Flex(I,Gain);
+                    if (Try(false)) return true;
+                    if (Progress) break;
+                }
+            }
+            for (double Bow:{.99,.96,.8,.5,.2,0.})
+            {
+                if (Progress) break;
+                Points=Seed;
+                for (int J=2;J<N-1;++J)
+                {
+                    const auto Chord=FMath::Lerp(Seed[1],Seed[N-1],double(J-1)/(N-2));
+                    Points[J]=FMath::Lerp(Chord,Seed[J],Bow);
+                }
+                if (Try(false)) return true;
+                if (Progress) break;
+            }
+            // Уменьшение дуги может приблизить середину к преграде.
+            // Пробуем и боковой прогиб от исходной формы. Смещение
+            // ограничено долей длины, у обоих концов его производная нулевая.
+            FVector U,V;
+            Seed.Last().GetSafeNormal().FindBestAxisVectors(U,V);
+            const double Span=FMath::Min(.1*Seed.Last().Size(),8./Frame.GetScale3D().X);
+            for (double Scale:{.025,.15,.5,1.})
+            {
+                if (Progress) break;
+                for (const auto Axis:{U,-U,V,-V})
+                {
+                    Points=Seed;
+                    for (int J=2;J<N-1;++J)
+                    {
+                        const double T=double(J-1)/(N-2);
+                        Points[J]+=Axis*(16.*Span*Scale*T*T*(1.-T)*(1.-T));
+                    }
+                    if (Try(false)) return true;
+                    if (Progress) break;
+                }
+            }
+            if (!Progress && !Held)
+            {
+                for (int J=1;J<N;++J) Points[J]=Seed.Last()*(double(J)/N);
+                if (Try(true)) return true;
+            }
+            if (Progress) Fitted|=1<<I;
+            else
+            {
+                Points=Seed;
+                B.Last[I]=Original.Last[I];
+                B.Foot(K)=Original.Foot(K);
+            }
+        }
+        if (!Progress) break;
+    }
+    B=Original;
+    return false;
 }
 
 // Исполнимый аварийный шаг без заданной конечной позы. Сначала интегрируем
@@ -31,7 +177,8 @@ static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Lim
 // интеграция при публикации проверяет результат из живого состояния.
 static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     GaitDynamics::FState& State,GaitDynamics::FForces& Loads,
-    const GaitDynamics::FForces* Command=nullptr,uint8 InterceptMask=0)
+    const GaitDynamics::FForces* Command=nullptr,uint8 InterceptMask=0,int* BlockedTether=nullptr,
+    double* FreeTime=nullptr)
 {
     using namespace GaitDynamics;
     if (!(Dt>0.) || !Loads.Hands.Coupled) return false;
@@ -40,9 +187,24 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     const auto Down=-FVector::UpVector*Gravity;
     FBeholderInertialHand Hands[8];
     uint8 Seated=0;
-    const auto& Field=Command ? Command->Field : Loads.Field;
+    // При гашении на захватах Pull задаёт желаемые усилия. Поле должно
+    // компенсировать фактическую отдачу после ограничения тяги, включая
+    // свободные кисти. Иначе малый остаточный момент разгоняет раскачку.
+    const bool Damping=Command && !P.Suspension.IsEmpty() && !InterceptMask && !P.BankCatch;
+    const bool BalanceField=!Status.Suppressed && !Status.Neutralized() && !A.Falling &&
+        ((P.BankCatch && !P.FootDrive) || P.Coasting || Damping);
+    auto Field=Command ? Command->Field : Loads.Field;
+    if (P.Coasting && !Status.Suppressed && !Status.Neutralized() && A.Falling)
+    {
+        // Поле вернулось, но расчёт посадки ещё может быть недоступен.
+        // Тормозим центр масс, а не только шар. На последнем подшаге
+        // запрашиваем лишь оставшийся импульс, чтобы не развернуть падение.
+        auto Momentum=State.Velocity*BodyMass;
+        for (const auto& V:Loads.Hands.Velocity) Momentum+=V*HeadMass;
+        Field.Supply(FVector::UpVector*Weight-Momentum*(.01/Dt),-State.Omega*(Inertia/Dt),FieldLimit);
+    }
     if (Field.Spent>(Status.Suppressed ? 0. : FieldLimit)) return false;
-    FWrench W=Field.Applied;
+    FWrench W=BalanceField ? FWrench{} : Field.Applied;
     W.Force+=Down*BodyMass;
     const double Rate=LegForceRate.GetValueOnGameThread();
     for (int K=0;K<8;++K)
@@ -61,12 +223,34 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         const bool Reach=(InterceptMask&(1<<K))!=0;
         const bool Seat=A.Points[I].Last().IsZero() && !H.Anchored && !Reach;
         if (Seat) Seated|=1<<K;
+        // Резерв внутри допуска решателя троса на преобразование мировой
+        // хорды в локальные отрезки. Длину каждого проверяем строго.
+        if (!H.Anchored && !Seat && !Reach) H.Reach-=1.e-8;
         const auto Drift=(H.Velocity-State.Velocity-(State.Omega^(H.Position-State.Center)))*.01;
-        const auto Goal=P.BankCatch && !H.Anchored && !Seat ?
+        auto Goal=P.BankCatch && !H.Anchored && !Seat ?
             (Down+(H.Velocity*.01+FVector::UpVector)*10.)*HeadMass :
             Command && (H.Anchored || Reach) ? Command->Drive(K) :
             H.Anchored ? Prior : Seat ? FVector::ZeroVector :
-            Command ? (Down+H.Velocity*.12)*HeadMass : Drift*(6.*HeadMass);
+            Command && (!P.Emergency || (!A.Falling && !Status.Neutralized())) ?
+                (Down+H.Velocity*.12)*HeadMass : Drift*(6.*HeadMass);
+        const bool OnShell=P.Coasting && A.Falling && Loads.Contact.Force.Z>0.;
+        if (OnShell && !H.Anchored && !Seat && !Reach && !Status.Neutralized())
+        {
+            // Оболочка уже приняла удар. Сначала подхватить вес свободных
+            // кистей, включая лежащие на полу, и погасить их остаточный ход.
+            // Прижим к полу снимается самим решателем односторонних связей.
+            Goal=(Down+H.Velocity*(.01*FMath::Min(12.,1./Dt)))*HeadMass;
+        }
+        else if (P.Coasting && A.Falling && !Status.Neutralized() && !H.Anchored && !Seat && !Reach)
+        {
+            // После срыва нагруженной диагонали кисти могут достичь полного
+            // вылета раньше, чем привод снимет распор. Трос сам погасит
+            // удаление, но не встречный взмах. В первую очередь направить
+            // оставшуюся тягу вдоль лапы и затормозить поперечный ход.
+            const auto Axis=(H.Position-H.Socket).GetSafeNormal();
+            const double Push=FMath::Max(0.,-(Prior|Axis));
+            if (Push>0. && (Goal|Axis)>-.9*Push) Goal-=Axis*(.9*Push+(Goal|Axis));
+        }
         H.Drive=Prior+(Goal-Prior).GetClampedToMaxSize(Rate*Dt);
         auto CapacityAt=[&](FVector Drive)
         {
@@ -82,26 +266,41 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         W.Add(((H.Anchored ? H.Socket : H.Position)-State.Center)*.01,H.Drive);
         if (!H.Anchored) H.Velocity+=(Down-H.Drive/HeadMass)*(100.*Dt);
     }
+    if (BalanceField)
+    {
+        // При потере опоры тяга ещё передаётся шару, но плечо теперь
+        // до свободной кисти. Компенсировать фактический момент после
+        // ограничения приводов, а не момент прежней опорной реакции.
+        auto Predicted=W;
+        for (int K=0;K<8;++K)
+            if (Seated&(1<<K))
+                Predicted.Add((Hands[K].Socket-State.Center)*.01,Down*HeadMass-Hands[K].Drive);
+        const double Brake=FMath::Min(10.,1./Dt);
+        Field.Supply(-Predicted.Force-State.Velocity*(.01*BodyMass*Brake),
+            -Predicted.Torque-State.Omega*(Inertia*Brake),FieldLimit);
+        W.Force+=Field.Applied.Force;
+        W.Torque+=Field.Applied.Torque;
+    }
     State.Velocity+=W.Force*(100.*Dt/BodyMass);
     State.Omega+=W.Torque*(Dt/Inertia);
     ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,Dt,Seated);
     FForces Out;
     B=A;
     B.TailHands.Reset();
-    if (!FreeContact(P,A,INDEX_NONE,State.Center,Dt,State.Velocity,Out)) return false;
     for (int K=0;K<A.Count();++K)
     {
         auto& H=Hands[K];
         if (H.Anchored || (Seated&(1<<K))) continue;
         FAnchor Site;
-        if (P.BankCatch && LowerGrip(P,A,K,Dt,H,Site,Out))
+        if ((P.BankCatch || (P.Emergency && !Status.Neutralized() && Status.Health[FSample::Slot(K)]>0.)) &&
+            LowerGrip(P,A,K,Dt,H,Site,Out))
         {
             B.Missing&=~(1<<K);
             B.Foot(K)=Site;
             H.Anchored=true;
         }
-        else if (!FreeContact(P,A,K,H.Position,Dt,H.Velocity,Out)) return false;
     }
+    if (!SolveImpacts(P,A,Dt,State,MakeArrayView(Hands),Seated,Out,FreeTime)) return false;
     State.Center+=State.Velocity*Dt;
     State.Orientation=(FQuat::MakeFromRotationVector(State.Omega*Dt)*State.Orientation).GetNormalized();
     B.InterceptMask=InterceptMask;
@@ -131,7 +330,23 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         if (Seated&(1<<K)) Foot.Rotation=(P.Roots[I]*B.Body).GetRotation()*B.Last[I];
     }
     ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,0.,Seated);
-    if (!Arrest::Fit(P,A,B))
+    // MOV-04. Решатель троса знает только прямую связь. Изгиб ненатянутой
+    // лапы допустим; импульс по хорде сквозь твёрдое тело применять нельзя.
+    for (int K=0;K<A.Count();++K)
+    {
+        const auto& H=Hands[K];
+        if (!A.Loaded(K) || H.TensionImpulse<=0.) continue;
+        const int Slot=FSample::Slot(K);
+        const auto StartSocket=(P.Roots[Slot]*A.Body).GetLocation();
+        auto* World=P.Host->GetWorld();
+        if (World->LineTraceTestByChannel(StartSocket,H.Position,ECC_Visibility,P.ContactQuery) ||
+            World->LineTraceTestByChannel(H.Socket,H.Position,ECC_Visibility,P.ContactQuery))
+        {
+            if (BlockedTether) *BlockedTether=Slot;
+            return false;
+        }
+    }
+    if (!Arrest::Fit(P,A,B,P.Emergency))
     {
         // Изначальный изгиб мог исчерпать длину одной секции, хотя
         // запас общей длины ещё есть. Перераспределяем его между
@@ -147,7 +362,17 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
             Chain[N]=Root.InverseTransformPosition(Hands[K].Position);
             B.Last[I]=(Root.GetRotation().Inverse()*B.Foot(K).Rotation).GetNormalized();
             Chain[N-1]=Chain[N]-B.Last[I].GetAxisZ()*(Seed[N]-Seed[N-1]).Size();
-            if (!FitBow(Chain,Seed,P.Limits[I])) return false;
+            if (FitBow(Chain,Seed,P.Limits[I])) continue;
+            if (Hands[K].Anchored || !FitBow(Chain,Seed,P.Limits[I],true))
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Coast span slot %d reach %.10f of %.10f held %d"),
+                    I,Chain[N].Size(),N*P.Limits[I],Hands[K].Anchored);
+                return false;
+            }
+            const auto Axis=(Chain[N]-Chain[N-1]).GetSafeNormal();
+            if (Axis.IsZero()) return false;
+            B.Last[I]=(FQuat::FindBetweenNormals(B.Last[I].GetAxisZ(),Axis)*B.Last[I]).GetNormalized();
+            B.Foot(K).Rotation=Root.GetRotation()*B.Last[I];
         }
     }
     Out.Field=Field;
@@ -180,4 +405,24 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     }
     Loads=Out;
     return true;
+}
+
+// При уточнении времени удара каждый раз заново рассчитываем тягу,
+// импульсы связей и путь всех девяти тел. В маршрут идёт фактический dt;
+// CommitChecked повторяет ровно этот подшаг без нового дробления.
+static bool InertiaSlice(const FPlan& P,const FSample& A,FSample& B,double Dt,
+    GaitDynamics::FState& State,GaitDynamics::FForces& Loads,
+    const GaitDynamics::FForces* Command,int& BlockedTether)
+{
+    const auto Start=State;
+    for (int Pass=0;Pass<12;++Pass)
+    {
+        double FreeTime=0.;
+        State=Start;
+        if (InertiaStep(P,A,B,Dt,State,Loads,Command,0,&BlockedTether,&FreeTime)) return true;
+        if (!(FreeTime>0. && FreeTime<Dt)) break;
+        Dt=FreeTime;
+    }
+    State=Start;
+    return false;
 }

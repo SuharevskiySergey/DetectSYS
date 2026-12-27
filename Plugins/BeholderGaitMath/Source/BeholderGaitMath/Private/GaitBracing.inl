@@ -551,8 +551,6 @@ bool FPlan::Rescue()
     End=Held.Body;
     Cursor=0;
     Checked=Route.Num()-1;
-    Credit=0.;
-    LastTime=Host->GetWorld()->GetTimeSeconds();
     UE_LOG(LogTemp,Display,TEXT("Beholder rescue: %d lost, first slot %d, airborne %d"),
         Lost.Num(),FSample::Slot(Lost[0]),Held.Swing<0 ? -1 : FSample::Slot(Held.Swing));
     return Stance(Host.Get());

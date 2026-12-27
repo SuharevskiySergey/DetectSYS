@@ -224,7 +224,7 @@ bool FPlan::TimeStride(double Limit)
         int J=Cursor+1;
         for (;J<=EndIndex;++J)
         {
-            const double V=J==EndIndex ? Exit : Speed;
+            const double V=J!=EndIndex ? Speed : FinalSpeed ? Exit : FMath::Clamp(CruiseExit|Axis,0.,Speed);
             const double Sum=(State.Velocity|Axis)+V;
             if (!(Sum>0.)) break;
             Route[J].Seconds=2.*((Center(Route[J])-State.Center)|Axis)/Sum;
@@ -254,7 +254,12 @@ void FPlan::JoinMovingStride()
     const int Last=Route.Num()-1;
     const auto Axis=(Center(Route.Last())-Dynamics.Center).GetSafeNormal();
     const auto NextAxis=(Center(Ahead->Route.Last())-Center(Route.Last())).GetSafeNormal();
-    if (!Axis.Equals(NextAxis,1.e-7)) return;
+    if (!Axis.Equals(NextAxis,1.e-7))
+    {
+        if (!Axis.IsZero() && !NextAxis.IsZero())
+            Remind(Host.Get(),EMoveLimit::TurnBrake,TEXT("Смена направления. Сохранено торможение перед поворотом"));
+        return;
+    }
     auto State=Dynamics;
     auto F=Effort;
     for (int J=Cursor+1;J<Last;++J) if (!Integrate(J,State,F)) return;
@@ -295,7 +300,13 @@ void FPlan::JoinStride()
     TriedJoin=true;
     const FVector A=Center(Route[Handoff])-Dynamics.Center;
     const FVector B=Center(Ahead->Route[Ahead->TravelEnd()])-Center(Route[Handoff]);
-    if ((A.GetSafeNormal()|B.GetSafeNormal())<.995 || !Ahead->SupportsCurrent(&Ahead->Route[0])) return;
+    if (!Ahead->SupportsCurrent(&Ahead->Route[0])) return;
+    if ((A.GetSafeNormal()|B.GetSafeNormal())<.995)
+    {
+        if (!A.IsNearlyZero() && !B.IsNearlyZero())
+            Remind(Host.Get(),EMoveLimit::TurnBrake,TEXT("Смена направления. Сохранено торможение перед поворотом"));
+        return;
+    }
 
     // Остаток уже начатого интервала может быть короче минимального
     // нового шага. Довести его до узла с прежней скоростью выхода:
@@ -343,7 +354,10 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     const auto& A=Route[J-1];
     const auto& B=Route[J];
     if (Seconds<.0002 || B.Seconds-Seconds<.0002 || A.Count()!=B.Count() ||
-        A.Falling || B.Falling || A.Arrest || B.Arrest || A.Missing!=B.Missing ||
+        A.Falling || B.Falling || A.Arrest || B.Arrest ||
+        // Изменение маски на посадке/втягивании относится только к
+        // конечному узлу. До него обе переносимые кисти ещё свободны.
+        ((A.Missing^B.Missing)&~((A.Swing>=0 ? 1<<A.Swing : 0)|(A.Partner>=0 ? 1<<A.Partner : 0))) ||
         (!Span && (A.PushFeet!=B.PushFeet || A.RimPivot!=B.RimPivot)) ||
         (A.Swing>=0 && B.Swing>=0 && (A.Swing!=B.Swing || A.Partner!=B.Partner))) return false;
 
@@ -354,7 +368,11 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         First=Span->Mid;
         Last=Span->End;
     }
-    else if (!Integrate(J,Cut,Last,&First)) return false;
+    else if (!Integrate(J,Cut,Last,&First))
+    {
+        UE_LOG(LogTemp,Verbose,TEXT("Frame dynamics refused at %d unload %d"),J,B.Unload);
+        return false;
+    }
     Cut=State;
     const double Half=(Span ? Span->Duration : B.Seconds)*.5;
     const double Time=Span ? (Span->Duration-B.Seconds)+Seconds : Seconds;
@@ -428,6 +446,28 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
             Foot.Rotation=FQuat::Slerp(From.Rotation,To.Rotation,U);
             Foot.Angles=GaitClaws::FreeAngles(FMath::Lerp(From.Angles,To.Angles,U));
             Foot.Point+=(Moving.Coupled ? HandPoint[K] : FMath::Lerp(From.Head(),To.Head(),U))-From.Head();
+            if (Moving.Coupled && Q.Last().IsZero() && !P.Last().IsZero() &&
+                From.Angles.IsZero() && To.Angles.IsZero() && A.Last[I].Equals(B.Last[I],1.e-7))
+            {
+                // При втягивании равномерная интерполяция длин не совпадает
+                // с остатком хода до гнезда. Последняя секция могла стать
+                // длиннее всей лапы. При выдвижении этого ограничения нет:
+                // гнездо может уже сместиться поперёк вылета кисти.
+                const auto Tip=Frame.InverseTransformPosition(Foot.Head());
+                const auto Axis=Tip.GetSafeNormal(1.e-20);
+                if (Axis.IsZero() || Tip.Size()>Limits[I]*40. || (Axis|A.Last[I].GetAxisZ())<.99) return false;
+                // В нуле секция наследует последний реально опубликованный
+                // поворот. Компенсировать уход от оси внутри цепи, оставив
+                // и ось гнезда, и вычисленное положение кисти точными.
+                Pose.Last[I]=B.Last[I];
+                Foot.Rotation=Frame.GetRotation()*Pose.Last[I];
+                const auto Along=Pose.Last[I].GetAxisZ()*Tip.Size();
+                for (int L=1;L<=40;++L)
+                    Points[L]=Along*(L/40.)+(Tip-Along)*Smooth((L-1)/38.);
+                if ((Points[40]-Points[39]).Size()<.0001) return false;
+                for (int L=1;L<=40;++L) if ((Points[L]-Points[L-1]).Size()>Limits[I]) return false;
+                continue;
+            }
         }
         else if (A.FreeSeat(I) && B.FreeSeat(I))
         {
@@ -537,13 +577,21 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     FForces Tail=Last;
     FSample EndPose=B;
     EndPose.Seconds-=Seconds;
-    if (!IntegrateSpan(Pose,EndPose,RatesOfBody[J],EndState,Tail,nullptr,J)) return false;
+    if (!IntegrateSpan(Pose,EndPose,RatesOfBody[J],EndState,Tail,nullptr,J))
+    {
+        UE_LOG(LogTemp,Verbose,TEXT("Frame tail refused at %d unload %d"),J,B.Unload);
+        return false;
+    }
     // Конечная скорость та же, но после дробления распределение сил
     // может измениться. Проверить вход в следующий такт из нового состояния.
     bool Released=false;
     for (int L=J+1;L<=TimedThrough;++L)
     {
-        if (!Integrate(L,EndState,Tail)) return false;
+        if (!Integrate(L,EndState,Tail))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Frame exit refused at %d following %d"),L,J);
+            return false;
+        }
         // Выдвижение свободной кисти не разгружает опору: внутренние
         // усилия продолжают влиять на движение до снятия нагруженной лапы.
         if (!OnFeet()) break;

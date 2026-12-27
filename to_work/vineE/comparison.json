@@ -1,0 +1,1447 @@
+{
+ "previous": "regainB",
+ "build": "vineE",
+ "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+ "gait": {
+  "frames": 133375,
+  "swings": 3553,
+  "repeats": 0,
+  "rate": 3500.000000248159,
+  "slip": 0.0,
+  "fieldPeak": 6611.169150028534,
+  "worstDelay": 0.0
+ },
+ "fps": 8,
+ "through": 26,
+ "parts": [
+  {
+   "name": "Прямая",
+   "through": 1,
+   "regainbare": 128.25,
+   "vinebare": 128.25,
+   "regaincourse": 122.5,
+   "vinecourse": 122.5
+  },
+  {
+   "name": "Низкие ступени",
+   "through": 2,
+   "regainbare": 82.125,
+   "vinebare": 82.125,
+   "regaincourse": 92.25,
+   "vinecourse": 92.25
+  },
+  {
+   "name": "Потолок и ворота",
+   "through": 5,
+   "regainbare": 260.375,
+   "vinebare": 260.875,
+   "regaincourse": 96.5,
+   "vinecourse": 97.0
+  },
+  {
+   "name": "Разрыв",
+   "through": 6,
+   "regainbare": 176.125,
+   "vinebare": 132.75,
+   "regaincourse": 93.25,
+   "vinecourse": 91.75
+  },
+  {
+   "name": "Плитка",
+   "through": 8,
+   "regainbare": 210.625,
+   "vinebare": 210.75,
+   "regaincourse": 67.0,
+   "vinecourse": 70.5
+  },
+  {
+   "name": "Толстый блок",
+   "through": 13,
+   "regainbare": 695.625,
+   "vinebare": 698.25,
+   "regaincourse": 307.625,
+   "vinecourse": 308.375
+  },
+  {
+   "name": "Тонкая плита",
+   "through": 16,
+   "regainbare": 624.375,
+   "vinebare": 625.25,
+   "regaincourse": 156.75,
+   "vinecourse": 155.125
+  },
+  {
+   "name": "Высокие уступы",
+   "through": 21,
+   "regainbare": 937.0,
+   "vinebare": 933.25,
+   "regaincourse": 445.625,
+   "vinecourse": 440.625
+  },
+  {
+   "name": "Подход к дороге",
+   "through": 22,
+   "regainbare": 579.0,
+   "vinebare": 579.25,
+   "regaincourse": 186.75,
+   "vinecourse": 228.875
+  },
+  {
+   "name": "Подъём",
+   "through": 23,
+   "regainbare": 355.375,
+   "vinebare": 352.0,
+   "regaincourse": 224.25,
+   "vinecourse": 244.625
+  },
+  {
+   "name": "Низкий проход",
+   "through": 24,
+   "regainbare": 709.375,
+   "vinebare": 707.625,
+   "regaincourse": 229.75,
+   "vinecourse": 229.75
+  },
+  {
+   "name": "Обход стены",
+   "through": 25,
+   "regainbare": 617.125,
+   "vinebare": 617.5,
+   "regaincourse": 229.5,
+   "vinecourse": 229.5
+  },
+  {
+   "name": "Склоны, сферы и трубы",
+   "through": 26,
+   "regainbare": 2331.625,
+   "vinebare": 2329.125,
+   "regaincourse": 1556.5,
+   "vinecourse": 1561.875
+  }
+ ],
+ "courses": {
+  "regainbare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 0.44322969542213286,
+   "lagGoalIndex": 8,
+   "maxSampledLead": 8.913048077374697e-11,
+   "finishLag": 0.017108287547671353,
+   "total": {
+    "through": 26,
+    "seconds": 7707.0,
+    "integrated": 7706.982891712452,
+    "swings": 1465,
+    "transfers": 1519
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894057996,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 260.375,
+     "integrated": 260.3750000000014,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 176.125,
+     "integrated": 176.12499999999739,
+     "swings": 39,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 210.625,
+     "integrated": 210.62500000000023,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 695.625,
+     "integrated": 695.625,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 624.375,
+     "integrated": 624.3749999999964,
+     "swings": 90,
+     "transfers": 98
+    },
+    {
+     "through": 21,
+     "seconds": 937.0,
+     "integrated": 937.0000000000437,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 579.0,
+     "integrated": 578.9479215378715,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 355.375,
+     "integrated": 355.3986212841064,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 709.375,
+     "integrated": 709.3293160688281,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 617.125,
+     "integrated": 617.1480194536925,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2331.625,
+     "integrated": 2331.6590133679147,
+     "swings": 343,
+     "transfers": 343
+    }
+   ]
+  },
+  "vinebare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.0,
+   "maxSampledLag": 0.44322969536187884,
+   "lagGoalIndex": 8,
+   "maxSampledLead": 1.3005774235352874e-10,
+   "finishLag": 0.006250343133615388,
+   "total": {
+    "through": 26,
+    "seconds": 7657.0,
+    "integrated": 7656.993749656866,
+    "swings": 1458,
+    "transfers": 1519
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894057996,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 260.875,
+     "integrated": 260.8750000000014,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 132.75,
+     "integrated": 132.75000000005446,
+     "swings": 32,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 210.75,
+     "integrated": 210.7500000000034,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 698.25,
+     "integrated": 698.2500000000098,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 625.25,
+     "integrated": 625.2500000000091,
+     "swings": 90,
+     "transfers": 98
+    },
+    {
+     "through": 21,
+     "seconds": 933.25,
+     "integrated": 933.2500000000337,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 579.25,
+     "integrated": 579.1726833316061,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 352.0,
+     "integrated": 351.9853522751332,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 707.625,
+     "integrated": 707.6881435005503,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 617.5,
+     "integrated": 617.5183259760433,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2329.125,
+     "integrated": 2329.1292445734216,
+     "swings": 343,
+     "transfers": 343
+    }
+   ]
+  },
+  "regaincourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 6.129042115569973,
+   "lagGoalIndex": 16,
+   "maxSampledLead": 6.502887117676437e-11,
+   "finishLag": 0.704711163565662,
+   "total": {
+    "through": 26,
+    "seconds": 3808.25,
+    "integrated": 3807.5452888364343,
+    "swings": 1465,
+    "transfers": 1502
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 96.5,
+     "integrated": 96.50000000000051,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 93.25,
+     "integrated": 93.25000000000045,
+     "swings": 36,
+     "transfers": 46
+    },
+    {
+     "through": 8,
+     "seconds": 67.0,
+     "integrated": 67.0000000000008,
+     "swings": 53,
+     "transfers": 53
+    },
+    {
+     "through": 13,
+     "seconds": 307.625,
+     "integrated": 307.625000000002,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 156.75,
+     "integrated": 156.75000000000819,
+     "swings": 86,
+     "transfers": 94
+    },
+    {
+     "through": 21,
+     "seconds": 445.625,
+     "integrated": 445.625,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 22,
+     "seconds": 186.75,
+     "integrated": 186.7022853226099,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.2613800337158,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.41649465371074,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.0195844757559,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1556.5,
+     "integrated": 1556.6455443506306,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  },
+  "vinecourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.009895520473264696,
+   "maxSampledLag": 5.093360250995147,
+   "lagGoalIndex": 7,
+   "maxSampledLead": 5.6843418860808015e-11,
+   "finishLag": 0.6320491517935807,
+   "total": {
+    "through": 26,
+    "seconds": 3872.75,
+    "integrated": 3872.1179508482064,
+    "swings": 1521,
+    "transfers": 1565
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 97.0,
+     "integrated": 97.00000000000045,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 91.75,
+     "integrated": 91.74999999996498,
+     "swings": 39,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 70.5,
+     "integrated": 70.50000000000216,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 308.375,
+     "integrated": 308.375000000006,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 155.125,
+     "integrated": 155.12500000001035,
+     "swings": 82,
+     "transfers": 90
+    },
+    {
+     "through": 21,
+     "seconds": 440.625,
+     "integrated": 440.62500000000887,
+     "swings": 112,
+     "transfers": 112
+    },
+    {
+     "through": 22,
+     "seconds": 228.875,
+     "integrated": 228.81966874652858,
+     "swings": 164,
+     "transfers": 164
+    },
+    {
+     "through": 23,
+     "seconds": 244.625,
+     "integrated": 244.6250560956978,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.4354352773123,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.0196014653484,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1561.875,
+     "integrated": 1562.093189263327,
+     "swings": 335,
+     "transfers": 335
+    }
+   ]
+  }
+ },
+ "totals": {
+  "regainbare": 7707.0,
+  "vinebare": 7657.0,
+  "regaincourse": 3808.25,
+  "vinecourse": 3872.75
+ },
+ "checkpoints": {
+  "bare": {
+   "retries": [],
+   "trace": "faaa3beea317c147de608bf444dd46d3ec5d3b67f7fac761c7628bd2bc407503",
+   "transition5": [
+    [
+     332.875,
+     321.75299750365605,
+     [
+      2860.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.1102230246251565e-16,
+      -3.122502256758253e-16,
+      -2.5583106895053986e-15
+     ],
+     [
+      8.23096380325547e-17,
+      -2.724114037792546e-16,
+      -2.1939832235129925e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     4
+    ],
+    [
+     362.25,
+     351.14250233812527,
+     [
+      2892.0,
+      0.0,
+      1.0692019714042544e-07
+     ],
+     [
+      0.0,
+      2.7755575615628914e-17,
+      -6.603741677762652e-16
+     ],
+     [
+      0.0,
+      2.392722035830078e-17,
+      -5.692880756691944e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     4
+    ]
+   ],
+   "transition14": [
+    [
+     1550.125,
+     1539.052793103674,
+     [
+      5320.0,
+      0.0,
+      0.0
+     ],
+     [
+      3.3306690738754696e-16,
+      0.0,
+      -4.72125002567126e-15
+     ],
+     [
+      2.8521246667094525e-16,
+      0.0,
+      -4.070013216553223e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     13
+    ],
+    [
+     1578.25,
+     1567.2128872059448,
+     [
+      5336.0,
+      24.0,
+      -1.1118012025690405e-05
+     ],
+     [
+      0.0,
+      -1.3877787807814457e-17,
+      3.858709727522433e-16
+     ],
+     [
+      -9.570888143320315e-19,
+      -1.196361017915039e-17,
+      3.326473904177518e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     13
+    ]
+   ]
+  },
+  "course": {
+   "retries": [],
+   "trace": "f19f3808a31f6ca4da2c1a214c3b7b0bd0ca59a48364b8751dcafaa25fd1c038",
+   "before": [
+    475.0,
+    458.6889308487982,
+    [
+     4487.16274223138,
+     -0.13021014150217525,
+     -0.009895520473264696
+    ],
+    [
+     1.7763568394002505e-15,
+     0.0,
+     6.496539417533143e-16
+    ],
+    [
+     1.5925957870485e-15,
+     -7.656710514656252e-18,
+     5.447330804821653e-16
+    ],
+    true,
+    1827.1973768062267,
+    [],
+    [
+     0,
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "lost": [
+    475.25,
+    459.1670472601907,
+    [
+     4487.16274223138,
+     -0.13021014150217525,
+     -0.009895520473264696
+    ],
+    [
+     -2.1176075397127932e-19,
+     0.0,
+     6.496539417533143e-16
+    ],
+    [
+     -0.03702400120968837,
+     0.0,
+     0.06283383433127314
+    ],
+    true,
+    1706.354875843852,
+    [
+     0
+    ],
+    [
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "regained": [
+    476.0,
+    461.42915382633237,
+    [
+     4487.16274223138,
+     -0.13021014150217525,
+     -0.009895520473264696
+    ],
+    [
+     7.819666399445218e-21,
+     -2.373925153321841e-26,
+     -4.354417355107702e-16
+    ],
+    [
+     6.741091723659673e-21,
+     -2.0464872011395176e-26,
+     -3.7538080647480174e-16
+    ],
+    true,
+    1703.7068412613592,
+    [],
+    [
+     0,
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "replantCm": 15.6
+  }
+ },
+ "limits": {
+  "vinewish": {
+   "03": 1,
+   "06": 1
+  }
+ },
+ "stand": {
+  "vinewalk": {
+   "arcs": 0,
+   "samples": 0,
+   "host": "stride59_vineA",
+   "tag": "vinewalk_600f188c",
+   "dll": "1706890c465e5096661aa3e5e4142009fbcfd4c37c7329d05c89dead72ce117a",
+   "fps": 12,
+   "standSeconds": 297.0,
+   "notices": {},
+   "transfers": 76,
+   "frames": 3468,
+   "swings": 67,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3497.2715266008036,
+   "fieldPeak": 0.0,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 169.5833383873105,
+    "integrated": 169.61931052563875,
+    "swings": 34,
+    "transfers": 34,
+    "stopsCm": [
+     270.0,
+     300.0,
+     330.0,
+     360.0,
+     390.0,
+     420.0,
+     450.0,
+     480.0,
+     510.0,
+     540.0,
+     570.0,
+     600.0,
+     630.0,
+     660.0,
+     690.0,
+     720.0,
+     750.0,
+     780.0,
+     810.0,
+     840.0,
+     870.0,
+     900.0,
+     930.0,
+     960.0,
+     990.0,
+     1020.0,
+     1050.0,
+     1080.0,
+     1110.0,
+     1140.0,
+     1170.0,
+     1200.0,
+     1230.0
+    ]
+   }
+  },
+  "vinecut": {
+   "arcs": 17,
+   "samples": 436,
+   "settleSeconds": 0.9624999999991246,
+   "heldSeconds": 0.5833333333328028,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.9998797856033,
+   "fromReleaseToCatch": 59.832000000002196,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.5289812435042,
+    139.73775056523922
+   ],
+   "minZ": -19.995217218035577,
+   "peakX": 30.868150132562327,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.147513400588,
+   "momentError": 1.1240807936020541e-05,
+   "host": "stride59_vineD",
+   "tag": "vinecut_074f1f75",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 165.08,
+   "notices": {},
+   "transfers": 76,
+   "frames": 1901,
+   "swings": 48,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.000000000185,
+   "fieldPeak": 3568.8806574141827,
+   "postDistance": 0.32253598224942936,
+   "firstReleaseAt": 35.829996148049844
+  },
+  "vineloss": {
+   "arcs": 1,
+   "samples": 7,
+   "freeSeconds": 0.5000437532954223,
+   "systemSpeedZ": -520.0778934221199,
+   "host": "stride59_vineD",
+   "tag": "vineloss_e182f5c5",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "notices": {},
+   "transfers": 18,
+   "frames": 631,
+   "swings": 12,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3499.9999999972647,
+   "fieldPeak": 0.0
+  },
+  "vineredirect": {
+   "arcs": 1,
+   "samples": 27,
+   "firstX": 240.0,
+   "lastCatchX": 293.49635036496375,
+   "relayX": 300.00000000000045,
+   "fromReleaseToCatch": 2.2319999999992888,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2319999999992888
+   ],
+   "relaySeconds": [],
+   "meanSpanCm": [
+    121.84207054714513,
+    139.7541214120394
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3114.51424982852,
+   "momentError": 1.0567341955277836e-05,
+   "redirectSeconds": 6.086996303127627,
+   "target": [
+    302.974134210564,
+    5.0,
+    0.0
+   ],
+   "host": "stride59_vineD",
+   "tag": "vineredirect_86073c9e",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "notices": {},
+   "transfers": 18,
+   "frames": 704,
+   "swings": 12,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3450.974449069962,
+   "fieldPeak": 0.0
+  },
+  "vineview": {
+   "arcs": 17,
+   "samples": 439,
+   "settleSeconds": 0.9999999999990905,
+   "heldSeconds": 0.5291666666661854,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.9997793103685,
+   "fromReleaseToCatch": 59.83200000001913,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.5187113827983,
+    139.7541214120394
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.0089840483165,
+   "momentError": 1.1326253456900304e-05,
+   "host": "stride59_vineD",
+   "tag": "vineview_49deb515",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "notices": {},
+   "transfers": 76,
+   "frames": 2200,
+   "swings": 50,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3499.667524911018,
+   "fieldPeak": 0.0,
+   "postDistance": 0.32253597306768717,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.50000186264515,
+    "integrated": 62.569164591556486,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "firstReleaseAt": 59.58332944661379
+  },
+  "vinewish": {
+   "arcs": 17,
+   "samples": 439,
+   "settleSeconds": 0.9999999999990905,
+   "heldSeconds": 0.5291666666661854,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.9997793103685,
+   "fromReleaseToCatch": 59.83200000001913,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.5187113827983,
+    139.7541214120394
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.0089840483165,
+   "momentError": 1.1326253456900304e-05,
+   "host": "stride59_vineD",
+   "tag": "vinewish_59b475d6",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "notices": {
+    "03": 1,
+    "06": 1
+   },
+   "transfers": 76,
+   "frames": 2201,
+   "swings": 50,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3499.667524911018,
+   "fieldPeak": 0.0,
+   "postDistance": 0.32253597306768717,
+   "firstReleaseAt": 59.49999611079693
+  },
+  "vine": {
+   "arcs": 17,
+   "samples": 439,
+   "settleSeconds": 0.9999999999990905,
+   "heldSeconds": 0.5291666666661854,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.9997793103685,
+   "fromReleaseToCatch": 59.83200000001913,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.5187113827983,
+    139.7541214120394
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.0089840483165,
+   "momentError": 1.1326253456900304e-05,
+   "host": "stride59_vineD",
+   "tag": "vine_6158224b",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "notices": {},
+   "transfers": 76,
+   "frames": 2200,
+   "swings": 50,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3499.667524911018,
+   "fieldPeak": 0.0,
+   "postDistance": 0.32253597306768717,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.50000186264515,
+    "integrated": 62.569164591556486,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "firstReleaseAt": 59.58332944661379
+  },
+  "vine3": {
+   "arcs": 17,
+   "samples": 98,
+   "settleSeconds": 0.9999999999990905,
+   "heldSeconds": 0.5999999999994543,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.977886053176,
+   "fromReleaseToCatch": 59.832000000017885,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    107.86768217178565,
+    139.64716664006608
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.35978165641,
+   "momentError": 1.1940357921959643e-05,
+   "host": "stride59_vineD",
+   "tag": "vine_677458ae",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 3,
+   "standSeconds": 186.0,
+   "notices": {},
+   "transfers": 76,
+   "frames": 539,
+   "swings": 47,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3460.0753037162654,
+   "fieldPeak": 0.0,
+   "postDistance": 0.3029791608301284,
+   "firstReleaseAt": 58.99999621510506
+  },
+  "vineblock": {
+   "arcs": 0,
+   "samples": 0,
+   "walkedTo": 382.28507962338426,
+   "host": "stride59_vineE",
+   "tag": "vineblock_7f7b7cc3",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "notices": {},
+   "transfers": 21,
+   "frames": 885,
+   "swings": 16,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3450.974449069962,
+   "fieldPeak": 0.0
+  },
+  "vinefield": {
+   "arcs": 17,
+   "samples": 436,
+   "settleSeconds": 0.0,
+   "heldSeconds": 0.5000000149011612,
+   "restSamples": 7,
+   "restLoaded": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "restForceError": 5.984031597521622e-17,
+   "restMomentError": 9.403480012602049e-06,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.9998797856033,
+   "fromReleaseToCatch": 59.832000000002196,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.5289812435042,
+    139.73775056523922
+   ],
+   "minZ": -19.995217218035577,
+   "peakX": 30.868150132562327,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.147513400588,
+   "momentError": 1.1240807936020541e-05,
+   "host": "stride59_vineE",
+   "tag": "vinefield_00e62523",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 134.67,
+   "notices": {},
+   "transfers": 76,
+   "frames": 1525,
+   "swings": 49,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.0000000157474,
+   "fieldPeak": 3568.8806574141827,
+   "postDistance": 0.0,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.58333519846201,
+    "integrated": 62.58333519846423,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "firstReleaseAt": 35.75333038538693
+  },
+  "vineshift": {
+   "arcs": 17,
+   "samples": 561,
+   "settleSeconds": 0.9999999999990905,
+   "heldSeconds": 0.5208333333328596,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4771929824565,
+   "relayX": 1259.9999503655545,
+   "fromReleaseToCatch": 74.79000000002674,
+   "swingSeconds": [
+    2.789999999999111,
+    2.7900000000011005
+   ],
+   "relaySeconds": [
+    1.7099999999996598,
+    1.7100000000008748
+   ],
+   "meanSpanCm": [
+    118.59911876505996,
+    151.86226344266186
+   ],
+   "minZ": -19.951060380623858,
+   "peakX": 24.669519184965136,
+   "minCatchSpeed": 7.719298245614035,
+   "maxLoad": 3015.988391152722,
+   "momentError": 2.2426567333866387e-05,
+   "host": "stride59_vineE",
+   "tag": "vineshift_36720fba",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "standSeconds": 202.92,
+   "notices": {},
+   "transfers": 76,
+   "frames": 2355,
+   "swings": 49,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3499.8524905989857,
+   "fieldPeak": 0.0,
+   "postDistance": 0.36444058975493493,
+   "firstReleaseAt": 57.50332899957894
+  },
+  "vineweak": {
+   "arcs": 0,
+   "samples": 0,
+   "singleSteps": 5,
+   "peakRoof": 2889.9994108913406,
+   "walkedTo": 382.07358603910507,
+   "host": "stride59_vineE",
+   "tag": "vineweak_5d22297f",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 12,
+   "notices": {},
+   "transfers": 21,
+   "frames": 988,
+   "swings": 15,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3443.284416064971,
+   "fieldPeak": 0.0
+  },
+  "vine90": {
+   "arcs": 17,
+   "samples": 3400,
+   "settleSeconds": 0.9333333333324845,
+   "heldSeconds": 0.5124999999995339,
+   "firstX": 240.0,
+   "lastCatchX": 1253.4963503649633,
+   "relayX": 1259.999999902966,
+   "fromReleaseToCatch": 59.832000000017906,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2320000000008804
+   ],
+   "relaySeconds": [
+    1.3679999999995331,
+    1.3680000000005066
+   ],
+   "meanSpanCm": [
+    105.51122527683303,
+    139.76751772832841
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3115.3597816563993,
+   "momentError": 1.1971268634169974e-05,
+   "host": "stride59_vineE",
+   "tag": "vine_d31f881d",
+   "dll": "742de20ca5243286c01ed7f6a20c11234561c60a6b5a114231bd2117250c1a38",
+   "fps": 90,
+   "standSeconds": 185.78,
+   "notices": {},
+   "transfers": 76,
+   "frames": 16149,
+   "swings": 48,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.000000003196,
+   "fieldPeak": 0.0,
+   "postDistance": 0.30104472474648947,
+   "firstReleaseAt": 57.4133302250132
+  }
+ },
+ "short": {
+  "bare": {
+   "swing": {
+    "arcs": 7,
+    "firstX": 3440.0,
+    "lastCatchX": 3853.4963503649637,
+    "minZ": -19.999999893079803,
+    "minCatchSpeed": 9.649122807017545
+   },
+   "separate": [
+    4,
+    2
+   ],
+   "tag": "bare_8db3bd00"
+  },
+  "course": {
+   "swing": {
+    "arcs": 7,
+    "firstX": 3440.0,
+    "lastCatchX": 3853.4963503649637,
+    "minZ": -20.0,
+    "minCatchSpeed": 9.649122807017545
+   },
+   "separate": [],
+   "tag": "course_a4b4ce9c"
+  },
+  "gapfield": {
+   "swing": {
+    "arcs": 7,
+    "samples": 180,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.9998797856033,
+    "fromReleaseToCatch": 23.83199999999222,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3679999999995331
+    ],
+    "meanSpanCm": [
+     105.52901983747574,
+     139.73775056523922
+    ],
+    "minZ": -19.995217218035577,
+    "peakX": 30.868150132562327,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.147513400588,
+    "momentError": 1.1240740192876683e-05
+   },
+   "separate": [],
+   "tag": "gapfield_6c290aec",
+   "standSeconds": 95.25
+  },
+  "gaprecover": {
+   "swing": {
+    "arcs": 7,
+    "samples": 462,
+    "firstX": 239.94959269713445,
+    "lastCatchX": 653.4459430620982,
+    "relayX": 659.9495926001005,
+    "fromReleaseToCatch": 23.83200000000648,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51861297955148,
+     139.76407502109345
+    ],
+    "minZ": -19.999999116649633,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781656401,
+    "momentError": 1.181015062456936e-05
+   },
+   "separate": [],
+   "tag": "gaprecover_3b1228ed",
+   "standSeconds": 155.87,
+   "recoverySeconds": 2.704518121568743
+  },
+  "gap": {
+   "swing": {
+    "arcs": 7,
+    "samples": 181,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.9997793103689,
+    "fromReleaseToCatch": 23.83200000000526,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51875061471353,
+     139.7541214120394
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840483165,
+    "momentError": 1.1326253456900304e-05
+   },
+   "separate": [],
+   "tag": "gap_cc8c0b20",
+   "standSeconds": 154.17
+  }
+ }
+}

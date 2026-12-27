@@ -20,15 +20,23 @@ static bool Coast(AActor* Body,FPlan& Source,double Time)
     FState State=P->Dynamics;
     FForces Loads=P->Effort;
     FSweepBatch Batch;
+    int BlockedTether=INDEX_NONE;
     const int Steps=FMath::Max(1,FMath::CeilToInt(Time*240.));
     for (int J=0;J<Steps;++J)
     {
         FSample Next;
         const auto& A=P->Route.Last();
-        if (!InertiaStep(*P,A,Next,Time/Steps,State,Loads) || !P->Clear(A,Next,Batch,true)) break;
+        if (!InertiaSlice(*P,A,Next,Time/Steps,State,Loads,nullptr,BlockedTether) ||
+            !ClearDrift(*P,A,Next,Batch,Loads)) break;
         P->RatesOfBody.Add({State.Velocity,State.Omega});
         P->Route.Add(MoveTemp(Next));
     }
+    // Последний вариант на оставшихся захватах. Ранее проверенные
+    // интервалы по-прежнему исполняются, за границей нужен новый расчёт.
+    if (BlockedTether>=0)
+        Remind(Body,EMoveLimit::WrappedTether,P->Route.Num()<2 ?
+            TEXT("прямой трос перекрыт. Нет шага без расчёта огибания") :
+            TEXT("прямой трос перекрыт. Прогноз сокращён до препятствия"),BlockedTether);
     if (P->Route.Num()<2) return false;
     P->End=P->Route.Last().Body;
     P->TimedThrough=P->Checked=P->Route.Num()-1;

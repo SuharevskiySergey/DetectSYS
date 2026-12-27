@@ -363,6 +363,55 @@ bool FPlan::ChangePair(int K,const FAnchor& A,int L,const FAnchor& B,FVector Car
     return true;
 }
 
+static double MaterialLoad(const FPlan& P,const FAnchor& A);
+
+// На трёх верхних углах горизонтального квадрата две кисти принимают
+// примерно по половине веса ещё до выноса четвёртой. При малом запасе
+// прочности сначала наклонить верх шара к снимаемой лапе: вертикаль
+// центра попадёт внутрь треугольника оставшихся гнёзд. Возвращать шар
+// в исходное положение только на четырёх захватах.
+static bool LeanOverhead(FPlan& P,int K,const FAnchor& Site,FVector Beat)
+{
+    using namespace GaitDynamics;
+    const auto& S=P.Route.Last();
+    if (!P.OnFeet() || S.Count()!=8 || S.Missing!=15 || K<4 || !Site.Tripod ||
+        Site.Normal.Z>-.999 || S.Up().Z<.999 || !S.SupportNormal.IsZero()) return false;
+    double Weakest=BIG_NUMBER;
+    for (int L=4;L<8;++L)
+    {
+        if (!S.Loaded(L) || S.Foot(L).Normal.Z>-.999) return false;
+        if (L!=K) Weakest=FMath::Min(Weakest,MaterialLoad(P,S.Foot(L)));
+    }
+    if (Weakest>.5*Weight+2.*HeadWeight) return false;
+    const auto Origin=P.Center(S);
+    const auto Level=S.Body.GetRotation();
+    const auto Out=((P.Roots[FSample::Slot(K)]*S.Body).GetLocation()-Origin).GetSafeNormal2D();
+    const auto Tilt=FMath::Clamp(double(HangAngle.GetValueOnGameThread()),0.,10.);
+    if (!Out.IsUnit() || !Tilt) return false;
+    const auto Lean=FQuat(FVector::UpVector^Out,FMath::DegreesToRadians(Tilt))*Level;
+    const int First=P.Route.Num();
+    Edge::FPlanner Shape(P);
+    if (!Shape.Beat(-1,{},Origin,Lean)) return false;
+    const int Lift=P.Route.Num();
+    if (!Shape.Beat(K,Site,{},FQuat::Identity,{},Beat)) return false;
+    const int Caught=P.Route.Num();
+    if (!Shape.Beat(-1,{},Origin+Beat,Level)) return false;
+    for (int J=First;J<P.Route.Num();++J)
+    {
+        auto& B=P.Route[J];
+        if (J<Lift)
+        {
+            B.RelayLeft=Lift-1-J;
+            B.Unload=K;
+            B.Transfer=double(J+1-First)/(Lift-First);
+        }
+        // Начальное приближение для часов; проверяются обе половины
+        // каждого интервала, включая снятие и возврат нагрузки.
+        B.Seconds=FMath::Max(B.Seconds,J<Lift || J>=Caught ? .035 : .04);
+    }
+    return true;
+}
+
 // A lift that succeeds locally may strand a later tripod. Roll back both
 // sampled poses and landing guards when trying the next order.
 bool FPlan::WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector Beat,TFunctionRef<bool()> Accept)
@@ -386,6 +435,9 @@ bool FPlan::WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector
                 Route.SetNum(Base,EAllowShrinking::No);
                 Landings.SetNum(Marks,EAllowShrinking::No);
             }
+            if (LeanOverhead(*this,K,Pose.Foot(K),Beat) && Self(Self,Pending^(1<<K))) return true;
+            Route.SetNum(Base,EAllowShrinking::No);
+            Landings.SetNum(Marks,EAllowShrinking::No);
             if (Transfer(K,Pose.Foot(K),Beat) && Self(Self,Pending^(1<<K))) return true;
             Route.SetNum(Base,EAllowShrinking::No);
             Landings.SetNum(Marks,EAllowShrinking::No);
@@ -575,6 +627,10 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
     const bool Unassisted=IsTelekinesisSuppressed(Host.Get());
     int Rejected=0;
     constexpr int MaxLoadTrials=8;
+    FWindowScore Best;
+    TArray<FSample> BestRoute;
+    TArray<FAnchor> BestLandings;
+    int Compared=0;
     // На потолке удержание заднего ряда может оставить все четыре кисти
     // нагруженными, но лишить корпус возможности снять хотя бы одну из них.
     // Перед выходом из окна проверяем, что есть следующий отрыв из покоя.
@@ -668,23 +724,22 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
                 Ground.Upper.Reset();
                 if (!Balance(Ground,Next,-1)) return false;
             }
-            if (Unassisted)
+            if (Unassisted && Mask==FarMask && !Finish && !CanLeave()) return false;
+            FWindowScore Score;
+            if (!ScoreSupports(*this,Score)) { ++Rejected; return false; }
+            if (!Compared || Score.Better(Best))
             {
-                if (Mask==FarMask && !Finish && !CanLeave()) return false;
-                if (!TrialDynamics()) { ++Rejected; return false; }
+                Best=Score;
+                BestRoute=Route;
+                BestLandings=Landings;
             }
-            if (!ClearBeat(1)) return false;
-            End=Route.Last().Body;
-            if (Rejected)
-                UE_LOG(LogTemp,Display,TEXT("Grip retry at %s refused %d set %02x late %d carry %.2f inset %.1f"),
-                    *Center(Start).ToString(),Rejected,Mask,Late,Carry,Inset);
+            ++Compared;
             return true;
         };
         if (!Keep.IsEmpty())
         {
             const FVector Beat=(Travel-Advance*Changes)/double(Keep.Num());
-            if (Unassisted) return WalkTransfers(Keep,Pose,Beat,Complete);
-            if (!WalkTransfers(Keep,Pose,Beat,[]{return true;})) return false;
+            return WalkTransfers(Keep,Pose,Beat,Complete);
         }
         return Complete();
     };
@@ -693,9 +748,18 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
     int Front=0;
     for (int K=0;K<8;++K) if ((Lane[K]|Dir)>0.) Front|=1<<K;
     int Attempts=0;
+    // Сравнить удержание рядов и смену набора, прежде чем тратить
+    // оставшиеся пробы на временный крюк. Каждая ветвь начинается с Start.
+    auto Consider=[&](int Mask,bool Late,int Reserve,int Hold,double Carry)
+    {
+        if (Compared>=4 || Rejected>=MaxLoadTrials) return;
+        Try(Mask,Late,Reserve,Hold,Carry);
+        Route.SetNum(1,EAllowShrinking::No);
+        Landings.Reset();
+    };
     for (const auto& Set:Sets)
     {
-        if (++Attempts>12) break;
+        if (++Attempts>12 || Compared>=4 || Rejected>=MaxLoadTrials) break;
         // In mixed stances keep the bank or hooks planted for another
         // beat when reach, end load and swept path all allow it.
         const int Common=Active&Set.Mask;
@@ -711,9 +775,7 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
             if (Carry>0. && (Set.Mask==Active || FMath::CountBits(uint32(Active))>4)) continue;
             if (Carry==.4 && Common==0) continue;
             if (Late && !(Active&~Set.Mask)) continue;
-            if (Try(Set.Mask,Late,-1,Hold,Carry)) return true;
-            Route.SetNum(1,EAllowShrinking::No);
-            Landings.Reset();
+            Consider(Set.Mask,Late,-1,Hold,Carry);
         }
         // A four-foot pose can balance while one of its swing triangles
         // cannot. Try one fixed safety hold, never walk it in parallel.
@@ -721,22 +783,27 @@ bool FPlan::SelectSupports(FVector Travel,bool Finish,double Inset)
         {
             for (bool Late:{false,true})
             {
-                if (Try(FarMask,Late,-1,0,1.)) return true;
-                Route.SetNum(1,EAllowShrinking::No);
-                Landings.Reset();
+                Consider(FarMask,Late,-1,0,1.);
             }
         }
-        if (FMath::CountBits(uint32(Set.Mask))==4)
+        if (!Compared && FMath::CountBits(uint32(Set.Mask))==4)
         for (bool Repeat:{false,true})
         for (int K=0;K<8;++K)
         {
             if (!((FarMask&Available&~Active&~Set.Mask)&(1<<K))) continue;
             FAnchor Hook;
             if (!BraceSite(Start,K,FVector::ZeroVector,Dir,Hook,true) || Revisit(Hook)!=Repeat) continue;
-            if (Try(Set.Mask,true,K,0,0.)) return true;
-            Route.SetNum(1,EAllowShrinking::No);
-            Landings.Reset();
+            Consider(Set.Mask,true,K,0,0.);
         }
+    }
+    if (Compared)
+    {
+        Route=MoveTemp(BestRoute);
+        Landings=MoveTemp(BestLandings);
+        End=Route.Last().Body;
+        UE_LOG(LogTemp,Display,TEXT("Grip choice at %s candidates %d rejected %d changes %.0f time %.3f"),
+            *Center(Start).ToString(),Compared,Rejected,Best.Changes,Best.Time);
+        return true;
     }
     End=OriginalEnd;
     ChangingFeet=false;

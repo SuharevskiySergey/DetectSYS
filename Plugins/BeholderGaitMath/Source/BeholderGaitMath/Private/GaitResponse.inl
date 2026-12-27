@@ -241,8 +241,6 @@ bool FPlan::CatchDrop()
     End=Route.Last().Body;
     Checked=Route.Num()-1;
     Cursor=0;
-    Credit=0.;
-    LastTime=Host->GetWorld()->GetTimeSeconds();
     UE_LOG(LogTemp,Display,TEXT("Beholder catch %.2f cm, stroke %.2f cm"),Depth,Stroke);
     return Stance(Host.Get());
 }

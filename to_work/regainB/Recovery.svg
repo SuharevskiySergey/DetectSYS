@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1034" width="1440" height="1034" role="img" aria-labelledby="title desc">
+<title id="title">Бехолдер. Высота центра после удара и нагрузка при отводе лапы</title>
+<desc id="desc">Измерения в UE 5.9, 30 Гц. Время интегратора. Цифры 0, 2, 4, 6 обозначают физические номера лап.</desc>
+<rect width="1440" height="1034" fill="#0e1e2b"/>
+<g font-family="Segoe UI, sans-serif">
+<text x="48" y="62" text-anchor="start" font-size="38" font-weight="600" fill="#f2f7fc">Бехолдер   /   Восстановление</text>
+<text x="1392" y="57" text-anchor="end" font-size="22" font-weight="600" fill="#70e4c5">UE 5.9     ·     regainB     ·     30 Гц</text>
+<text x="50" y="100" text-anchor="start" font-size="20" font-weight="400" fill="#b0c7d8">Время интегратора, с. Точки отмечают первые наблюдения событий. Линии соединяют записанные выборки.</text>
+<rect x="32" y="132" width="1376" height="410" rx="14" fill="#162d3f"/>
+<path d="M932.00 160.00 L932.00 512.00" stroke="#29465a" stroke-width="1"/>
+<rect x="32" y="560" width="1376" height="410" rx="14" fill="#162d3f"/>
+<path d="M932.00 588.00 L932.00 940.00" stroke="#29465a" stroke-width="1"/>
+<text x="58" y="178" text-anchor="start" font-size="25" font-weight="600" fill="#f2f7fc">01   Высота центра над полом, см</text>
+<text x="60" y="215" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">От контакта оболочки с полом до стойки. Поле выключено.</text>
+<path d="M122.00 445.54 L882.00 445.54" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="451.53846153846155" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">50</text>
+<path d="M122.00 396.15 L882.00 396.15" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="402.1538461538462" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">65</text>
+<path d="M122.00 346.77 L882.00 346.77" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="352.7692307692308" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">80</text>
+<path d="M122.00 297.38 L882.00 297.38" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="303.38461538461536" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">95</text>
+<path d="M122.00 264.46 L882.00 264.46" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="270.46153846153845" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">105</text>
+<path d="M122.00 248.00 L122.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="122.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0</text>
+<path d="M198.00 248.00 L198.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="198.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">1</text>
+<path d="M274.00 248.00 L274.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="274.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">2</text>
+<path d="M350.00 248.00 L350.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="350.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">3</text>
+<path d="M426.00 248.00 L426.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="426.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">4</text>
+<path d="M502.00 248.00 L502.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="502.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">5</text>
+<path d="M578.00 248.00 L578.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="578.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">6</text>
+<path d="M654.00 248.00 L654.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="654.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">7</text>
+<path d="M730.00 248.00 L730.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="730.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">8</text>
+<path d="M806.00 248.00 L806.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="806.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">9</text>
+<path d="M882.00 248.00 L882.00 462.00" stroke="#29465a" stroke-width="1"/>
+<text x="882.0" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">10</text>
+<polyline points="122.00,445.36 123.49,445.36 143.57,445.36 164.47,445.36 183.47,445.36 204.37,445.36 225.27,445.36 244.27,445.36 265.17,445.36 286.07,445.36 305.07,445.36 308.87,445.36 325.84,445.36 346.58,445.36 367.32,445.36 386.18,445.36 406.92,445.36 427.66,445.36 447.49,445.34 468.86,437.79 488.81,410.14 508.76,365.48 528.71,317.38 550.09,279.43 570.04,265.38 583.07,264.46" fill="none" stroke="#70e4c5" stroke-linejoin="round" stroke-width="3.5"/>
+<circle cx="122.00" cy="445.36" r="5" fill="#70e4c5" stroke="#112637" stroke-width="2"/>
+<circle cx="123.49" cy="445.36" r="5" fill="#70e4c5" stroke="#112637" stroke-width="2"/>
+<circle cx="308.87" cy="445.36" r="5" fill="#70e4c5" stroke="#112637" stroke-width="2"/>
+<circle cx="583.07" cy="264.46" r="5" fill="#70e4c5" stroke="#112637" stroke-width="2"/>
+<text x="965" y="190" text-anchor="start" font-size="21" font-weight="600" fill="#70e4c5">Кисти втянуты</text>
+<text x="1375" y="190" text-anchor="end" font-size="22" font-weight="600" fill="#70e4c5">6,07 с</text>
+<text x="965" y="226" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">Четыре захвата</text>
+<text x="1375" y="226" text-anchor="end" font-size="18" font-weight="600" fill="#f2f7fc">2,46 с</text>
+<polyline points="122.00,445.35 124.53,445.35 144.80,445.35 165.07,445.35 185.33,445.35 205.60,445.35 223.33,445.35 243.60,445.35 263.87,445.35 284.13,445.35 304.40,445.35 324.67,445.35 344.93,445.35 365.20,445.35 385.47,445.35 404.47,445.35 407.13,445.35 428.03,445.35 447.03,445.35 467.93,445.35 488.83,445.35 507.83,445.35 528.73,445.35 549.63,445.35 568.63,445.35 587.63,445.35 610.25,445.35 631.00,445.35 649.85,445.35 670.60,445.35 691.34,445.35 712.08,445.35 731.94,444.95 751.89,433.68 771.84,401.64 793.22,351.38 813.17,305.26 833.12,274.65 853.07,264.70 861.73,264.46" fill="none" stroke="#83c6ff" stroke-linejoin="round" stroke-width="3.5"/>
+<circle cx="122.00" cy="445.35" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<circle cx="223.33" cy="445.35" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<circle cx="407.13" cy="445.35" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<circle cx="587.63" cy="445.35" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<circle cx="861.73" cy="264.46" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<text x="965" y="304" text-anchor="start" font-size="21" font-weight="600" fill="#83c6ff">Кисти выдвинуты</text>
+<text x="1375" y="304" text-anchor="end" font-size="22" font-weight="600" fill="#83c6ff">9,73 с</text>
+<text x="965" y="340" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">Четыре захвата</text>
+<text x="1375" y="340" text-anchor="end" font-size="18" font-weight="600" fill="#f2f7fc">6,13 с</text>
+<text x="966" y="395" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">При срыве со взлёта кисти коснулись</text>
+<text x="966" y="422" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">пола на 0,27 с раньше корпуса.</text>
+<text x="966" y="462" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">Сбор лап начался через 1,33 с,</text>
+<text x="966" y="489" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">подъём — через 3,75 с после удара.</text>
+<text x="58" y="606" text-anchor="start" font-size="25" font-weight="600" fill="#f2f7fc">02   Реакция опоры лапы 0, Н</text>
+<text x="60" y="643" text-anchor="start" font-size="17" font-weight="400" fill="#b0c7d8">Постоянная преграда. Увеличен участок перед расцеплением. Ноль времени — начало разгрузки.</text>
+<path d="M122.00 891.00 L882.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="897.0" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">0</text>
+<path d="M122.00 841.07 L882.00 841.07" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="847.0666666666666" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">350</text>
+<path d="M122.00 791.13 L882.00 791.13" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="797.1333333333333" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">700</text>
+<path d="M122.00 741.20 L882.00 741.20" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="747.2" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">1 050</text>
+<path d="M122.00 691.27 L882.00 691.27" stroke="#29465a" stroke-width="1"/>
+<text x="103" y="697.2666666666667" text-anchor="end" font-size="17" font-weight="400" fill="#b0c7d8">1 400</text>
+<path d="M122.00 677.00 L122.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="122.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,0</text>
+<path d="M217.00 677.00 L217.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="217.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,1</text>
+<path d="M312.00 677.00 L312.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="312.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,2</text>
+<path d="M407.00 677.00 L407.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="407.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,3</text>
+<path d="M502.00 677.00 L502.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="502.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,4</text>
+<path d="M597.00 677.00 L597.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="597.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,5</text>
+<path d="M692.00 677.00 L692.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="692.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,6</text>
+<path d="M787.00 677.00 L787.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="787.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,7</text>
+<path d="M882.00 677.00 L882.00 891.00" stroke="#29465a" stroke-width="1"/>
+<text x="882.0" y="920" text-anchor="middle" font-size="17" font-weight="400" fill="#b0c7d8">0,8</text>
+<polyline points="122.00,688.27 153.45,703.29 184.90,718.30 216.35,733.32 247.80,748.34 279.25,763.36 310.70,778.37 342.15,793.39 373.60,808.41 405.05,823.42 436.50,838.44 467.95,853.46 499.40,868.47 530.85,883.49 546.57,891.00 546.57,891.00 546.57,891.00 650.28,891.00 681.95,891.00 713.62,891.00 745.28,891.00 776.95,891.00 808.62,891.00 840.28,891.00 871.95,891.00" fill="none" stroke="#ffbc85" stroke-linejoin="round" stroke-width="3.5"/>
+<circle cx="122.00" cy="688.27" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="153.45" cy="703.29" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="184.90" cy="718.30" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="216.35" cy="733.32" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="247.80" cy="748.34" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="279.25" cy="763.36" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="310.70" cy="778.37" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="342.15" cy="793.39" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="373.60" cy="808.41" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="405.05" cy="823.42" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="436.50" cy="838.44" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="467.95" cy="853.46" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="499.40" cy="868.47" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="530.85" cy="883.49" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="546.57" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="546.57" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="546.57" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="650.28" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="681.95" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="713.62" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="745.28" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="776.95" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="808.62" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="840.28" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<circle cx="871.95" cy="891.00" r="5" fill="#ffbc85" stroke="#112637" stroke-width="2"/>
+<path d="M546.57 716.00 L546.57 891.00" stroke="#70e4c5" stroke-width="2"/>
+<circle cx="546.57" cy="891.00" r="5" fill="#70e4c5" stroke="#112637" stroke-width="2"/>
+<path d="M650.28 716.00 L650.28 891.00" stroke="#83c6ff" stroke-width="2"/>
+<circle cx="650.28" cy="891.00" r="5" fill="#83c6ff" stroke="#112637" stroke-width="2"/>
+<text x="534.5743194019661" y="706" text-anchor="end" font-size="18" font-weight="600" fill="#70e4c5">0 Н</text>
+<text x="662.2841149343392" y="706" text-anchor="start" font-size="18" font-weight="600" fill="#83c6ff">Отрыв</text>
+<text x="965" y="614" text-anchor="start" font-size="21" font-weight="600" fill="#f2f7fc">От обнаружения куба</text>
+<text x="965" y="664" text-anchor="start" font-size="19" font-weight="400" fill="#70e4c5">Нагрузка снята</text>
+<text x="1375" y="664" text-anchor="end" font-size="19" font-weight="600" fill="#70e4c5">2,414 с</text>
+<text x="965" y="707" text-anchor="start" font-size="19" font-weight="400" fill="#83c6ff">Когти отпущены</text>
+<text x="1375" y="707" text-anchor="end" font-size="19" font-weight="600" fill="#83c6ff">2,523 с</text>
+<text x="965" y="750" text-anchor="start" font-size="19" font-weight="400" fill="#f2f7fc">Кисть в гнезде</text>
+<text x="1375" y="750" text-anchor="end" font-size="19" font-weight="600" fill="#f2f7fc">5,723 с</text>
+<text x="965" y="793" text-anchor="start" font-size="19" font-weight="400" fill="#f2f7fc">Четвёртый захват</text>
+<text x="1375" y="793" text-anchor="end" font-size="19" font-weight="600" fill="#f2f7fc">9,896 с</text>
+<text x="965" y="836" text-anchor="start" font-size="19" font-weight="400" fill="#f2f7fc">Цель достигнута</text>
+<text x="1375" y="836" text-anchor="end" font-size="19" font-weight="600" fill="#f2f7fc">13,401 с</text>
+<text x="965" y="900" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">Опоры 2 / 4 / 6 удерживали корпус.</text>
+<text x="965" y="928" text-anchor="start" font-size="18" font-weight="400" fill="#b0c7d8">Препятствие оставалось на месте.</text>
+<text x="48" y="1011" text-anchor="start" font-size="17" font-weight="400" fill="#b0c7d8">Отчёты   /   getup_645b26bc    ·    openfall_b7e7d82e    ·    jam_70fa71e0</text>
+</g></svg>

@@ -105,9 +105,9 @@ bool FPlan::LocalStep(FVector Travel,double Span)
     return Build(.72) && (Tempo>1. || SettleClock());
 }
 
-// Only replace an unexecuted window. The ordinary world preflight runs
-// on the replacement from index zero before a single pose is published.
-bool FPlan::Reposition()
+// Заменять только ещё не начатое окно. В равновесной стойке проверку
+// можно разбить на кадры, при остаточном ускорении она нужна до замены.
+bool FPlan::Reposition(bool VerifyNow)
 {
     if (Cursor || Route.IsEmpty() || Assist || MovingDeck || Vault || Spatial || Opening || Aligning ||
         !Waypoints.IsEmpty() || !Target.IsValid() || !Owner.IsValid() || !Traffic || !Traffic->Moving.IsEmpty() ||
@@ -138,7 +138,15 @@ bool FPlan::Reposition()
         Next->Serial=Serial;
         Next->Running=Running;
         Next->LastTime=LastTime;
+        Next->Credit=Credit;
         Next->Reactions=Reactions;
+        if (VerifyNow)
+        {
+            FSweepBatch Sweeps;
+            while (Next->Checked+1<Next->Route.Num() && Next->PreflightNext(Sweeps)) {}
+            if (Next->Checked+1!=Next->Route.Num() || !Next->PrepareDynamics(Next->Checked,true)) continue;
+            if (!Next->Live(Host.Get())) return false;
+        }
         UE_LOG(LogTemp,Display,TEXT("Beholder local step %d from %s by %s"),I+1,*Center(S).ToString(),*Travel.ToString());
         *this=MoveTemp(*Next);
         return true;

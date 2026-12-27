@@ -611,6 +611,7 @@ static bool StopOnHolds(FPlan& P,int Lost=INDEX_NONE)
 }
 
 #include "GaitSuspension.inl"
+#include "GaitGetUp.inl"
 
 // При отсутствии следующего желания постепенно гасим обе скорости.
 // Конечная точка свободна и определяется доступным тормозным путём.
@@ -624,24 +625,60 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
     if (!P) return false;
     const auto& Status=Conditions.FindChecked(Body);
     const auto A=P->Dynamics;
-    if (Source.Obstructed>=0)
+    const int Obstacle=P->AvoidSlot;
+    if (Obstacle>=0)
     {
-        const int K=Source.Obstructed/2+4*(Source.Obstructed%2);
+        const int K=Obstacle/2+4*(Obstacle%2);
         if (K>=P->Route[0].Count() && !UpperSeats(*P)) return false;
-        P->Route[0].Missing|=1<<K;
+        // Преграда встретилась на следующем участке. Она не разрушила
+        // текущий захват: снять его можно только после разгрузки.
     }
     auto Order=MakeShared<FMotionOrder>();
     Order->Started=P->Simulated;
     Order->Recovering=true;
     const FSample Initial=P->Route[0];
     const int Count=Holds(Initial);
+    const bool Return=Status.Order && Status.Order->Recovering &&
+        (Status.Order->Navigator.IsValid() || Status.Order->Interrupted);
+    if (Count>=3 && !Status.Neutralized() && Still(Source) &&
+        (Obstacle>=0 || (Return && (Source.Coasting || !Source.Suspension.IsEmpty()))))
+    {
+        if (Regroup(*P,Obstacle))
+        {
+            Order->Method="Regroup";
+            Order->Scheduled=Duration(*P);
+            Install(Body,P,Order);
+            return true;
+        }
+        P=From(Source);
+        if (!P) return false;
+    }
+    if (!Count && (Source.Effort.Contact.Force.Z>0. || !Status.Suppressed) && Still(Source) && !Status.Neutralized())
+    {
+        bool Gathering=false;
+        if (GetUp(*P,Gathering))
+        {
+            Order->Method=Gathering ? "Gather" : "GetUp";
+            Order->Continue=Gathering;
+            Order->Scheduled=Duration(*P);
+            Install(Body,P,Order);
+            return true;
+        }
+        P=From(Source);
+        if (!P) return false;
+    }
     bool Prepared=false;
     Order->Method="Brake";
-    if (Count && !Source.OnTrack() && (!Source.Suspension.IsEmpty() ||
+    // Поле могло исчезнуть уже в стойке. Пока лапы набирают нагрузку,
+    // рассчитывать отдачу напрямую: Track с неподвижными концами дуги
+    // преждевременно потребовал бы равновесия с первого полушага.
+    const bool Imbalance=Source.Effort.Hands.Coupled && Still(Source) && !Balanced(Source);
+    if (Count && !Source.OnTrack() && (Imbalance || !Source.Suspension.IsEmpty() || (Obstacle>=0 && !Still(Source)) ||
         (Status.Suppressed && (Count<=2 || (Source.EdgePass && Suspension::AcrossRim(Initial))))))
     {
         using Suspension::ECatch;
-        if ((Count<=4 && (Suspension::Swing(*P,ECatch::Both) || Suspension::Swing(*P,ECatch::Outer) ||
+        if ((Count<=4 && !(Imbalance && Count>=3) &&
+            (Suspension::Swing(*P,ECatch::Both) || Suspension::Swing(*P,ECatch::Outer) ||
             Suspension::Swing(*P,ECatch::Inner) || Suspension::Swing(*P,ECatch::Lateral))) ||
             Suspension::Swing(*P,ECatch::None))
         {
@@ -651,8 +688,12 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
             const auto& Speed=P->RatesOfBody.Last();
             const auto& Load=P->Suspension.Last().Total;
             Order->Continue=!Speed.Linear.IsNearlyZero(1.e-7) || !Speed.Angular.IsNearlyZero(1.e-9) ||
-                !Load.Force.Equals(FVector::UpVector*Weight,1.e-5) || !Load.Torque.IsNearlyZero(1.e-6);
+                !Load.Force.Equals(FVector::UpVector*Weight,1.e-5) || !Load.Torque.IsNearlyZero(1.e-6) ||
+                Algo::AnyOf(P->Suspension.Last().Hands.Velocity,[](const FVector& V){return !V.IsNearlyZero(1.e-7);}) ||
+                ((Return || Obstacle>=0) && Count>=3 && !Still(Source));
             Order->Scheduled=Duration(*P);
+            if (Count<=2 && Source.Suspension.IsEmpty())
+                Remind(Body,EMoveLimit::FewHolds,TEXT("Менее трёх опор. Вместо маршрута выбрано гашение раскачки"));
             Install(Body,P,Order);
             return true;
         }
@@ -667,7 +708,8 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
             SettleShell(*Runout,Slice))
         {
             const auto& Speed=Runout->RatesOfBody.Last();
-            Order->Continue=Slice.ProtectEye || !Speed.Linear.IsNearlyZero() || !Speed.Angular.IsNearlyZero();
+            Order->Continue=Slice.ProtectEye || !Speed.Linear.IsNearlyZero() || !Speed.Angular.IsNearlyZero() ||
+                (!Status.Neutralized() && !Still(Source));
             if (!Slice.ProtectEye) Order->Method="Impact";
             Order->Scheduled=Duration(*Runout);
             Install(Body,Runout,Order);
@@ -689,7 +731,7 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
             if (Track(*P,Goal,true)) { Prepared=true; break; }
         }
     }
-    if (!Prepared && Count==3 && Source.Obstructed<0)
+    if (!Prepared && Count==3 && Obstacle<0)
         for (int K=0;K<Source.Route[Source.Cursor].Count();++K)
             if (!Initial.Loaded(K) && Source.Route[Source.Cursor].Loaded(K) && Status.Health[FSample::Slot(K)]>0.)
             {
@@ -701,7 +743,7 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
     // четыре кисти всё ещё держат исходную грань, затормозить и отойти
     // от края на этих кистях. Проверить целиком и выбег, и возврат:
     // без места для нового замаха остаётся обычное торможение.
-    if (!Prepared && Source.EdgePass && Source.Obstructed<0 && Count==4 && Status.Suppressed &&
+    if (!Prepared && Source.EdgePass && Obstacle<0 && Count==4 && Status.Suppressed &&
         Status.Order && Status.Order->Navigator.IsValid() && (Initial.Up()|Status.Order->Normal)<-.999 &&
         Initial.Body.GetRotation().Equals(Source.Route[0].Body.GetRotation(),.001))
     {
@@ -716,7 +758,7 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
             if (Prepared) Order->Method="Retreat";
         }
     }
-    if (!Prepared && Source.Obstructed<0 && Count>=2 && Source.EdgePass)
+    if (!Prepared && Obstacle<0 && Count>=2 && Source.EdgePass)
         Prepared=StopOnHolds(*P);
     if (!Prepared && (Count || (!Status.Suppressed && A.Velocity.Z>=-.01)))
     {
@@ -726,7 +768,11 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
         Goal.Orientation=(FQuat::MakeFromRotationVector(A.Omega*(.5*T))*A.Orientation).Rotator();
         Goal.Seconds=T;
         Prepared=Track(*P,Goal,false) || (!Status.Suppressed && Track(*P,Goal,true));
-        if (Prepared && Source.Obstructed>=0) Order->Method="Withdraw";
+        if (Prepared && Obstacle>=0)
+        {
+            Order->Method="Brake";
+            Order->Continue=!Still(Source);
+        }
     }
     if (!Prepared)
     {
@@ -777,7 +823,7 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
                         SettleShell(*P,Impact))
                     {
                         const auto& Speed=P->RatesOfBody.Last();
-                        Order->Continue=!Speed.Linear.IsNearlyZero() || !Speed.Angular.IsNearlyZero();
+                        Order->Continue=!Status.Neutralized() || !Speed.Linear.IsNearlyZero() || !Speed.Angular.IsNearlyZero();
                         Order->Method="Impact";
                         Order->Scheduled=Duration(*P);
                         Install(Body,P,Order);
@@ -789,7 +835,7 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
                     // Между толчками нет захватов, но шар опирается на
                     // дорожку. Не заменять качение ожиданием в воздухе:
                     // на следующем участке дуги отрыв может стать доступен.
-                    const bool Free=!Count && !Source.OnTrack() && Source.Obstructed<0;
+                    const bool Free=!Count && !Source.OnTrack() && Obstacle<0;
                     bool Clear=false;
                     for (double Window:{.05,.025,.0125,.00625,.003125})
                     {

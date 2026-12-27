@@ -1,14 +1,15 @@
 // Кисть, потерявшая нагруженную плиту, уже разгоняется к нижнему полу.
 // Короткое падение считаем напрямую, пока не восстановлены четыре тройки.
 // После касания переходим к обратной динамике из достигнутых скоростей.
-bool FPlan::CatchBank(FVector Push)
+bool FPlan::CatchBank(FVector Push,AActor* Resume)
 {
     using namespace GaitDynamics;
     const auto& A=Route[Cursor];
     if (!Effort.Hands.Coupled || A.Count()!=4 || A.Falling || A.Arrest || A.Up().Z<.98 ||
-        !OnFeet() || A.Missing || A.Partner>=0) return false;
+        A.Missing || A.Partner>=0) return false;
     auto Trial=Continuation(A);
     auto& P=*Trial;
+    if (Resume) P.Owner=Resume;
     auto& Base=P.Route[0];
     for (int K=0;K<4;++K)
     {
@@ -33,16 +34,27 @@ bool FPlan::CatchBank(FVector Push)
             P.Effort.LoseGrip(K,((Roots[2*K]*A.Body).GetLocation()-Dynamics.Center)*.01,
                 (HandAt(A,K)-Dynamics.Center)*.01);
     }
-    if (!Base.Missing || (Push.IsZero() && Base.Missing==(A.Swing<0 ? 0 : (1<<A.Swing)))) return false;
+    // После прямого расчёта удар уже произошёл. Выход через тот же
+    // регулятор допускается только с четырьмя реальными захватами.
+    if (Resume)
+    {
+        if (!Emergency || Base.Missing || !Push.IsZero()) return false;
+    }
+    else if (!Base.Missing) return false;
     Base.Falling=Base.Missing==15;
     Base.Arrest=true;
     Base.TailHands.Reset();
     if (A.Swing>=0) Base.LastLanding=A.Swing;
     Base.Swing=Base.Partner=INDEX_NONE;
+    Base.Unload=Base.SettlingFoot=Base.RelayLeft=INDEX_NONE;
+    Base.Transfer=0.;
+    Base.MidSwing=Base.InCurl=Base.OpenBeforeLoad=false;
     P.Serial=Serial;
-    P.Spatial=P.Running=P.Replanted=P.BankCatch=P.FootDrive=true;
+    P.Spatial=P.Running=P.Replanted=P.BankCatch=true;
+    P.FootDrive=OnFeet();
     P.Prescribed=true;
     P.LastTime=LastTime;
+    P.Credit=Credit;
     P.Pace=Pace;
     P.Dynamics.Velocity+=Push;
     P.Impulse+=Push*(.01*BodyMass);
@@ -64,7 +76,7 @@ bool FPlan::CatchBank(FVector Push)
         // При срыве нагруженной кисти момент меняется ещё до удара.
         // Гасим крен доступными гнёздами, не требуя немедленно вернуть
         // весь вес на четыре опоры. Учитываем время снятия момента.
-        if (!Prior.Falling)
+        if (!Prior.Falling && P.OnFeet())
         {
             const auto Spin=Turn(A.Body.GetRotation(),State.Orientation);
             const double Rate=LegForceRate.GetValueOnGameThread();
@@ -82,7 +94,8 @@ bool FPlan::CatchBank(FVector Push)
             }
         }
         FSample Next;
-        const bool Advanced=InertiaStep(P,Prior,Next,Dt,State,Loads,&Command);
+        int BlockedTether=INDEX_NONE;
+        const bool Advanced=InertiaSlice(P,Prior,Next,Dt,State,Loads,&Command,BlockedTether);
         if (Advanced && (J%24==1 || Prior.Missing!=Next.Missing))
             UE_LOG(LogTemp,Verbose,TEXT("Bank %d miss %d v %s w %s lift %.1f %.1f %.1f %.1f"),J,Next.Missing,
                 *State.Velocity.ToString(),*State.Omega.ToString(),Loads.Drive(0).Z,Loads.Drive(1).Z,Loads.Drive(2).Z,Loads.Drive(3).Z);
@@ -93,6 +106,9 @@ bool FPlan::CatchBank(FVector Push)
                 Sweeps.Obstruction ? Sweeps.Obstruction : Advanced ? TEXT("geometry") : TEXT("dynamics"));
             return false;
         }
+        // Даже при редком кадре показать освобождённую кисть до нового
+        // захвата. Два контакта на разных высотах не являются скольжением.
+        if (J>1 && (Prior.Missing & ~Next.Missing)) P.Route.Last().OpenBeforeLoad=true;
         Next.Arrest=true;
         P.RatesOfBody.Add({State.Velocity,State.Omega});
         P.Suspension.Add(MoveTemp(Command));
@@ -148,13 +164,25 @@ bool FPlan::CatchBank(FVector Push)
                 break;
             }
             if (J<N) continue;
+            // Сразу после торможения навигатор может ждать расчёта дороги.
+            // Проверить и исполнить переход к статике прежде, чем отдать
+            // ему опоры: нулевая конечная скорость ещё не даёт равновесия.
+            const auto Rest=P.Route.Last();
+            if (!P.Clear(Rest,Rest,Sweeps,true)) break;
+            P.Route.Add(Rest);
+            P.RatesOfBody.Add({FVector::ZeroVector,FVector::ZeroVector});
+            if (!P.Integrate(P.Route.Num()-1,TrialState,TrialLoads)) break;
             P.End=P.Route.Last().Body;
             P.TimedThrough=P.Checked=P.Route.Num()-1;
             P.TimedForceRate=LegForceRate.GetValueOnGameThread();
-            if (!P.Live(Host.Get())) { UE_LOG(LogTemp,Verbose,TEXT("Bank live refused")); return false; }
+            if (!P.Live(Host.Get()) || !P.Stance(Host.Get()))
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Bank live refused"));
+                return false;
+            }
             UE_LOG(LogTemp,Display,TEXT("Lower bank regained: %d substeps, %.2f s brake"),P.Suspension.Num()-1,T);
             *this=MoveTemp(P);
-            return Stance(Host.Get());
+            return true;
         }
     }
     UE_LOG(LogTemp,Verbose,TEXT("Lower bank brake refused at speed %s spin %s"),*State.Velocity.ToString(),*State.Omega.ToString());

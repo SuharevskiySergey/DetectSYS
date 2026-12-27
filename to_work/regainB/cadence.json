@@ -1,0 +1,117 @@
+{
+ "dll": "6bb63ce0d366c4e7b9c9a95bb1be33faf3c05e872268bfcbd3c8f59faa2aba9e",
+ "build": "regainB",
+ "recovery": {
+  "gap3": {
+   "tag": "gap_d5098a05",
+   "fps": 3,
+   "case": "gap",
+   "standSeconds": 197.67,
+   "maxSampledLag": 0.5866375271618125,
+   "frames": 567,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3460.0753037162654,
+   "swings": 46,
+   "fieldPeak": 0.0,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "xCm": {
+    "mixed": 52.45065996970652,
+    "ceiling": 232.00070096239642,
+    "finish": 900.0
+   },
+   "endLag": 0.125228607786795
+  },
+  "gapfield3": {
+   "tag": "gapfield_c247d7de",
+   "fps": 3,
+   "case": "gapfield",
+   "standSeconds": 102.67,
+   "maxSampledLag": 0.5990888677314672,
+   "frames": 281,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.0000000001974,
+   "swings": 36,
+   "fieldPeak": 3568.8806574142686,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "xCm": {
+    "mixed": 41.65547076566736,
+    "ceiling": 233.01357033811973,
+    "finish": 900.0
+   },
+   "endLag": 2.984279490192421e-13
+  },
+  "gap90": {
+   "tag": "gap_02cf60f6",
+   "fps": 90,
+   "case": "gap",
+   "standSeconds": 199.67,
+   "maxSampledLag": 0.026911434148416902,
+   "frames": 17270,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.0000000031837,
+   "swings": 47,
+   "fieldPeak": 0.0,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "xCm": {
+    "mixed": 52.00001707303227,
+    "ceiling": 232.0,
+    "finish": 899.9989229886969
+   },
+   "endLag": 0.0028211456845497196
+  },
+  "gapfield90": {
+   "tag": "gapfield_04d62cac",
+   "fps": 90,
+   "case": "gapfield",
+   "standSeconds": 97.96,
+   "maxSampledLag": 0.01400103427362609,
+   "frames": 8115,
+   "slip": 0.0,
+   "repeats": 0,
+   "rate": 3500.0000000496866,
+   "swings": 37,
+   "fieldPeak": 3424.510321813468,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "xCm": {
+    "mixed": 40.00007989764936,
+    "ceiling": 200.00006925358957,
+    "finish": 900.0
+   },
+   "endLag": 4.263256414560601e-14
+  }
+ },
+ "combined": {
+  "frames": 250695,
+  "swings": 4200,
+  "repeats": 0,
+  "rate": 3500.0000002489587,
+  "slip": 0.0,
+  "fieldPeak": 6820.8,
+  "worstDelay": 0.0,
+  "count": 61,
+  "gapFrames": 125758
+ }
+}

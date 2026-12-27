@@ -1,4 +1,4 @@
-static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Limit);
+static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Limit,bool FreeEnds=false);
 
 // Short, unsupported transients on open ground. Do not ask the static
 // three-point solver to hold a body that is rotating about its last edge.
@@ -119,7 +119,8 @@ bool FPlan::CatchMotion(FVector Push)
     P.Serial=Serial;
     P.Running=P.Spatial=true;
     P.Pace=Pace;
-    P.LastTime=Host->GetWorld()->GetTimeSeconds();
+    P.LastTime=LastTime;
+    P.Credit=Credit;
     P.Replanted=!Flight;
     // Position of the pressure resultant on the surviving edge. Reserve
     // compression at both ends; no reaction on a moving or lost tripod.

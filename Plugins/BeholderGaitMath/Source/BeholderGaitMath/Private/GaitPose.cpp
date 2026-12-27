@@ -512,14 +512,18 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         auto* Last=ActorAt(Leg,"Sections",40,39);
         if (!Last || !Terminal[I].IsNormalized()) return false;
         const FVector Edge=Points[I][40]-Points[I][39];
-        if (!Terminal[I].GetAxisZ().Equals(Edge.GetSafeNormal(),1.e-5)) return false;
+        // У только что выдвинутой секции длина может быть меньше порога
+        // GetSafeNormal. Ненулевой отрезок всё равно задаёт направление,
+        // как в FLimbChange::Prepare. Точный нуль обработан выше.
+        const double Length=Edge.Size();
+        if (!(Length>0.) || !Terminal[I].GetAxisZ().Equals(Edge/Length,1.e-5)) return false;
         // The quaternion-to-rotator shortcut snaps near-polar pitch to 90°.
         // Keep small counter-rotations of a planted claw through the pole.
         const FRotator Rotation=FTransform(Terminal[I]).ToMatrixNoScale().Rotator();
         if (!Rotation.Quaternion().Equals(Terminal[I],1.e-7)) return false;
         auto& Changes=Batch[I].Changes;
         if (Changes.IsEmpty() || Changes.Last().Section!=Last)
-            Changes.Add({Last,Points[I][39],Points[I][40],Rotation,Edge.Size()});
+            Changes.Add({Last,Points[I][39],Points[I][40],Rotation,Length});
         else Changes.Last().Rotation=Rotation;
     }
     for (const auto& Limb:Batch)
