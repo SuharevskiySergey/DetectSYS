@@ -43,6 +43,15 @@ struct FBeholderMotionState
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector ContactTorque=FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<double> LegLimits;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SocketForces;
+    /** Силы в гнёздах и реакции поверхности различаются на вес и инерцию кисти. */
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SupportForces;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> HandVelocities;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SeatForces;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> TetherForces;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<double> TensionImpulses;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector SystemCenter=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") FVector SystemVelocity=FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") bool CoupledHands=false;
     /** Кисти на опоре, включая касание до набора нагрузки. */
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<int32> PlantedSlots;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double Elapsed=0.;

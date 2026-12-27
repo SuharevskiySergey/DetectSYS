@@ -2,6 +2,8 @@
 #include "BeholderEyeControl.h"
 #include "BeholderCombatDummy.h"
 #include "BeholderGaitMathLibrary.h"
+#include "BeholderInertialRig.h"
+#include "GaitDynamics.h"
 #include "DetectSightComponent.h"
 #include "GaitBindings.h"
 #include "GaitFilm.h"
@@ -27,6 +29,7 @@ struct FDisplay
     FVector Last;
     double Seconds=0.,Distance=0.,Speed=0.;
     TWeakObjectPtr<UBeholderEyeControl> Eyes;
+    TWeakObjectPtr<ABeholderInertialRig> Inertia;
     int Selection=INDEX_NONE;
     // Новая сессия начинает ход на лапах. K сохраняет выбор при смене стенда.
     bool FieldOff=true;
@@ -53,6 +56,37 @@ struct FDisplay
     }
 };
 static TMap<TWeakObjectPtr<UWorld>,FDisplay> Displays;
+
+static FAutoConsoleCommandWithWorldAndArgs InertiaCommand(TEXT("beholder.Inertia"),
+    TEXT("Independent nine-body rig above a stationary stance: stand, hang, pair, off"),
+    FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
+    {
+        auto* D=Displays.Find(W);
+        if (!D || !W || W->GetNetMode()!=NM_Standalone || Args.Num()!=1) return;
+        const auto Mode=Args[0].ToLower();
+        if (Mode!="stand" && Mode!="hang" && Mode!="pair" && Mode!="off") return;
+        if (auto* Previous=D->Inertia.Get()) Previous->Destroy();
+        if (Mode=="off") return;
+        auto* Rig=ABeholderInertialRig::FromStance(D->Body.Get());
+        if (!Rig)
+        {
+            UE_LOG(LogTemp,Display,TEXT("beholder.Inertia: wait for a stationary stance"));
+            return;
+        }
+        D->Inertia=Rig;
+        Rig->DrawOffset=FVector(0.,0.,550.);
+        Rig->DrawRig=true;
+        if (Mode=="stand") return;
+        // Стенд задаёт только начальные захваты и запрос поля. Никакой
+        // предписанной траектории падения или оси вращения.
+        for (int I=0;I<8;++I)
+        {
+            FVector Impulse;
+            Rig->SetFixedGrip(I,I==1 || (I==5 && Mode=="pair"),Impulse);
+            Rig->RequestDrive(I,FVector::ZeroVector);
+        }
+        Rig->RequestField(FVector::UpVector*GaitDynamics::FieldLimit,FVector::ZeroVector);
+    }));
 
 void SelectSpeed(UWorld* World,int Speed)
 {
@@ -209,6 +243,7 @@ void Track(AActor* Navigator,AActor* Host)
     auto& D=Displays.FindOrAdd(Host->GetWorld());
     if (D.Navigator==Navigator && D.Body==Host) return;
     const bool NewBody=D.Body!=Host;
+    if (NewBody && D.Inertia.IsValid()) D.Inertia->Destroy();
     D.Navigator=Navigator;
     D.Body=Host;
     D.Last=Host->GetActorLocation();

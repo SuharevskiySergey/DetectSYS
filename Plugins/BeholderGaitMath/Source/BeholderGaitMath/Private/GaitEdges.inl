@@ -961,7 +961,7 @@ struct FPlanner
                         (FVector::UpVector+S.Acceleration/980.)*GaitDynamics::Weight,
                         S.Moment*(GaitDynamics::Weight*.01)};
                     Fits=(!S.RimPivot || RimContacts(S)) &&
-                        P.Resolve(S,&Route[I-1],Demand,Reactions);
+                        P.Coupled(Route[I-1],S,Demand,{},Reactions,0,nullptr);
                     if (Fits && S.RimPivot)
                         for (int K=0;K<S.Count();++K)
                             if (S.Loaded(K) && Route[I-1].Loaded(K) && Reactions.Feet[K].IsNearlyZero()) Fits=false;
@@ -1143,14 +1143,15 @@ struct FPlanner
         const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
         const bool SetRear=NeedGrip || ((Lip-Initial.Foot(Rear[0]).Point)|D)>225. ||
             ((Lip-Initial.Foot(Rear[1]).Point)|D)>225.;
+        const bool Bare=IsTelekinesisSuppressed(P.Host.Get());
         if (SetRear)
         {
             // Set the thrust pair first so it can load while the two
             // forward feet find their fulcrum. No repeated last foot.
             if (!Move(From+D*48.)) return false;
-            Guide(From+D*40.-N*6.);
+            Guide(From+D*(Bare ? 8. : 40.)-N*6.);
             if (!Pair(Rear,Lip-D*190.,N,86.,true)) return false;
-            Guide(From+D*48.-N*14.);
+            Guide(From+D*(Bare ? 22. : 48.)-N*14.);
         }
         if (!Pair(Lead,Lip-D*(ShortExchange ? 31. : 54.),N,86.,true)) return false;
         const FVector Mid=(Lip+Far)*.5;
@@ -1179,7 +1180,7 @@ struct FPlanner
         Guide(OnArc(EntryDistance-PushDistance));
         // Без поля пара гнёзд не задаёт момент вокруг соединяющей их оси.
         // На длинной дуге успеваем зацепиться снизу до снятия заднего ряда.
-        Overlap=IsTelekinesisSuppressed(P.Host.Get());
+        Overlap=Bare;
         Launching=!Overlap;
         auto Catch=[&]() { return Pair(Hands,Far-D*21.,M,65.,true,Rim); };
         if (!(Overlap ? Catch() : Release(Rear))) return false;
@@ -1206,7 +1207,7 @@ struct FPlanner
 
         // At half a turn, seat the other two free sockets underneath
         // before the old lip pair gives up its grip and folds away.
-        if (!Pair(FarHands,Far-D*71.,M,105.,true)) return false;
+        if (!Pair(FarHands,Far-D*(Bare ? 53. : 71.),M,Bare ? 86. : 105.,true)) return false;
         Guide(Far+D*37.+M*72.,Angle);
         ArcGrip=Guides.Num()-1;
         if (!Release(Lead,true)) return false;
@@ -1225,7 +1226,7 @@ struct FPlanner
         }
         ArcEnd=Guides.Num()-1;
         Guides[ArcEnd].Center=OnArc(ArcLength());
-        if (!Pair(FarHands,Far-D*220.,M,105.,true)) return false;
+        if (!Pair(FarHands,Far-D*(Bare ? 191. : 220.),M,Bare ? 86. : 105.,true)) return false;
         Guide(FMath::Lerp(Guides[ArcEnd].Center,To,.63),Full);
         if (!Move(To,Full)) return false;
         Guide(To,Full);
@@ -1251,19 +1252,42 @@ struct FPlanner
         const bool FarRow=((Lip-Initial.Foot(Lead[0]).Point)|D)>90. ||
             ((Lip-Initial.Foot(Lead[1]).Point)|D)>90.;
         const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
+        // На вертикали обе пары могут остаться у предыдущей кромки.
+        // Перед первым одиночным шагом вернуться ближе к захватам:
+        // оставшаяся кисть должна удержать и вес, и поперечный распор.
+        const bool Wall=Compact && FarRow && FMath::Abs(N.Z)<.01;
+        if (Wall)
+        {
+            const auto Brace=From-D*32.;
+            if (FarHands[0]<0 || FarHands[1]<0 || !Move(Brace)) return false;
+            Guide(Brace);
+            if (!Pair(FarHands,Brace-N*105.-D*45.,N,153.,true,Brace-D*61.)) return false;
+            Guide(Brace);
+        }
         if (NeedGrip && !Move(From-D*18.)) return false;
         if (NeedGrip) Guide(From-D*17.-N*6.);
-        if ((NeedGrip || FarRow) && !Pair(Lead,Lip-D*34.,N,88.,true)) return false;
+        // Без поля первая переставленная кисть несёт диагональ, пока
+        // вторая ещё в воздухе. Уменьшить плечо до начала поворота.
+        if ((NeedGrip || FarRow) && !Pair(Lead,Lip-D*(Compact ? 46. : 34.),N,Compact ? 73. : 88.,true)) return false;
         // On consecutive edges, step the trailing row down only after
         // opening up the short support span left by the previous roll.
-        if (FarRow && !Pair(Rear,Lip-D*235.,N,105.,true)) return false;
+        if (Wall) Guide(From-D*24.);
+        if (FarRow && !Pair(Rear,Lip-D*235.,N,Wall ? 81. : 105.,true)) return false;
+        if (Wall)
+        {
+            Guide(From-D*12.);
+            if (!Release(FarHands)) return false;
+        }
         if (NeedGrip || FarRow) Guide(From-D*(NeedGrip ? 12. : -8.)-N*15.);
-        if (!Move(Lip-D*70.+N*68.)) return false;
+        // Опустить шар к ребру до перехвата, чтобы верхняя пара могла
+        // создать поперечный распор при освобождении задних лап.
+        const double Height=Compact ? 64. : 68.;
+        if (!Move(Lip-D*70.+N*Height)) return false;
         Guide(Lip-D*80.+N*73.);
         if (!Pair(Hands,Deep,M,76.,true,Via)) return false;
-        Guide(Lip-D*69.+N*68.);
+        Guide(Lip-D*69.+N*Height);
         if (!Release(Rear)) return false;
-        Guide(Lip-D*57.+N*68.);
+        Guide(Lip-D*57.+N*Height);
         if (!Move(Lip+M*65.+N*58.,Turn*.5)) return false;
         Guide(Lip+M*65.+N*58.,Turn*.5);
         if (!Move(Lip+M*78.+Exit*6.,Turn)) return false;
@@ -1279,7 +1303,7 @@ struct FPlanner
             const auto Deck=Lip+Exit*((To-Lip)|Exit);
             if (!Move(Lip+Exit*96.+M*105.,Turn)) return false;
             Guide(Lip+Exit*75.+M*99.,Turn);
-            if (!Pair(Hands,Deck+Exit*96.,M,96.)) return false;
+            if (!Pair(Hands,Deck+Exit*(Compact ? 48. : 96.),M,Compact ? 80. : 96.)) return false;
             Guide(FMath::Lerp(Lip+Exit*75.+M*99.,To,.55),Turn);
         }
         if (!Move(To,Turn)) return false;
@@ -1329,10 +1353,10 @@ struct FPlanner
     bool Mantle(bool Assisted)
     {
         const bool Compact=IsTelekinesisSuppressed(P.Host.Get());
-        const double Stride=Compact ? 66. : 105.;
-        const double Spread=Compact ? 85. : 105.;
+        const double Stride=Compact ? 46. : 105.;
+        const double Spread=Compact ? 78. : 105.;
         const FVector Over=Far-D*44.+N*48.;
-        const FVector Low=Lip-D*82.+N*FMath::Max(113.,Rise+74.);
+        const FVector Low=Lip-D*(Compact && Reverse ? 67. : 82.)+N*FMath::Max(113.,Rise+74.);
         const FVector High=Far+D*76.+N*92.;
         const FVector Middle=Far+N*77.;
         if (!Reverse)
@@ -1354,7 +1378,7 @@ struct FPlanner
             // now happens against the high claws, with the rear row driving.
             if (!Move(Low)) return false;
             Guide(Lip-D*96.+N*(105.+Rise*.20),-.075);
-            if (!Pair(Lead,Far+D*(Compact ? 48. : 103.),N,113.,true,Over)) return false;
+            if (!Pair(Lead,Far+D*(Compact ? 48. : 103.),N,Compact ? 78. : 113.,true,Over)) return false;
             Guide(Lip-D*75.+N*(105.+Rise*.46),-.13);
             if ((Assisted && !Release(Hands)) || !Pair(Rear,Lip-D*48.,N,90.,true)) return false;
             Guide(Lip-D*53.+N*(105.+Rise*.60),-.12);
@@ -1381,7 +1405,7 @@ struct FPlanner
             Guide(FMath::Lerp(Far+N*96.,To,.64),-.03);
             if (!Pair(Lead,Far+D*(Assisted ? 103. : 130.),N,113.,true) ||
                 !Pair(Rear,Far+D*29.,N,93.,true) || (Assisted && !Release(Hands))) return false;
-            if (Compact && !Pair(Lead,Far+D*56.,N,113.,true)) return false;
+            if (Compact && !Pair(Lead,Far+D*48.,N,78.,true)) return false;
             Guide(Far+D*52.+N*91.,-.055);
             if (!Move(Middle)) return false;
             Guide(Lip+D*22.+N*(105.+Rise*.78),-.065);

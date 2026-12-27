@@ -31,6 +31,7 @@ using Math=UBeholderGaitMathLibrary;
 constexpr int Walk=11;
 constexpr int Trip=15,Split=16,Drop=17,Shove=18;
 constexpr int Bend=19,Pivot=20,Strafe=21;
+constexpr double UnderSheetTravel=120.;
 // Distances along the continuous approach, in cm from the single deployment.
 // The streamed start marker is the join with the original obstacle course.
 namespace Trail
@@ -52,6 +53,11 @@ struct FWish
 };
 }
 enum class EPhase { Setup, Deploy, Run, Return, Done, Fault, Loading, UnderSheet, ToRim };
+struct FMarker
+{
+    FVector Center;
+    const TCHAR* Name;
+};
 struct FStand
 {
     int Number=0;
@@ -62,6 +68,7 @@ struct FStand
     TWeakObjectPtr<AActor> RoadFinish,Gate,Canopy;
     Trail::EPart Part=Trail::EPart::Speed;
     TArray<Trail::FWish> Wishes;
+    TArray<FMarker> Markers;
     int Wish=0,Retries=0;
     double RetryAt=0.;
     double GateTime=0.,RoadEdge=0.;
@@ -83,7 +90,8 @@ struct FStand
     bool BuildTrail();
     bool StartWish();
     bool ContinueTrail(float Dt);
-    void DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const;
+    void BuildMarkers();
+    void DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const;
     bool Update(APlayerController* PC,float Dt);
     void FollowBody(APlayerController* PC,double Dt);
     void Close(APlayerController* PC);
@@ -379,6 +387,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     }
     if (Number==10) Body->Tags.Add("BeholderRollStand");
     if (Number==Walk) Body->Tags.Add("BeholderWalkStand");
+    else if (Number!=10) BuildMarkers();
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 || Number==Walk ? 4 : 0);
     PC->SetViewTarget(Camera.Get());
     GaitDrive::Track(Nav.Get(),Body.Get());
@@ -386,6 +395,29 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         return Math::SetGaitFacing(Body.Get(),Number==Pivot ? EBeholderFacing::TurnInPlace :
             Number==Bend ? EBeholderFacing::Travel : EBeholderFacing::Combat,Focus);
     return true;
+}
+
+void FStand::BuildMarkers()
+{
+    // Стенды с навигатором переиспользуют один TargetPoint. Сохраняем
+    // последовательность для HUD, не добавляя остановок в маршрут.
+    static const TCHAR* const Names[]={
+        TEXT("Конец прямой"),TEXT("За ступенями"),TEXT("Потолок"),TEXT("Дальний берег"),
+        TEXT("За плиткой"),TEXT("Остановка после качения"),TEXT("Трасса"),
+        TEXT("Бок блока"),TEXT("Под плитой"),TEXT("На уступе"),
+        TEXT("За местом срыва"),TEXT("За обвалом"),TEXT("На нижней площадке"),TEXT("После толчка"),
+        TEXT("После поворота"),TEXT("Разворот на месте"),TEXT("Конец бокового хода")};
+    static_assert(UE_ARRAY_COUNT(Names)==Strafe-5+1);
+    // При развороте TargetPoint задаёт только направление взгляда.
+    const FVector First=Number==Pivot ? Origin : Goal->GetActorLocation();
+    Markers.Add({First,Names[Number-5]});
+    if (Number==13)
+    {
+        Markers.Add({First-FVector(UnderSheetTravel,0,0),TEXT("Влево под плитой")});
+        Markers.Add({First,TEXT("Обратно к краю")});
+    }
+    if (Number==7 || (Number>Walk && Number<Trip))
+        Markers.Add({Origin,Number==12 || Number==13 ? TEXT("Снова наверху") : TEXT("Обратно на пол")});
 }
 
 bool FStand::Request()
@@ -470,6 +502,7 @@ bool FStand::BuildTrail()
     Road(4110.,TEXT("За обходом стены"));
     Road(11000.,TEXT("После склонов, сфер и труб"));
     Add(EPart::Road,Finish,TEXT("Финиш дороги"));
+    for (const auto& Point:Wishes) Markers.Add({Point.Goal.Center,Point.Name});
     return StartWish();
 }
 
@@ -552,7 +585,14 @@ bool FStand::Update(APlayerController* PC,float Dt)
     }
     if (Phase==EPhase::Deploy)
     {
-        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get());
+        // Конец качения зависит от отталкивания и торможения, а не от длины дорожки.
+        FVector* Finish=nullptr;
+        if (Number==10)
+        {
+            if (Markers.IsEmpty()) BuildMarkers();
+            Finish=&Markers[0].Center;
+        }
+        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get(),Finish);
         if (State<=0) return State==0;
         if (Number!=10)
         {
@@ -591,6 +631,7 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Tile->SetActorEnableCollision(false);
         Tile->SetActorLocation(Tile->GetActorLocation()-FVector(0,0,220));
         Dropped=true;
+        Body->Tags.AddUnique("StandDisturbed");
     }
     if (Number==Walk) return ContinueTrail(Dt);
     if (Number==13)
@@ -617,7 +658,10 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Goal->Tags.Remove("BeholderEdge");
         Goal->Tags.AddUnique("BeholderSurface");
         FVector At=Goal->GetActorLocation();
-        At.X=Origin.X-(Phase==EPhase::UnderSheet ? 120. : 0.);
+        ++Wish;
+        At.X=Origin.X-(Phase==EPhase::UnderSheet ? UnderSheetTravel : 0.);
+        Markers[Wish].Center=At;
+        if (Phase==EPhase::UnderSheet) Markers[Wish+1].Center.Z=At.Z;
         return Goal->SetActorLocation(At) && Request();
     }
     if ((Number==7 || (Number>Walk && Number<Trip)) && Phase!=EPhase::Return)
@@ -628,6 +672,7 @@ bool FStand::Update(APlayerController* PC,float Dt)
             Goal->Tags.AddUnique("BeholderEdge");
         }
         Phase=EPhase::Return;
+        ++Wish;
         Goal->SetActorLocationAndRotation(Origin,FQuat::Identity);
         return Request();
     }
@@ -804,22 +849,23 @@ void Tick(UWorld* W,float Dt)
     }));
 }
 
-void FStand::DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const
+void FStand::DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const
 {
     // OnHUDPostRender передаёт DebugCanvas. Проецируем и рисуем через
     // игровой HUD, чтобы указатели оставались видны и без отладочного слоя.
-    if (!Body.IsValid() || !Wishes.IsValidIndex(Wish))
+    if (!Body.IsValid() || !Markers.IsValidIndex(Wish))
     {
         Hud.DrawText(Title,FLinearColor::White,24,24);
         return;
     }
-    const auto& Current=Wishes[Wish];
+    const auto& Current=Markers[Wish];
     const FVector Here=Body->GetActorLocation();
     const FLinearColor Passed(.18f,1.f,.46f),Active(1.f,.78f,.06f),Blocked(1.f,.15f,.1f);
-    const auto Color=Phase==EPhase::Fault ? Blocked : Phase==EPhase::Done ? Passed : Active;
+    const auto Color=Phase==EPhase::Fault ? Blocked : Body->ActorHasTag("StandCaught") ?
+        FLinearColor(1.f,.43f,.08f) : Phase==EPhase::Done ? Passed : Active;
     const auto Retry=Retries ? FString::Printf(TEXT("   |   Повтор %d/3"),Retries) : FString();
     const auto Label=FString::Printf(TEXT("Желание %d/%d   |   %s   |   %.2f м до точки%s"),
-        Wish+1,Wishes.Num(),Current.Name,FVector::Distance(Here,Current.Goal.Center)/100.,*Retry);
+        Wish+1,Markers.Num(),Current.Name,FVector::Distance(Here,Current.Center)/100.,*Retry);
     const FLinearColor Panel(.008f,.016f,.032f,.88f);
     auto* Small=GEngine->GetSmallFont();
     auto* Medium=GEngine->GetMediumFont();
@@ -830,8 +876,8 @@ void FStand::DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) con
     Hud.DrawRect(Panel,12,12,Span+24,68);
     Hud.DrawText(Title,{.73f,.83f,.95f},24,18,Small,Span/FMath::Max(Span,TitleWidth));
     Hud.DrawText(Label,Color,24,39,Medium,1.1f*Span/FMath::Max(Span,Width));
-    const float Pitch=(Span+2.f)/Wishes.Num();
-    for (int I=0;I<Wishes.Num();++I)
+    const float Pitch=(Span+2.f)/Markers.Num();
+    for (int I=0;I<Markers.Num();++I)
         Hud.DrawRect(I==Wish ? Color : I<Wish ? Passed : FLinearColor(.16f,.23f,.3f),
             24+Pitch*I,68,FMath::Max(1.f,Pitch-2.f),4);
 
@@ -840,8 +886,8 @@ void FStand::DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) con
     TArray<FVector2D,TInlineAllocator<8>> Drawn;
     auto Marker=[&](int I)
     {
-        if (!Wishes.IsValidIndex(I) || FVector::DistSquared(Here,Wishes[I].Goal.Center)>FMath::Square(2500.)) return;
-        const FVector P=Hud.Project(Wishes[I].Goal.Center);
+        if (!Markers.IsValidIndex(I) || FVector::DistSquared(Here,Markers[I].Center)>FMath::Square(2500.)) return;
+        const FVector P=Hud.Project(Markers[I].Center);
         if (P.Z<=0. || P.X<20. || P.X>Canvas.SizeX-20. || P.Y<100. || P.Y>Canvas.SizeY-150.) return;
         const FVector2D At(P.X,FMath::Max(100.,P.Y-56.));
         if (Drawn.ContainsByPredicate([&](FVector2D Other){return (At-Other).SizeSquared()<36.*36.;})) return;
@@ -859,7 +905,7 @@ void FStand::DrawTrail(AHUD& Hud,const UCanvas& Canvas,const FString& Title) con
         Hud.DrawText(NumberText,FLinearColor::Black,At.X-.5*Width,At.Y-.5*Height,Small);
     };
     Marker(Wish);
-    for (int D=1;D<Wishes.Num();++D)
+    for (int D=1;D<Markers.Num();++D)
     {
         Marker(Wish+D);
         Marker(Wish-D);
@@ -905,8 +951,9 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
             Shortcut,S->Phase==EPhase::Deploy ? TEXT("30 м · Разгон и повороты лапами") : State,S->FPS) :
         FString::Printf(TEXT("%s   %s   |   %s   |   %d контактов   |   %.0f FPS"),
             Shortcut,Names[S->Number-5],State,S->Contacts,S->FPS);
-    if (S->Number==Walk) return S->DrawTrail(*Hud,*Canvas,Title);
-    Canvas->K2_DrawText(GEngine->GetMediumFont(),Title,{24,24},{1.1,1.1},FLinearColor::White);
-    Canvas->K2_DrawText(GEngine->GetSmallFont(),TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),{24,52});
+    S->DrawWishes(*Hud,*Canvas,Title);
+    if (S->Number!=Walk)
+        Hud->DrawText(TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),
+            FLinearColor::White,24,82,GEngine->GetSmallFont());
 }
 }

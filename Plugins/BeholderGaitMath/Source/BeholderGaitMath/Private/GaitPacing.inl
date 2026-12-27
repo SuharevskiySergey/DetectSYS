@@ -230,8 +230,12 @@ bool FPlan::TimeStride(double Limit)
             Route[J].Seconds=2.*((Center(Route[J])-State.Center)|Axis)/Sum;
             if (Route[J].Seconds<.0002) break;
             RatesOfBody[J]={Axis*V,FVector::ZeroVector};
-            if (!Integrate(J,State,F)) break;
+            State.Velocity=Axis*V;
+            State.Center=Center(Route[J]);
         }
+        if (J<=EndIndex) continue;
+        State=Dynamics;
+        for (J=Cursor+1;J<=EndIndex;++J) if (!Integrate(J,State,F)) break;
         if (J<=EndIndex) continue;
         TimedThrough=EndIndex;
         TimedForceRate=Rate;
@@ -333,23 +337,54 @@ void FPlan::JoinStride()
 // того же интегратора, затем проверяем оба новых интервала. При отказе
 // сохраняются исходная пара поз и неиспользованное время.
 bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState& State,
-    GaitDynamics::FForces& First,GaitDynamics::FForces& Last) const
+    GaitDynamics::FForces& First,GaitDynamics::FForces& Last,const FForceSpan* Span) const
 {
     using namespace GaitDynamics;
     const auto& A=Route[J-1];
     const auto& B=Route[J];
     if (Seconds<.0002 || B.Seconds-Seconds<.0002 || A.Count()!=B.Count() ||
         A.Falling || B.Falling || A.Arrest || B.Arrest || A.Missing!=B.Missing ||
-        A.PushFeet || B.PushFeet || A.RimPivot || B.RimPivot ||
+        (!Span && (A.PushFeet!=B.PushFeet || A.RimPivot!=B.RimPivot)) ||
         (A.Swing>=0 && B.Swing>=0 && (A.Swing!=B.Swing || A.Partner!=B.Partner))) return false;
 
     FState Cut=State;
     const auto Prior=Last;
-    if (!Integrate(J,Cut,Last,&First)) return false;
+    if (Span)
+    {
+        First=Span->Mid;
+        Last=Span->End;
+    }
+    else if (!Integrate(J,Cut,Last,&First)) return false;
     Cut=State;
-    const double Half=B.Seconds*.5;
+    const double Half=(Span ? Span->Duration : B.Seconds)*.5;
+    const double Time=Span ? (Span->Duration-B.Seconds)+Seconds : Seconds;
     const double U=Seconds/B.Seconds;
-    if (!ReachLoads.IsEmpty())
+    const bool Swing=A.Swing>=0 || B.Swing>=0;
+    FHands Moving;
+    FVector HandPoint[8];
+    if (Last.Hands.Coupled && (Swing || ReachLoads.IsEmpty()))
+    {
+        Moving.Coupled=true;
+        for (int K=0;K<8;++K)
+        {
+            FVector V=Span ? Span->Entry.Hands.Velocity[K] : Prior.Hands.Velocity[K];
+            FVector X=Span ? Span->Wrist[K] : HandAt(A,K);
+            auto AdvanceHand=[&](FVector F,double T)
+            {
+                const auto DV=F*(100.*T/HeadMass);
+                X+=(V+.5*DV)*T;
+                V+=DV;
+            };
+            AdvanceHand(First.Hands.Inertial[K],FMath::Min(Time,Half));
+            if (Time>Half) AdvanceHand(Last.Hands.Inertial[K],Time-Half);
+            HandPoint[K]=X;
+            Moving.Velocity[K]=V;
+            if (MovingDeck && K<4 && A.Loaded(K) && B.Loaded(K))
+                Moving.Velocity[K]=DeckMotion.Velocity[K];
+        }
+    }
+    if (Span) Cut=Span->At(Time);
+    else if (!ReachLoads.IsEmpty() && !Swing)
         Cut.AdvanceRamp(First.Total,{FMath::Lerp(First.Total.Force,Last.Total.Force,U)},Seconds);
     else
     {
@@ -372,6 +407,10 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
             A.Foot(K).Angles==B.Foot(K).Angles && A.Foot(K).Rotation==B.Foot(K).Rotation &&
             A.Foot(K).Head()==B.Foot(K).Head() && A.Loaded(K)==B.Loaded(K);
     if (!Stationary) Orient(Pose,Cut.Orientation,Cut.Center);
+    if (Moving.Coupled)
+        for (int K=0;K<8;++K)
+            if (Pose.FreeSeat(FSample::Slot(K)) && B.FreeSeat(FSample::Slot(K)))
+                Moving.Velocity[K]=Cut.Velocity+(Cut.Omega^(HandAt(Pose,K)-Cut.Center));
     for (int K=0;!Stationary && K<A.Count();++K)
     {
         const int I=FSample::Slot(K);
@@ -388,7 +427,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
             Foot.Tripod=false;
             Foot.Rotation=FQuat::Slerp(From.Rotation,To.Rotation,U);
             Foot.Angles=GaitClaws::FreeAngles(FMath::Lerp(From.Angles,To.Angles,U));
-            Foot.Point+=FMath::Lerp(From.Head(),To.Head(),U)-From.Head();
+            Foot.Point+=(Moving.Coupled ? HandPoint[K] : FMath::Lerp(From.Head(),To.Head(),U))-From.Head();
         }
         else if (A.FreeSeat(I) && B.FreeSeat(I))
         {
@@ -396,7 +435,11 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
             Foot.Rotation=Frame.GetRotation()*Pose.Last[I];
             continue;
         }
-        else if (!A.Loaded(K) || !B.Loaded(K) || !From.SameSupport(To)) return false;
+        else if (!A.Loaded(K) || !B.Loaded(K) || !From.SameSupport(To))
+        {
+            if (Span) UE_LOG(LogTemp,Verbose,TEXT("Span support %d %d %d"),I,A.Loaded(K),B.Loaded(K));
+            return false;
+        }
 
         // Компенсация поворота гнезда: опорная кисть остаётся в мире,
         // переносимая движется в той же фазе, что и корпус. У последней
@@ -407,18 +450,73 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         Points[40]=Frame.InverseTransformPosition(Foot.Head());
         Points[39]=Points[40]-Pose.Last[I].GetAxisZ()*Length;
         const FVector Fix=Points[39]-FMath::Lerp(P[39],Q[39],U);
+        bool Tight=false;
         for (int L=1;L<=40;++L)
         {
             if (L<39) Points[L]=FMath::Lerp(P[L],Q[L],U)+Fix*Smooth(double(L-1)/38.);
-            if ((Points[L]-Points[L-1]).Size()>Limits[I]) return false;
+            Tight|=(Points[L]-Points[L-1]).Size()>Limits[I];
         }
+        if (Tight && (!Span || !FitBow(Points,Points,Limits[I]))) return false;
     }
     FSweepBatch Batch;
-    if (!Clear(A,Pose,Batch,true) || !Clear(Pose,B,Batch,true)) return false;
+    if (!Clear(A,Pose,Batch,true) || !Clear(Pose,B,Batch,true))
+    {
+        if (Span) UE_LOG(LogTemp,Verbose,TEXT("Span geometry %d %s"),Batch.Slot,Batch.Obstruction ? Batch.Obstruction : TEXT("?"));
+        return false;
+    }
+    if (Span)
+    {
+        // Плотный вывод двух уже принятых полушагов. На разрезе
+        // ограничиваем именно мировой вектор привода, включая отдачу.
+        const auto& L=Span->Ramp || Time<Half ? Span->Entry : Span->Mid;
+        const auto& R=Span->Ramp || Time>=Half ? Span->End : Span->Mid;
+        const double T=Span->Ramp ? Time/Span->Duration : Time<Half ? Time/Half : (Time-Half)/Half;
+        auto Blend=[&](FVector X,FVector Y){return FMath::Lerp(X,Y,T);};
+        FForces Out;
+        Out.Hands=Span->Ramp ? TranslatingHands(Pose,Cut.Velocity,FVector::ZeroVector) : Moving;
+        Out.Total.Force=Blend(L.Total.Force,R.Total.Force);
+        Out.Total.Torque=Blend(L.Total.Torque,R.Total.Torque);
+        Out.Field.Supply(Blend(L.Field.Applied.Force,R.Field.Applied.Force),
+            Blend(L.Field.Applied.Torque,R.Field.Applied.Torque),FieldLimit);
+        for (int K=0;K<8;++K)
+        {
+            Out.Feet[K]=Blend(L.Feet[K],R.Feet[K]);
+            Out.Hands.Inertial[K]=Blend(L.Hands.Inertial[K],R.Hands.Inertial[K]);
+            Out.Hands.Seat[K]=Blend(L.Hands.Seat[K],R.Hands.Seat[K]);
+            if (K<Pose.Count() && Pose.Loaded(K))
+            {
+                if (Out.Feet[K].Size()>MaterialLoad(*this,Pose.Foot(K))) return false;
+            }
+            else if (!Out.Feet[K].IsNearlyZero(1.e-8)) return false;
+            if (!Out.Drive(K).Equals(Blend(L.Drive(K),R.Drive(K)),1.e-6)) return false;
+        }
+        if (!LimitEffort(Pose,Prior,Out,Seconds))
+        {
+            // На промежуточной позе из-за изгиба предел может быть ниже,
+            // чем в обоих узлах. Менять только внутренний распор захватов:
+            // сохранить их суммарные силу и момент и проверить выход.
+            if (!OnFeet() || Pose.PushFeet || Pose.RimPivot) return false;
+            FWrench Request;
+            for (int K=0;K<Pose.Count();++K)
+                if (Pose.Loaded(K))
+                    Request.Add(((Roots[FSample::Slot(K)]*Pose.Body).GetLocation()-Cut.Center)*.01,Out.Feet[K]);
+            FForces Fit;
+            if (!Resolve(Pose,&A,Request,Fit,0,&Out,&Out.Hands)) return false;
+            for (int K=0;K<8;++K) Out.Feet[K]=Fit.Feet[K];
+            if (!LimitEffort(Pose,Prior,Out,Seconds)) return false;
+        }
+        auto Future=R;
+        if (!LimitEffort(B,Out,Future,(Span->Ramp || Time>=Half ? Span->Duration : Half)-Time)) return false;
+        State=Cut;
+        Last=Out;
+        return true;
+    }
     auto AtCut=State;
     FForces Aim;
+    Aim.Hands=Moving;
     Aim.Total.Force=FMath::Lerp(Prior.Total.Force,Last.Total.Force,U);
     const auto Goal=Last;
+    if (Goal.Hands.Coupled) Pose.TailHands=MakeShared<FHands>(Goal.Hands);
     auto Split=[&](double Fraction)
     {
         for (int K=0;K<8;++K)
@@ -432,7 +530,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         // В начале нового цикла сначала погасить остаток ускорения
         // предыдущего. На смену диагонали в этом кадре остаётся меньшая
         // доля dF/dt. Остаток передачи до отрыва проверяем ниже целиком.
-        if (StrideSpeed<=0. || !OnFeet() || A.Swing>=0 || B.Swing>=0 || B.Unload<0 ||
+        if (!OnFeet() || A.Swing>=0 || B.Swing>=0 ||
             (!Split(.85*U) && !Split(.5*U) && !Split(0.))) return false;
     }
     auto EndState=AtCut;

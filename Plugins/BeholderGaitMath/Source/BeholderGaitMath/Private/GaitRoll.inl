@@ -462,9 +462,11 @@ bool FPlan::BuildRoll()
         FAnchor A;
         const auto Local=(BaseFrame.GetRotation().Inverse()*P.Site.Rotation).GetNormalized();
         const auto Rest=Frame.GetRotation()*Stowed.Last[I];
-        A.Rotation=Outbound ? FQuat::Slerp(P.Site.Rotation,Rest,Turn) :
-            Frame.GetRotation()*FQuat::Slerp(Local,Stowed.Last[I],Turn);
-        const FVector Lifted=Outbound ? Frame.InverseTransformPosition(Raised) : BaseFrame.InverseTransformPosition(Raised);
+        const double Follow=Outbound ? 0. : Smooth(T/.20);
+        A.Rotation=FQuat::Slerp(FQuat::Slerp(P.Site.Rotation,Rest,Turn),
+            Frame.GetRotation()*FQuat::Slerp(Local,Stowed.Last[I],Turn),Follow);
+        const FVector Lifted=FMath::Lerp(Frame.InverseTransformPosition(Raised),
+            BaseFrame.InverseTransformPosition(Raised),Follow);
         // At the low front socket, align only once the shaft is short;
         // slewing a long arm towards the socket would plough into the lane.
         const double Align=LowSocket ? Smooth((T-.45)/.43) : Turn;
@@ -543,7 +545,7 @@ bool FPlan::BuildRoll()
             return false;
         }
     }
-    return true;
+    return RollClock(*this,Base);
 }
 
 bool FPlan::RollContact(const FSample& S) const

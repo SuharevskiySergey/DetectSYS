@@ -19,7 +19,7 @@ bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector 
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);
 void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
-int32 DeployStand(AActor* Controller,AActor* Body);
+int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr);
 // Одно желание с обязательной опорой. Preview не является запасной целью.
 bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,
     int Index,const FBeholderMotionGoal* Preview);
@@ -29,6 +29,7 @@ void ForgetStand(AActor* Body);
 bool OwnsMotion(AActor* Body);
 bool AwaitingFirstStance(AActor* Body);
 bool IsTelekinesisSuppressed(AActor* Body);
+double ActiveForceRate();
 void TickMotions(UWorld* World,double Seconds);
 bool GazeDirection(AActor* Body,FVector Origin,FVector& Direction);
 bool CanRedirectEye(AActor* Body);

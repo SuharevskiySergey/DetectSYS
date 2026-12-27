@@ -30,7 +30,9 @@ bool RequestSurfaceMotion(AActor* Body,AActor* Nav,AActor* Marker,const FBeholde
     if (Preview) Order->Preview=*Preview;
     // Определять принимающую грань по месту назначения. Ось Z корпуса
     // может быть направлена и вдоль стены, и от потолка.
-    const FVector Delta=Goal.Center-Source->Dynamics.Center;
+    // При повторном поиске из-под перекрытия перепад высоты корпуса
+    // не является ступенью на опорной поверхности.
+    const FVector Delta=Goal.Center-Source->Dynamics.Center-Source->Route[Source->Cursor].Up()*Source->Route[Source->Cursor].Drop;
     if (Delta.Size()<=600. && (FMath::Abs(Delta.Z)>=32. || Source->Route[Source->Cursor].Up().Z<.99))
         Order->Normal=Source->TerminalFace(Goal.Center);
 
@@ -64,6 +66,10 @@ bool RequestSurfaceMotion(AActor* Body,AActor* Nav,AActor* Marker,const FBeholde
     State.Order=Order;
     UE_LOG(LogTemp,Display,TEXT("Wish %d to %s normal %s forecast %d"),Index+1,*Goal.Center.ToString(),
         *Order->Normal.ToString(),Joined);
+    // Если прогноз не состыковался, принять следующую команду ещё
+    // в кадре прихода. Следующий тик уже должен расходовать время движения.
+    if (!Joined && Motion::InMotion(*Source) && Math::AdvanceSurfaceGait(Nav,Body,Marker)<0)
+        return Motion::Recover(Body,*Source);
     return true;
 }
 

@@ -5,8 +5,12 @@
 namespace GaitDynamics
 {
 // Координаты сцены и скорость — см и см/с. Плечи, силы, моменты и импульсы — СИ.
-constexpr double Mass=500.,Radius=.5,Inertia=.4*Mass*Radius*Radius;
-constexpr double Weight=Mass*9.8,FieldLimit=1.2*Weight,LegLimit=4910.;
+constexpr double BodyMass=500.,Radius=.5,Inertia=.4*BodyMass*Radius*Radius;
+// Приведённое уравнение для центра шара: M*a = ΣFвнеш − M*g − Σm*(aкисти−a).
+// При расчёте тел по отдельности (InertialRig) используем только BodyMass.
+constexpr double HeadMass=10.,Mass=BodyMass+8.*HeadMass;
+constexpr double Gravity=9.8,Weight=Mass*Gravity,FieldLimit=1.2*Weight,LegLimit=4910.;
+constexpr double HeadWeight=HeadMass*Gravity;
 
 struct FWrench
 {
@@ -118,16 +122,44 @@ struct FSupport
     FQuat Socket=FQuat::Identity;
     TConstArrayView<FVector> Points;
     double Length=0.,Material=0.,Health=1.,Share=0.;
+    FVector OwnLoad=FVector::ZeroVector;
     double Limit(FVector Force) const
     {
-        return FMath::Min(Material,Health*Capacity(Points,Length,Socket.UnrotateVector(Force)));
+        const auto Drive=Force-OwnLoad;
+        const auto Cap=Health*Capacity(Points,Length,Socket.UnrotateVector(Drive));
+        if (OwnLoad.IsZero()) return FMath::Min(Material,Cap);
+        // Знак перегрузки определяется отдельно по материалу и по гнезду.
+        // При масштабировании реакции направление тяги проверяется заново.
+        return FMath::Min(Material,FMath::Max(0.,Force.Size()+Cap-Drive.Size()));
+    }
+
+    // При уменьшении реакции меняется направление F−m(a−g), поэтому
+    // предел, найденный до масштабирования, может оказаться недостижим.
+    FVector Constrain(FVector Force,double& Bound) const
+    {
+        Bound=Limit(Force);
+        auto Result=Force.GetClampedToMaxSize(Bound);
+        if (OwnLoad.IsZero() || Result==Force || Result.Size()<=Limit(Result)+1.e-8) return Result;
+        double Low=0.,High=Bound;
+        const auto Axis=Force.GetSafeNormal();
+        for (int Pass=0;Pass<32;++Pass)
+        {
+            const double Trial=.5*(Low+High);
+            if (Trial<=Limit(Axis*Trial)) Low=Trial;
+            else High=Trial;
+        }
+        Bound=Low;
+        return Axis*Low;
     }
 
     // Производная перегрузки |F| - Limit(F) при фиксированной форме
     // цепи. Поворот силы к наиболее удалённой точке уменьшает плечо.
     FVector OverloadGradient(FVector Force) const
     {
+        const auto Reaction=Force;
+        Force-=OwnLoad;
         const double Size=Force.Size();
+        if (Size<1.e-12) return Reaction.GetSafeNormal();
         const FVector Axis=Force/Size;
         const FVector Local=Socket.UnrotateVector(Axis);
         FVector Farthest=FVector::ZeroVector;
@@ -143,17 +175,58 @@ struct FSupport
             Along=Depth;
         }
         const double Reach=FMath::Sqrt(MaxSq);
-        if (Reach<1.e-9 || Material<=Health*LegLimit*(1.-Reach/Length)) return Axis;
+        if (Reaction.Size()-Material>=Size-Health*LegLimit*(1.-Reach/Length)) return Reaction.GetSafeNormal();
+        if (Reach<1.e-9) return Axis;
         return Axis-Socket.RotateVector(Farthest)*(Health*LegLimit*Along/(Reach*Size*Length));
+    }
+};
+
+// Индексы контактов K (нижняя четвёрка, затем верхняя), не номера гнёзд.
+struct FHands
+{
+    FVector Velocity[8],Inertial[8]; // см/с, m*a в Н (без веса)
+    FVector Seat[8]; // реакция механической посадки на корпус, не активная тяга
+    FVector Passive[8]; // средняя сила троса за подшаг
+    FVector Contact[8]; // удар свободной кисти о поверхность
+    double Tension[8]{}; // Н·с
+    bool Coupled=false;
+    FHands()
+    {
+        for (int K=0;K<8;++K) Velocity[K]=Inertial[K]=Seat[K]=Passive[K]=Contact[K]=FVector::ZeroVector;
     }
 };
 
 struct FForces
 {
+    struct FImpact
+    {
+        TWeakObjectPtr<UPrimitiveComponent> Component;
+        FVector Point,Force;
+    };
+    TArray<FImpact> Impacts;
     FWrench Total,Contact;
     FField Field;
     FVector Feet[8]{};
     double Limits[8]{};
+    FHands Hands;
+    // Feet — полная внешняя реакция, включая вес самой опорной кисти.
+    FVector Drive(int K) const
+    {
+        return Feet[K]+Hands.Contact[K]-FVector::UpVector*HeadWeight-Hands.Inertial[K]-Hands.Seat[K]-Hands.Passive[K];
+    }
+    void LoseGrip(int K,FVector Arm,FVector HandArm)
+    {
+        if (Hands.Coupled)
+        {
+            // Исчезновение опоры меняет ускорение кисти, а не тягу
+            // привода. Компенсирующий момент появляется сразу.
+            Total.Torque+=(HandArm-Arm)^Drive(K);
+            Hands.Inertial[K]-=Feet[K];
+        }
+        else Total.Add(Arm,-Feet[K]);
+        Feet[K]=FVector::ZeroVector;
+        Limits[K]=0.;
+    }
     FForces() { for (auto& F:Feet) F=FVector::ZeroVector; }
 };
 
@@ -301,8 +374,7 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
                 const auto& Leg=Legs[K];
                 if (!Leg.Share) continue;
                 const FVector F=ShareForce(K,Target,Twist);
-                Out.Limits[K]=Leg.Limit(F);
-                Out.Feet[K]=F.GetClampedToMaxSize(Out.Limits[K]);
+                Out.Feet[K]=Leg.Constrain(F,Out.Limits[K]);
                 Out.Total.Add(Leg.Arm,Out.Feet[K]);
             }
         }
@@ -326,8 +398,7 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
             const auto& Leg=Legs[K];
             if (!Leg.Share) continue;
             const auto Next=Out.Feet[K]+ShareForce(K,F,Twist);
-            Out.Limits[K]=Leg.Limit(Next);
-            Out.Feet[K]=Next.GetClampedToMaxSize(Out.Limits[K]);
+            Out.Feet[K]=Leg.Constrain(Next,Out.Limits[K]);
             Out.Total.Add(Leg.Arm,Out.Feet[K]);
         }
         if (Supply()) return true;

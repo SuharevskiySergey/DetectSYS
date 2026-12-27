@@ -90,9 +90,11 @@ bool FPlan::LocalStep(FVector Travel,double Span)
         Uneven|=Site.Contoured || Site.Normal.Z<.99999 || (Site.Point-Ray).Size2D()>1. ||
             FMath::Abs(Site.Point.Z-Goals[0].Point.Z)>.1;
     }
-    Uneven|=Span<105.;
+    // При подходе к низкому проходу узкая стойка нужна и на следующем
+    // шаге. Не запускать по одному лишь размаху возврат к широкой.
+    Uneven|=Span<105. && !LowPass();
     End=Start.Body;
-    End.AddToTranslation(Travel+Up*(Directed ? Floor-Start.Feet[0].Point.Z : Floor+105.-C.Z));
+    End.AddToTranslation(Travel+Up*(Directed ? Floor-Start.Feet[0].Point.Z : Floor+105.-Start.Drop-C.Z));
     if (Host->GetWorld()->SweepTestByChannel(C,(Shell*End).GetLocation(),FQuat::Identity,
         ECC_Visibility,FCollisionShape::MakeSphere(Radius+.5),ContactQuery)) return false;
     CrossHeight=9.;
@@ -111,7 +113,7 @@ bool FPlan::Reposition()
         !Waypoints.IsEmpty() || !Target.IsValid() || !Owner.IsValid() || !Traffic || !Traffic->Moving.IsEmpty() ||
         Target->ActorHasTag("BeholderSurface") || Target->ActorHasTag("BeholderAutoSurface")) return false;
     const auto& S=Route[0];
-    if (S.Swing>=0 || S.Missing || S.Drop || !S.Upper.IsEmpty() || S.Body.GetRotation().GetAxisZ().Z<.99999)
+    if (S.Swing>=0 || S.Missing || (S.Drop && !OnFeet()) || !S.Upper.IsEmpty() || S.Body.GetRotation().GetAxisZ().Z<.99999)
         return false;
     for (const auto& A:S.Feet) if (!A.Tripod || A.Grip>0. || !Current(A)) return false;
     const FVector Delta=Intent.GetLocation()-Center(S);
@@ -130,8 +132,9 @@ bool FPlan::Reposition()
         const FVector Travel=(Forward*FMath::Min(Range,Option.Length)+Side*Option.Sideways).GetClampedToMaxSize(Limit);
         if ((Delta-Travel).Size2D()>=Delta.Size2D()-.5) continue;
         auto Next=Continuation(S);
+        Next->DesiredDrop=DesiredDrop;
         Next->SearchPass=I+1;
-        if (!Next->LocalStep(Travel,Option.Span)) continue;
+        if (!Next->LocalStep(Travel,LowPass() && OnFeet() ? FMath::Min(Option.Span,82.) : Option.Span)) continue;
         Next->Serial=Serial;
         Next->Running=Running;
         Next->LastTime=LastTime;

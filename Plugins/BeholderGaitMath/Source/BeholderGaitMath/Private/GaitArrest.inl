@@ -1,13 +1,16 @@
+static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Limit);
+
 // Short, unsupported transients on open ground. Do not ask the static
 // three-point solver to hold a body that is rotating about its last edge.
 namespace Arrest
 {
 // Warp from the measured pose, never from yesterday's planned touchdown.
 // The first link stays in socket space and the last in the eye's frame.
-static bool Fit(const FPlan& P,const FSample& A,FSample& B)
+static bool Fit(const FPlan& P,const FSample& A,FSample& B,bool Redistribute=false)
 {
     for (int K=0;K<(P.Directed ? B.Count() : 4);++K)
     {
+        if (B.InterceptMask&(1<<K)) continue; // отдельная дуга перехвата
         const int I=FSample::Slot(K);
         const auto Old=P.Roots[I]*A.Body,Frame=P.Roots[I]*B.Body;
         const auto& Seed=A.Points[I];
@@ -23,13 +26,15 @@ static bool Fit(const FPlan& P,const FSample& A,FSample& B)
         double Arc[40]={};
         for (int J=2;J<40;++J) Arc[J]=Arc[J-1]+(Seed[J]-Seed[J-1]).Size();
         if (Arc[39]<.01) return false;
+        bool Tight=false;
         for (int J=2;J<=40;++J)
         {
             const FVector Point=End+Turn.RotateVector(Old.TransformPosition(Seed[J])-Start);
             const double U=Arc[FMath::Min(J,39)]/Arc[39];
             Chain[J]=FMath::Lerp(Seed[J],Frame.InverseTransformPosition(Point),U*U*(3.-2.*U));
-            if ((Chain[J]-Chain[J-1]).Size()>P.Limits[I]) return false;
+            Tight|=(Chain[J]-Chain[J-1]).Size()>P.Limits[I];
         }
+        if (Tight && (!Redistribute || !FitBow(Chain,Seed,P.Limits[I]))) return false;
         B.Last[I]=(Frame.GetRotation().Inverse()*B.Foot(K).Rotation).GetNormalized();
     }
     return true;
@@ -102,6 +107,7 @@ bool FPlan::CatchMotion(FVector Push)
         else if (Second<0) Second=K;
     }
     if (Impact ? (Lost || A.Swing<0) : !Lost) return false;
+    if (CatchBank(Push)) return true;
     const bool Flight=Fixed.IsEmpty();
     // The rest of the floor can disappear during a two-foot catch.
     // Continue from the measured state, never the old landing prediction.
@@ -109,7 +115,7 @@ bool FPlan::CatchMotion(FVector Push)
     auto Plan=Continuation(A);
     auto& P=*Plan;
     P.Dynamics.Velocity=V;
-    P.Impulse+=Push*(GaitDynamics::Mass*.01);
+    P.Impulse+=Push*(GaitDynamics::BodyMass*.01);
     P.Serial=Serial;
     P.Running=P.Spatial=true;
     P.Pace=Pace;

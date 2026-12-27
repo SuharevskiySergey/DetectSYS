@@ -63,8 +63,7 @@ static bool Rim(Edge::FPlanner& Rig,const FSample& S,FVector At)
     return true;
 }
 
-static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForces& Old,
-    FVector PivotPoint,double Dt)
+static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForces& Old,double Dt)
 {
     const auto& Status=Conditions.FindChecked(P.Host);
     const int Count=Holds(S);
@@ -72,16 +71,48 @@ static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForce
     const double Rate=LegForceRate.GetValueOnGameThread();
     const double Step=Rate*Dt;
     // Учесть оставшийся импульс при снятии избытка силы/момента.
-    // До перехвата не препятствовать касательной составляющей движения.
-    const FVector R=(PivotPoint-A.Center).GetSafeNormal();
+    // Гасим также касательную скорость: иначе лапы упрутся в торец.
     const FVector V=A.Velocity*.01;
     const auto Excess=Old.Total.Force-Old.Field.Applied.Force-Up*Weight;
     const auto Torque=Old.Total.Torque-Old.Field.Applied.Torque;
     const auto Brake=Excess*(Excess.Size()/(2.*Mass*Rate*Count*.85));
     const auto Spin=Torque*(Torque.Size()/(2.*Inertia*Rate*Count*.28));
-    const auto Target=-Excess-((Count<=2 ? R*(V|R) : V)+Brake)*(Mass*8.);
+    const auto Target=-Excess-(V+Brake)*(Mass*8.);
     const auto Counter=-Torque-(A.Omega+Spin)*(Inertia*11.);
     FForces Result;
+    FVector Axis=FVector::ZeroVector,Along=Axis;
+    double SideChange=0.;
+    if (Count==2 && Status.Suppressed)
+    {
+        // На паре опор нельзя независимо задать горизонтальную силу и
+        // момент вокруг линии гнёзд. Стабилизация как у перевёрнутого
+        // маятника: сначала подвести гнёзда под шар, затем гасить ход.
+        FVector R[2];
+        int N=0;
+        for (int K=0;K<S.Count();++K)
+            if (S.Loaded(K))
+            {
+                R[N++]=((P.Roots[FSample::Slot(K)]*S.Body).GetLocation()-A.Center)*.01;
+            }
+        Axis=(R[1]-R[0]).GetSafeNormal();
+        const auto Middle=(R[0]+R[1])*.5;
+        if (Middle.Z<-.32 && FMath::Abs(Axis.Z)<.1)
+        {
+            Along=(Axis^Up).GetSafeNormal();
+            double Side=0.;
+            for (int K=0;K<S.Count();++K) if (S.Loaded(K)) Side+=Old.Drive(K)|Along;
+            // В равновесии проекция центра масс включает также вынесенные
+            // кисти. Их фактическую пару снимаем из уравнения вращения.
+            const double Moment=(Torque|Axis)-Middle.Z*Side;
+            double Bias=0.;
+            for (int K=0;K<8;++K)
+                if (K>=S.Count() || !S.Loaded(K))
+                    Bias+=((P.HandAt(S,K)-A.Center)|Along)*(.01*HeadWeight);
+            const double Theta=(Bias-(Middle|Along)*(Weight-2.*HeadWeight))/(Weight*(-Middle.Z));
+            const double Feedback=60.*Theta+14.*(A.Omega|Axis)+6.*(V|Along);
+            SideChange=(Inertia*Feedback+Moment)/(-Middle.Z)-Side;
+        }
+    }
     for (int K=0;K<S.Count();++K)
     {
         if (!S.Loaded(K)) continue;
@@ -89,13 +120,20 @@ static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForce
         const auto Socket=P.Roots[I]*S.Body;
         const FVector Arm=(Socket.GetLocation()-A.Center)*.01;
         // Градиент ошибки результирующей по мировому вектору каждой лапы.
-        const FVector Change=(Target+(Counter^Arm)*25.)*(.3/Count);
+        FVector Change=(Target+(Counter^Arm)*25.)*(.3/Count);
+        if (!Along.IsZero())
+        {
+            // Общая составляющая управляет наклоном; разность сил
+            // нужна для торможения оставшегося вращения вокруг вертикали.
+            const double Lateral=.5*SideChange-2.*(Counter|Up)*(Arm|Axis);
+            Change=FVector::VectorPlaneProject(Change,Along).GetClampedToMaxSize(Step)+Along*Lateral;
+        }
         const auto Limit=[&](FVector F)
         {
             return FMath::Min(MaterialLoad(P,S.Foot(K)),Status.Health[I]*
                 GaitDynamics::Capacity(S.Points[I],40.*P.Limits[I],Socket.GetRotation().UnrotateVector(F)));
         };
-        const auto Was=Old.Feet[K];
+        const auto Was=Old.Drive(K)+Up*HeadWeight;
         auto F=Was+Change.GetClampedToMaxSize(Step);
         if (F.Size()>.99*Limit(F)) F=Was.GetClampedToMaxSize(FMath::Max(0.,Was.Size()-Step));
         Result.Feet[K]=F;
@@ -273,164 +311,6 @@ static bool Fit(const FPlan& P,const FSample& A,FSample& B,const Edge::FPlanner*
     return true;
 }
 
-// Уже отпущенная кисть с противоположной грани должна обойти торец
-// обратно. Втягивание по хорде прорезало бы плиту. Ведём кисть по
-// собственной дуге к гнезду, плавно снимая перенос у дальнего конца.
-static bool Retract(const FPlan& P,const FSample& A,FSample& B,int K,double U)
-{
-    const int I=FSample::Slot(K);
-    const auto& Seed=A.Points[I];
-    const auto Old=P.Roots[I]*A.Body,Now=P.Roots[I]*B.Body;
-    const auto& From=A.Foot(K);
-    const double Length=1.-Smooth((U-.2)/.8);
-    const FVector Lift=From.Normal*(10.*Smooth(U/.2));
-    auto& Chain=B.Points[I];
-    for (int L=1;L<=40;++L)
-    {
-        const double T=L*Length;
-        const int J=FMath::Min(39,FMath::FloorToInt(T));
-        const auto Q=FMath::Lerp(Seed[J],Seed[J+1],T-J);
-        const auto Fixed=Now.InverseTransformPosition(Old.TransformPosition(Q)+Lift*Smooth((T-24.)/15.));
-        Chain[L]=FMath::Lerp(Q,Fixed,Smooth((T-1.)/24.));
-        if ((Chain[L]-Chain[L-1]).Size()>P.Limits[I]) return false;
-    }
-    auto& Foot=B.Foot(K);
-    Foot=FAnchor{};
-    const auto Axis=(Chain.Last()-Chain.Last(1)).GetSafeNormal(1.e-20);
-    B.Last[I]=(FQuat::FindBetweenNormals(A.Last[I].GetAxisZ(),Axis)*A.Last[I]).GetNormalized();
-    Foot.Rotation=Now.GetRotation()*B.Last[I];
-    Foot.Point=Now.TransformPosition(Chain.Last());
-    Foot.Normal=From.Normal;
-    if (U<.2 && From.Grip>0.) { Foot.Grip=From.Grip; Foot.Offset=-From.Normal*.8; }
-    Foot.Angles=FreeAngles(From.Angles*(1.-Smooth((U-.15)/.3)));
-    return true;
-}
-
 enum class ECatch { Both, Inner, Outer, Lateral, None };
-
-static bool Swing(FPlan& P,ECatch Mode)
-{
-    auto Base=P.Route[0];
-    const int Count=Holds(Base);
-    if (!Count || !(LegForceRate.GetValueOnGameThread()>0.)) return false;
-    Begin(P);
-    P.Suspension.Reset();
-    const auto At=Pivot(Base,P.Dynamics.Center);
-    Edge::FPlanner Rig(P,true);
-    int Anchor=0;
-    while (!Base.Loaded(Anchor)) ++Anchor;
-    const bool Sheet=Rim(Rig,Base,Count>2 ? Base.Foot(Anchor).Point : At);
-    FHook Hooks[8];
-    int Catch=0;
-    FState State=P.Dynamics;
-    FForces Loads=P.Effort;
-    for (int K=0;K<Base.Count();++K)
-    {
-        if (!Base.Loaded(K))
-        {
-            Base.Missing|=1<<K;
-            if (Count<=4 && Sheet && Mode!=ECatch::None &&
-                Hooks[K].Find(Rig,Base,K,Mode!=ECatch::Outer,Mode!=ECatch::Inner,Mode==ECatch::Lateral)) Catch|=1<<K;
-            Loads.Feet[K]=FVector::ZeroVector;
-            Loads.Limits[K]=0.;
-        }
-    }
-    if (!Catch && Mode!=ECatch::None) return false;
-    Loads.Total=Loads.Field.Applied;
-    for (int K=0;K<Base.Count();++K)
-        if (Base.Loaded(K))
-            Loads.Total.Add(((P.Roots[FSample::Slot(K)]*Base.Body).GetLocation()-State.Center)*.01,Loads.Feet[K]);
-    P.Effort=Loads;
-    P.Suspension.Add(Loads);
-    FSweepBatch Batch;
-    const int Contact=Catch ? 72 : 0;
-    const int Horizon=!Catch && Count<=2 && Sheet ? 12 : 48;
-    for (int J=1;J<=Contact+Horizon;++J)
-    {
-        const double Dt=J<=Contact ? .06/Contact : 1./240.;
-        auto Next=Pull(P,P.Route.Last(),State,Loads,At,Dt);
-        // Даже на неподвижном захвате точка приложения силы движется с
-        // корпусом. Согласовать момент в конце шага с поворотом гнёзд.
-        FState End;
-        for (int Pass=0;Pass<5;++Pass)
-        {
-            End=State;
-            End.AdvanceRamp(Loads.Total,Next.Total,Dt);
-            const auto Rotation=End.Orientation*State.Orientation.Inverse();
-            auto Moment=Next.Field.Applied.Torque;
-            for (int K=0;K<Base.Count();++K)
-            {
-                const auto Arm=(P.Roots[FSample::Slot(K)]*P.Route.Last().Body).GetLocation()-State.Center;
-                Moment+=Rotation.RotateVector(Arm*.01)^Next.Feet[K];
-            }
-            if (Next.Total.Torque.Equals(Moment,1.e-9)) break;
-            Next.Total.Torque=Moment;
-        }
-        auto& S=Append(P,Base,End,Dt);
-        S.Arrest=true;
-        bool Fits=true;
-        for (int K=0;K<S.Count();++K)
-        {
-            const int I=FSample::Slot(K);
-            if (S.Loaded(K)) continue;
-            if (!(Catch&(1<<K)) && !P.Route[0].Points[I].Last().IsZero())
-            {
-                const double T=J<=Contact ? .06*J/Contact : (Catch ? .06 : 0.)+(J-Contact)/240.;
-                const auto& Start=P.Route[0];
-                const bool Around=Sheet && ((Start.Foot(K).Head()-Rig.Far)|Rig.N)<-3. &&
-                    !Start.Foot(K).Tripod && (Start.Foot(K).Normal|Rig.N)<-.9;
-                const bool Safe=Around && T<.12 ? Retract(P,Start,S,K,T/.12) :
-                    Withdraw(P,Start,S,K,FMath::Min(1.,T/(Around ? .12 : .15)));
-                if (!Safe) { Fits=false; break; }
-                continue;
-            }
-            const auto Frame=P.Roots[I]*S.Body;
-            auto& Hand=S.Foot(K);
-            Hand.Tripod=false;
-            Hand.Rotation=Frame.GetRotation()*S.Last[I];
-            Hand.Point+=Frame.TransformPosition(S.Points[I].Last())-Hand.Head();
-        }
-        const FSample Free=S;
-        auto Check=[&]()
-        {
-            for (int K=0;K<S.Count();++K)
-                if ((Catch&(1<<K)) && J<=Contact && !Hooks[K].Reach(Rig,Base,S,K,double(J)/Contact))
-                    return Batch.Block(TEXT("вылет перехвата"),FSample::Slot(K));
-            return P.Clear(P.Route[J-1],S,Batch,true);
-        };
-        if (!Fits) return false;
-        Fits=Fit(P,P.Route[J-1],S,Sheet ? &Rig : nullptr) && Check();
-        if (!Fits)
-        {
-            S=Free;
-            Fits=Arrest::Fit(P,Base,S) && Check();
-        }
-        if (!Fits && Sheet)
-        {
-            S=Free;
-            Fits=true;
-            for (int K=0;K<S.Count();++K)
-                if (S.Loaded(K) && !Rig.Shape(S,K,Base,1.)) Fits=false;
-            Fits=Fits && Check();
-        }
-        P.Suspension.Add(Next);
-        if (!Fits || !P.Integrate(J,State,Loads))
-        {
-            UE_LOG(LogTemp,Verbose,TEXT("Swing limit %d sheet %d catch %x fit %d slot %d %s pos %s speed %s spin %s"),
-                J,Sheet,Catch,Fits,Batch.Slot,Batch.Obstruction ? Batch.Obstruction : TEXT("force/length"),
-                *State.Center.ToString(),*State.Velocity.ToString(),*State.Omega.ToString());
-            if (J<=Contact) return false;
-            P.Route.Pop();
-            P.Suspension.Pop();
-            P.RatesOfBody.Pop();
-            break;
-        }
-        if (J==Contact) Base=S;
-    }
-    if (P.Route.Num()<2) return false;
-    P.TimedThrough=P.Checked=P.Route.Num()-1;
-    P.TimedForceRate=LegForceRate.GetValueOnGameThread();
-    P.End=P.Route.Last().Body;
-    return true;
-}
+#include "GaitIntercept.inl"
 }

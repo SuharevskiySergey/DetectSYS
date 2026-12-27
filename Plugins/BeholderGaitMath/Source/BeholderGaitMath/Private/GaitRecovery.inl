@@ -614,7 +614,7 @@ static bool StopOnHolds(FPlan& P,int Lost=INDEX_NONE)
 
 // При отсутствии следующего желания постепенно гасим обе скорости.
 // Конечная точка свободна и определяется доступным тормозным путём.
-static bool Recover(AActor* Body,FPlan& Source)
+static bool PlanRecovery(AActor* Body,FPlan& Source)
 {
     if (!IsValid(Body) || !Body->GetWorld() || Body->GetWorld()->bIsTearingDown ||
         !Source.Route.IsValidIndex(Source.Cursor) ||
@@ -808,6 +808,7 @@ static bool Recover(AActor* Body,FPlan& Source)
                     }
                     if (!Clear)
                     {
+                        if (Source.Effort.Hands.Coupled) return false; // прямой расчёт вместо ожидания
                         // Даже самый короткий отрезок может временно
                         // пересекаться с динамической преградой. Сохраняем
                         // импульс и владение, но не обещаем будущий захват

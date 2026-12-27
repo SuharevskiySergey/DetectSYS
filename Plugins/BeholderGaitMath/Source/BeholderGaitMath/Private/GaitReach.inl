@@ -109,7 +109,7 @@ struct FWindow
             To.Feet[Third]=Push;
             To.Feet[Near]-=Push;
         }
-        const int Count=2*FMath::Max(4,FMath::CeilToInt(Distance/8.));
+        const int Count=4*FMath::Max(2,FMath::CeilToInt(Distance/16.));
         for (int J=1;J<=Count;++J)
         {
             auto S=P.Route.Last();
@@ -161,6 +161,14 @@ struct FWindow
             S.OpenBeforeLoad=J==FMath::CeilToInt(.76*Count);
             S.MidSwing=J*2==Count;
             S.InCurl=J*4>=Count && J*2<=Count;
+            // При отрыве и захвате меняется плечо реакции навершия.
+            // Резервируем время для перераспределения момента на концах,
+            // сохраняя мелкие отсчёты над препятствием в середине дуги.
+            const auto Phase=[Count](int Index)
+            {
+                return Index==0 ? 0. : Index==Count ? 1. : .20+.68*(Index-1)/(Count-2);
+            };
+            const double U=double(J)/Count;
             auto& Hand=S.Feet[K];
             if (J==Count)
             {
@@ -171,11 +179,11 @@ struct FWindow
             else
             {
                 S.Swing=K;
-                const double U=double(J)/Count,T=Riser ? Smooth((U-.18)/.64) : Smooth(U);
+                const double T=Riser ? Smooth((U-.18)/.64) : Smooth(U);
                 // Открываем зазор до пересечения ребра даже когда старая
                 // и новая опоры находятся по разные стороны целой ступени.
                 const double Lift=Riser ? 12.*Smooth(FMath::Min(U,1.-U)/.26) :
-                    160.*FMath::Square(U*(1.-U));
+                    640.*FMath::Pow(U*(1.-U),3.);
                 Hand.Tripod=false;
                 Hand.Rotation=FQuat::Slerp(Old.Rotation,Site.Rotation,T);
                 Hand.Offset=FMath::Lerp(Old.Offset,Site.Offset,T);
@@ -183,7 +191,7 @@ struct FWindow
                 Hand.Angles=FMath::Lerp(Old.Angles,Site.Angles,T);
                 GaitClaws::Curl(Hand.Angles,U,Lift,P.LidScale,1.);
             }
-            if (!Append(S,Distance/Count)) return false;
+            if (!Append(S,Distance*(Phase(J)-Phase(J-1)))) return false;
         }
         P.ReachBeats.Add({P.Route.Num()-1,-1.,INDEX_NONE,{}});
         return true;
@@ -380,7 +388,7 @@ struct FClock
         return P.Clear(PoseAt(Join-1),P.Route[Join],Sweeps,true);
     }
 
-    bool Beat(const FPlan::FReachBeat& B,double Out,double BrakePart=1.,double Rebound=0.)
+    bool Beat(const FPlan::FReachBeat& B,double Out,double BrakePart=1.,double Rebound=0.,double Boost=0.)
     {
         const int N=B.End-At;
         const auto& Start=PoseAt(At);
@@ -394,7 +402,7 @@ struct FClock
         // Треугольная добавка ускорения плюс плавное снятие остаточной тяги.
         // D=(v0+v1)T/2+a0*T²/12. Выбираем первый положительный корень.
         const double A0=(Loads.Total.Force|Axis)*100./Mass;
-        const double Mean=.5*(In+Out);
+        const double Mean=.5*(In+Out+Boost);
         // При внезапном снижении предела тормозим в начале передачи:
         // остаток пути на малой скорости даёт время сменить диагональ.
         const double Disc=Mean*Mean+A0*D*BrakePart/3.;
@@ -406,7 +414,7 @@ struct FClock
         const double ChangeTime=2.*D*BrakePart/(Mean+FMath::Sqrt(Disc));
         double T=ChangeTime+(BrakePart<1. ? (1.-BrakePart)*D/Out : 0.);
         const double Peak=2.*(Out-In)/ChangeTime-A0;
-        const bool Ramp=FMath::Abs(Out-In)>.000001 || FMath::Abs(A0)>.000001;
+        const bool Ramp=Boost>0. || FMath::Abs(Out-In)>.000001 || FMath::Abs(A0)>.000001;
         if (Ramp && (Flight || N<2)) return false;
         int M=BrakePart<1. ? FMath::Clamp(FMath::RoundToInt(N*BrakePart),2,N-1) : N;
         double TransferStart=0.,TransferTime=T,Restart=0.;
@@ -444,6 +452,10 @@ struct FClock
                 I<=M/2 ? .5*I/(M/2) : I<M ? 1.-.5*(M-I)/(M-M/2) : 1.;
             double Until=I<=M ? U*ChangeTime : ChangeTime+(T-ChangeTime)*(I-M)/(N-M);
             double Accel=A0*(1.-U)+Peak*(1.-FMath::Abs(2.*U-1.));
+            // Две противоположные треугольные добавки ускорения дают
+            // лишний путь Boost*T/2 и нулевое изменение скорости на выходе.
+            if (Boost>0.)
+                Accel+=(4.*Boost/ChangeTime)*(U<=.5 ? 1.-FMath::Abs(4.*U-1.) : FMath::Abs(4.*U-3.)-1.);
             if (Restart>0. && I>M)
             {
                 const double V=FMath::Max(0.,(I-M-2)*.25);
@@ -454,7 +466,12 @@ struct FClock
             if (!(Dt>0.) || !FMath::IsFinite(Dt)) return false;
             Time=Until;
             const FWrench Need{FVector::UpVector*Weight+Axis*(Accel*.01*Mass)};
-            State.AdvanceRamp(Loads.Total,Need,Dt);
+            // Крен уже погашен на выходе из первого узла. На взмахе
+            // SwingLoads уравновешивает момент на обоих полушагах. Если
+            // продолжить здесь линейный спад последнего тормозного момента,
+            // прогноз накопит поворот, которого нет при исполнении.
+            if (Flight) State.Advance({FVector::UpVector*Weight},Dt);
+            else State.AdvanceRamp(Loads.Total,Need,Dt);
             const FSample* Pose=&Original;
             if (!State.Center.Equals(P.Center(Original),1.e-7))
             {
@@ -478,13 +495,37 @@ struct FClock
                     return false;
                 }
             }
-            if ((Pose!=&Original || Prev!=&PoseAt(J-1)) && !P.Clear(*Prev,*Pose,Sweeps,true)) return false;
+            if ((Pose!=&Original || Prev!=&PoseAt(J-1)) && !P.Clear(*Prev,*Pose,Sweeps,true))
+            {
+                // При повторной смене темпа исходный узел уже может
+                // находиться на другой дуге. Сохранить его локальный
+                // изгиб и неподвижные захваты вместо смешения двух дуг.
+                if (Pose==&Original || !P.TimedForceRate ||
+                    !Arrest::Fit(P,Original,Poses.FindChecked(J),true) ||
+                    !P.Clear(*Prev,*Pose,Sweeps,true)) return false;
+            }
             const int Release=(I==N && B.Lift>=0) ? 1<<B.Lift : 0;
             FForces Guide,Next;
             for (int K=0;K<4;++K)
                 Guide.Feet[K]=Flight ? From.Feet[K] :
                     FMath::Lerp(From.Feet[K],B.Goal.Feet[K],FMath::Clamp((Time-TransferStart)/TransferTime,0.,1.));
-            if (!P.Resolve(*Pose,Prev,Need,Next,Release,&Guide) || !P.LimitEffort(*Pose,Loads,Next,Dt) ||
+            if (Flight)
+            {
+                Next=Loads;
+                const auto* Future=I<N ? &PoseAt(J+1) : nullptr;
+                const double After=Future ? ((P.Center(*Future)-State.Center)|Axis)/In : 0.;
+                const auto ExitHands=P.HandExit(*Prev,*Pose,Future,Dt,After,{State.Velocity,FVector::ZeroVector});
+                FForces Mid;
+                if (!P.SwingLoads(*Prev,*Pose,ExitHands,Dt,Next,&Mid,Release)) return false;
+                // При дроблении первого интервала нужно время не только
+                // на смену плеча, но и на гашение начавшегося крена.
+                if (I==1 && Prev->Swing<0)
+                    for (int K=0;K<4;++K)
+                        if ((Mid.Drive(K)-Loads.Drive(K)).Size()>.24*Dt*LegForceRate.GetValueOnGameThread())
+                            return false;
+            }
+            else if (!P.Coupled(*Prev,*Pose,Need,TranslatingHands(*Pose,State.Velocity,Axis*Accel),Next,Release,&Guide) ||
+                !P.LimitEffort(*Pose,Loads,Next,Dt) ||
                 !Next.Total.Torque.IsNearlyZero(1.e-7) || (State.Velocity|Axis)<-1.e-6)
             {
                 UE_LOG(LogTemp,Verbose,TEXT("Reach force at %d accel %.2f dt %.6f"),J,Accel,Dt);
@@ -506,14 +547,26 @@ struct FClock
         const auto Initial=State;
         const auto Incoming=Loads;
         const double In=State.Velocity|Axis;
-        auto Try=[&](double Out,double Part=1.,double Rebound=0.)
+        auto Try=[&](double Out,double Part=1.,double Rebound=0.,double Boost=0.)
         {
-            if (Beat(B,Out,Part,Rebound)) return true;
+            if (Beat(B,Out,Part,Rebound,Boost)) return true;
             State=Initial;
             Loads=Incoming;
             for (int J=At+1;J<B.End;++J) Poses.Remove(J);
             return false;
         };
+        // Ограничение по отдаче на взмахе не должно тормозить весь
+        // участок на четырёх опорах. Все варианты проходят те же проверки.
+        if (B.Fraction>=0. && (B.End-At)%4==0 && (B.End-At)>=4)
+        {
+            const double D=(P.Center(PoseAt(B.End))-Initial.Center)|Axis;
+            const double Margin=100.*WalkSpeed.GetValueOnGameThread()-FMath::Max(In,Target);
+            for (double Scale:{1.,.6,.35,.2})
+            {
+                const double Boost=FMath::Min(Margin,Scale*FMath::Sqrt(90.*FMath::Max(0.,D)));
+                if (Boost>1. && Try(Target,1.,0.,Boost)) return true;
+            }
+        }
         if (Try(Target)) return true;
         if (!P.TimedForceRate && !P.Dynamics.Velocity.SizeSquared()) return false;
         // Сохраняем допустимый остаток уже начатого разгона, в том числе
@@ -562,12 +615,27 @@ struct FClock
 
     bool Schedule(double Speed)
     {
+        // На разрезе с отдачей до первого целого узла ещё есть крен.
+        // Не заменять этот участок прямолинейным разгоном. Проверить
+        // остаток при новом пределе и продолжить из достигнутого узла.
+        if (!State.Omega.IsNearlyZero(1.e-7) || P.SpanInProgress)
+        {
+            const int J=At+1;
+            if (J>P.Checked || !P.ReachLoads.IsValidIndex(J) ||
+                !P.Integrate(J,State,Loads) || !State.Omega.IsNearlyZero(1.e-7)) return false;
+            Rates[J]=P.RatesOfBody[J];
+            Forces[J]=Loads;
+            Times[J]=P.Route[J].Seconds;
+            At=J;
+        }
         for (const auto& B:P.ReachBeats)
         {
             if (B.End<=At) continue;
             if (!Adapt(B,B.Fraction*Speed))
             {
-                UE_LOG(LogTemp,Verbose,TEXT("Reach rejected %.2f at %d..%d"),Speed,At,B.End);
+                UE_LOG(LogTemp,Verbose,TEXT("Reach rejected %.2f at %d..%d from %d v %.5f a %.8f travel %.6f"),
+                    Speed,At,B.End,P.Cursor,State.Velocity|Axis,(Loads.Total.Force|Axis)*100./Mass,
+                    (P.Center(PoseAt(B.End))-State.Center)|Axis);
                 return false;
             }
         }
@@ -598,13 +666,13 @@ bool FPlan::TimeReach()
     using namespace GaitDynamics;
     const double Rate=LegForceRate.GetValueOnGameThread(),Request=WalkSpeed.GetValueOnGameThread();
     if (!(Rate>0.) || !FMath::IsFinite(Rate) || !(Request>0.) || !FMath::IsFinite(Request) ||
-        !OnFeet() || Effort.Field.Spent || !Dynamics.Omega.IsNearlyZero(1.e-7) ||
+        !OnFeet() || Effort.Field.Spent ||
         !(Dynamics.Velocity^ReachAxis).IsNearlyZero(1.e-6)) return false;
     // При смене диагонали меняются и вертикальная реакция, и распор.
     // Оставляем 2% резерва. Реальная проверка — для каждого вектора в Beat.
     const double Change=Weight*FMath::Sqrt(.25+.01*.01);
     const double Limit=FMath::Min(100.*Request,.98*Rate*Reach::FLayout{ReachScale}.Exchange()/Change);
-    for (double Factor:{1.,.9,.75,.55,.35,.2,.1})
+    for (double Factor:{1.,.9,.75,.55,.35,.2,.1,.075,.05,.035,.025,.02,.015})
     {
         Reach::FClock Clock(*this);
         if (!Clock.Schedule(Limit*Factor)) continue;

@@ -71,6 +71,8 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
     Plan->Serial=Source.Serial;
     Plan->Reactions=Source.Reactions;
     S.RollIndex=INDEX_NONE;
+    S.TailHands.Reset();
+    S.InterceptMask=0;
     S.ExitVelocity=Source.Dynamics.Velocity;
     S.PushFeet=0;
     S.RimPivot=S.Arrest=S.Ballistic=false;
@@ -91,8 +93,14 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
             }
         }
     for (int K=0;K<S.Count();++K)
+    {
+        const int I=FSample::Slot(K);
         if (S.Loaded(K) && (!Plan->Current(S.Foot(K)) ||
-            Conditions.FindChecked(Plan->Host).Health[FSample::Slot(K)]<=0.)) S.Missing|=1<<K;
+            Conditions.FindChecked(Plan->Host).Health[I]<=0.)) S.Missing|=1<<K;
+        if (!S.Loaded(K) && !Plan->Effort.Feet[K].IsZero())
+            Plan->Effort.LoseGrip(K,((Plan->Roots[I]*S.Body).GetLocation()-Plan->Center(S))*.01,
+                (Plan->HandAt(S,K)-Plan->Center(S))*.01);
+    }
     return Plan;
 }
 
@@ -370,6 +378,8 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
     {
         const FArc Arc{P.Dynamics,End,T};
         const int Count=FMath::Clamp(FMath::CeilToInt(60.*T),Folding ? 64 : 8,7200);
+        // При подборе времени полёта замедляются и массивные кисти.
+        const int FoldSteps=FMath::Max(64,Count*3/4);
         const double Dt=T/Count;
         Begin(P);
         P.Levitating=Air;
@@ -386,10 +396,10 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
             auto& S=Append(P,Initial,State,Dt);
             if (Air)
             {
-                const double Fold=FMath::Min(1.,J/64.);
+                const double Fold=FMath::Min(1.,double(J)/FoldSteps);
                 for (int K=0;K<S.Count();++K)
                     if (!Withdraw(P,Initial,S,K,Fold)) { Safe=false; break; }
-                S.OpenBeforeLoad=J==56;
+                S.OpenBeforeLoad=J==FoldSteps*7/8;
             }
             else
             {
@@ -397,11 +407,18 @@ static bool Track(FPlan& P,const FGoal& Goal,bool Air)
                 for (int K=0;K<Initial.Count();++K) if (!Initial.Loaded(K)) S.Missing|=1<<K;
                 Safe=Arrest::Fit(P,Initial,S);
                 for (int K=0;K<Initial.Count() && Safe;++K)
-                    if (!Initial.Loaded(K)) Safe=Withdraw(P,Initial,S,K,FMath::Min(1.,J/64.));
-                S.OpenBeforeLoad=Folding && J==56;
+                    if (!Initial.Loaded(K)) Safe=Withdraw(P,Initial,S,K,FMath::Min(1.,double(J)/FoldSteps));
+                S.OpenBeforeLoad=Folding && J==FoldSteps*7/8;
             }
         }
-        if (!Safe || !P.PrepareDynamics(Wait+Count)) continue;
+        // Поле может выключиться в момент прибытия. До объявления покоя
+        // снять инерционную составляющую усилий всех втянутых кистей.
+        if (Safe && Air && End.Velocity.IsZero() && End.Omega.IsZero())
+        {
+            const auto Rest=P.Route.Last();
+            Append(P,Rest,End,Dt);
+        }
+        if (!Safe || !P.PrepareDynamics(P.Route.Num()-1)) continue;
         return Validate(P);
     }
     return false;
@@ -749,7 +766,29 @@ static void Install(AActor* Body,const TSharedPtr<FPlan>& Plan,const TSharedPtr<
     }
 }
 
+#include "GaitDrift.inl"
 #include "GaitRecovery.inl"
+
+static bool InMotion(const FPlan& P)
+{
+    if (!P.Effort.Hands.Coupled || P.Deploying || P.MovingDeck || P.StrikeSlot>=0) return false;
+    if (!P.Dynamics.Velocity.IsNearlyZero() || !P.Dynamics.Omega.IsNearlyZero()) return true;
+    for (const auto& V:P.Effort.Hands.Velocity) if (!V.IsNearlyZero()) return true;
+    return P.Route[P.Cursor].Falling && !P.Effort.Total.Force.Equals(FVector::UpVector*Weight,.001);
+}
+
+static bool Recover(AActor* Body,FPlan& Source)
+{
+    if (!IsValid(Body) || !Body->GetWorld() || !Source.Route.IsValidIndex(Source.Cursor)) return false;
+    const auto& A=Source.Route[Source.Cursor];
+    // При незавершённом втягивании нельзя заменить восемь скоростей
+    // скоростью центра шара. В свободном полёте продолжаем прямой расчёт.
+    if (Source.Effort.Hands.Coupled && IsTelekinesisSuppressed(Body) && !Holds(A))
+        for (int I=0;I<8;++I)
+            if (!A.Points[I].Last().IsZero())
+                return Coast(Body,Source,.1) || PlanRecovery(Body,Source);
+    return PlanRecovery(Body,Source) || Coast(Body,Source,.1);
+}
 
 // Если закрытая кисть у пола мешает начать тормозной вылет, разрешить
 // не более 50 мс проверенного качения до следующей попытки. Сам путь
@@ -806,6 +845,8 @@ static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
         P.Credit-=B.Seconds;
         if (Touch || B.OpenBeforeLoad || (A.Swing>=0 && B.Swing<0)) break;
     }
+    if (Next==P.Cursor && P.Credit>=.0002 && P.CanSubstep(Dt))
+        return P.CommitChecked(Body,Next,nullptr,P.Credit);
     if (Next>P.Cursor)
     {
         auto* Eyes=Body->FindComponentByClass<UBeholderEyeControl>();
@@ -845,9 +886,18 @@ void TickMotions(UWorld* World,double Seconds)
         {
             // В стойке после завершения маршрута нет очередного вызова
             // навигатора. Отслеживаем только реально занятые контакты.
-            if (IndexOf(Body,"GaitResult")==2 && !Flag(Body,"GaitActive") &&
+            if (!Flag(Body,"GaitActive") &&
                 IndexOf(Body,"GaitCommandSerial")==Plan->Serial && !Plan->Deploying)
             {
+                if (Motion::InMotion(*Plan) && Motion::Recover(Body,*Plan))
+                {
+                    auto Recovery=Plans.FindRef(Body);
+                    auto Current=Conditions.FindChecked(Body).Order;
+                    if (Recovery->Directed && Current && !Recovery->AirBlocked)
+                        Motion::Run(Body,*Recovery,*Current,Seconds);
+                    continue;
+                }
+                if (IndexOf(Body,"GaitResult")!=2) continue;
                 const auto& Held=Plan->Route[Plan->Cursor];
                 for (int K=0;K<Held.Count();++K)
                     if (Held.Loaded(K) && !Plan->Current(Held.Foot(K)))
@@ -858,7 +908,20 @@ void TickMotions(UWorld* World,double Seconds)
             }
             continue;
         }
-        if (!Plan->Directed) continue;
+        if (!Plan->Directed)
+        {
+            // Таймер навигатора может пропустить короткий кадр. Продолжить
+            // его же команду после таймеров, если она ещё не учла это время.
+            // Маршруты с FMotionOrder обслуживаются своим владельцем.
+            auto* Nav=Plan->Owner.Get();
+            if (Plan->LastTime<World->GetTimeSeconds() && Nav && Plan->Target.IsValid() &&
+                !Conditions.FindChecked(Body).Order && Motion::InMotion(*Plan) &&
+                IndexOf(Body,"GaitCommandSerial")==Plan->Serial && Flag(Body,"GaitActive") &&
+                Flag(Nav,"Active") && IndexOf(Nav,"Phase")==0 &&
+                ObjectField<AActor>(Nav,"CommandHost")==Body && ObjectField<AActor>(Nav,"CommandGoal")==Plan->Target.Get())
+                Invoke(Nav,"PumpNavigation");
+            continue;
+        }
         auto Order=Conditions.FindChecked(Body).Order;
         if (!Order) continue;
         if (Plan->AirBlocked)
@@ -873,7 +936,7 @@ void TickMotions(UWorld* World,double Seconds)
             if (!Item.World(Now) || !Now.Center.Equals(Order->Target.Center,.01) ||
                 !Now.Orientation.Equals(Order->Target.Orientation,.01)) Order->Reconsider=true;
         }
-        if (Order->Reconsider || (Order->Reached && (!Plan->Live(Body) ||
+        if (Order->Reconsider || (Order->Reached && (!Plan->Live(Body) || Motion::InMotion(*Plan) ||
             !Plan->Dynamics.Velocity.IsNearlyZero() || !Plan->Dynamics.Omega.IsNearlyZero())))
         {
             TSharedPtr<FPlan> Next;

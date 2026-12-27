@@ -143,7 +143,9 @@ bool FPlan::Deflect(FVector Velocity)
     }
     for (int I=0;I<Revised.Num();++I) Route[Cursor+1+I]=MoveTemp(Revised[I]);
     Dynamics.Velocity+=Velocity;
-    Impulse+=Velocity*(GaitDynamics::Mass*.01);
+    Impulse+=Velocity*(GaitDynamics::BodyMass*.01);
+    SpanInProgress.Reset();
+    Route[Cursor].TailHands.Reset();
     TimedThrough=0;
     UE_LOG(LogTemp,Display,TEXT("Beholder impulse %s over %.3f s"),*Velocity.ToString(),Duration);
     return true;
@@ -320,10 +322,37 @@ bool FPlan::Ride(AActor* Body,double Dt)
     };
     auto Moving=Continuation(A);
     Moving->Running=Running;
+    auto Deck=DeckMotion;
+    for (int K=0;K<4;++K)
+    {
+        const auto X=HandAt(A,K);
+        const auto V=(Motion[K].TransformPosition(X)-X)/Dt;
+        const auto Load=(V-DeckMotion.Velocity[K])*(.01*GaitDynamics::HeadMass/Dt);
+        // Измеренное движение закреплённой кисти обеспечивается опорой.
+        // Скорости переноса в планировщике остаются относительно площадки.
+        if (A.Loaded(K))
+        {
+            // В момент отрыва реакция уже снята. Измеренную скорость
+            // площадки наследует кисть, но снова нагружать когти нельзя.
+            const bool Released=Route.IsValidIndex(Cursor+1) && !Route[Cursor+1].Loaded(K) &&
+                Moving->Effort.Feet[K].IsZero();
+            if (!Released)
+            {
+                Moving->Effort.Feet[K]+=Load-Moving->Effort.Hands.Inertial[K];
+                Moving->Effort.Hands.Inertial[K]=Load;
+            }
+            Moving->Effort.Hands.Velocity[K]=V;
+        }
+        Deck.Velocity[K]=V;
+        Deck.Inertial[K]=Load;
+    }
     auto& B=Moving->Route.Add_GetRef(A);
     B.Seconds=0.;
     if (!Carry(B)) return false;
-    if (!Balance(B,Center(B),B.Swing)) return false;
+    // В начале переноса центр может выйти из статического треугольника.
+    // Для связанной модели CommitChecked проверит реальные усилия гнёзд
+    // и прочность площадки, а не условие покоя без поля.
+    if (!Effort.Hands.Coupled && !Balance(B,Center(B),B.Swing)) return false;
     for (auto& Foot:B.Feet) if (Foot.Tripod && !Current(Foot)) return false;
     FAnchor MovedGoals[4];
     for (int K=0;K<4;++K)
@@ -363,11 +392,36 @@ bool FPlan::Ride(AActor* Body,double Dt)
     for (auto& Pose:LeanTrial.Poses) if (!Carry(Pose)) return false;
     if (!Moving->CommitChecked(Body,1,StaticWorld.Get())) return false;
     Effort=Moving->Effort;
-    TimedThrough=0;
+    // При поступательном переносе поправка внешней реакции в точности
+    // равна поправке m*a кисти. Тягу и длительность уже начатого интервала
+    // сохраняем. При повороте меняется и направление переноса.
+    if (SpanInProgress)
+    {
+        auto Span=MakeShared<FForceSpan>(*SpanInProgress);
+        SpanInProgress.Reset();
+        bool Translation=true;
+        for (int K=0;K<4;++K)
+        {
+            Translation&=Motion[K].GetRotation().Equals(FQuat::Identity,1.e-9);
+            Span->Wrist[K]+=Motion[K].GetLocation();
+            if (!B.Loaded(K) || !Route[Cursor+1].Loaded(K)) continue;
+            for (auto* Sample:{&Span->Entry,&Span->Mid,&Span->End})
+            {
+                if (Sample==&Span->End && Route.IsValidIndex(Cursor+2) &&
+                    !Route[Cursor+2].Loaded(K) && Sample->Feet[K].IsZero()) continue;
+                Sample->Feet[K]+=Deck.Inertial[K]-Sample->Hands.Inertial[K];
+                Sample->Hands.Inertial[K]=Deck.Inertial[K];
+                Sample->Hands.Velocity[K]=Deck.Velocity[K];
+            }
+        }
+        if (Translation) SpanInProgress=Span;
+    }
+    if (!SpanInProgress) TimedThrough=0;
     for (int K=0;K<4;++K) Goals[K]=MovedGoals[K];
     Route[Cursor]=MoveTemp(B);
     Reactions=MoveTemp(Moving->Reactions);
     DeckVelocity=Velocity;
     DeckAcceleration=Acc;
+    DeckMotion=Deck;
     return true;
 }
