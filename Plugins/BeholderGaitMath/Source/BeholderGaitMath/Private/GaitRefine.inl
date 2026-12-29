@@ -1,10 +1,60 @@
+// При редких кадрах короткая дуга может закончиться раньше, чем
+// опубликованы перенос веса, середина взмаха, раскрытие и касание.
+// Зарезервировать время на самой дуге до первого отрыва. Увеличение
+// длительности меняет производные, включая обе соседние опоры.
+static void PaceLandings(FPlan& P,int Last,double Period,TFunctionRef<void()> Update)
+{
+    TArray<double> Original;
+    int Start=0;
+    double Time=0.;
+    for (int J=1;J<=Last;++J)
+    {
+        Time+=P.Route[J].Seconds;
+        if (P.Route[J].Swing>=0 || P.Route[J-1].Swing<0) continue;
+        int Lift=J-1,Mid=0,Open=0;
+        for (;Lift>Start && P.Route[Lift].Swing>=0;--Lift)
+        {
+            if (P.Route[Lift].MidSwing) Mid=Lift;
+            if (P.Route[Lift].OpenBeforeLoad) Open=Lift;
+        }
+        const double Target=(3.+double(Lift>Start))*Period;
+        if (Time<Target && Mid && Open>Mid)
+        {
+            if (Original.IsEmpty())
+            {
+                Original.SetNumZeroed(Last+1);
+                for (int I=1;I<=Last;++I) Original[I]=P.Route[I].Seconds;
+            }
+            double Swing=0.;
+            for (int I=Lift+1;I<=J;++I) Swing+=Original[I];
+            const double Ratio=1.+(Target-Time)/Swing;
+            for (int I=Lift+1;I<=J;++I) P.Route[I].Seconds*=Ratio;
+        }
+        Time=0.;
+        Start=J;
+    }
+    if (Original.IsEmpty()) return;
+    Update();
+    auto State=P.Dynamics;
+    auto Loads=P.Effort;
+    for (int J=1;J<=Last;++J)
+        if (!P.Integrate(J,State,Loads))
+        {
+            for (int I=1;I<=Last;++I) P.Route[I].Seconds=Original[I];
+            Update();
+            UE_LOG(LogTemp,Verbose,TEXT("Landing clock declined at %d"),J);
+            return;
+        }
+    UE_LOG(LogTemp,Verbose,TEXT("Landing clock period %.5f at %s"),Period,*P.Dynamics.Center.ToString());
+}
+
 // После растяжения соседей перегруженного отсчёта на дуге часто
 // остаётся большой запас. Ищем более короткий график на той же геометрии.
 // Каждый вариант начинается с фактических девяти скоростей и восьми тяг.
 static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunctionRef<void()> Update)
 {
     using namespace GaitDynamics;
-    const double Rate=LegForceRate.GetValueOnGameThread();
+    const double Rate=P.ForceRate();
     TArray<double> Best,Gain,Trial;
     Best.SetNumZeroed(Last+1);
     Gain.SetNumZeroed(Last+1);

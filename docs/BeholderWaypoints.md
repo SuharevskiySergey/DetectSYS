@@ -81,6 +81,26 @@ local +Z away from the supporting material. A wall or ceiling still needs
 в Н/с. Чтобы поменять параметр на ходу, добавить значение через пробел,
 например `beholder.WalkSpeed 0.6` или `beholder.LegForceRate 2000`.
 
+### Отдельное окно и режим rt
+
+Из корня проекта запустить `tools\BeholderStands.cmd` для отдельного
+окна 1280 × 720. Для облегчённой отрисовки использовать
+`tools\BeholderStands.cmd fast`. Оба режима действуют только в запущенном
+процессе. В окне работают те же клавиши стендов.
+
+Для сравнения задержек на одном маршруте запустить
+`tools\BeholderStands.cmd rt` либо `tools\BeholderStands.cmd fast rt`.
+Ключ `rt` задаёт `r.Visibility.TaskSchedule 0` для расчёта видимости в
+потоке отрисовки. Сравнивать с тем же вариантом запуска без `rt`.
+
+`tools\BeholderStands.cmd warm` переносит создание резервных рабочих
+потоков UE на запуск процесса (`-TaskGraphUseDynamicThreadCreation=0`).
+Это позволяет исключить создание такого потока во время шага ценой
+дополнительной работы при запуске. Ключи `warm`, `fast` и `rt` можно
+сочетать в любом порядке. Чтобы измерить эффект одного ключа, менять
+только его. Результаты для изолированного PIE приведены в
+[профилях потока отрисовки](BeholderDynamics.md#видимость-и-ожидание-потоков).
+
 ### Точки желаний на отдельных стендах
 
 Верхняя панель показывает номер текущей цели, её название, расстояние по прямой
@@ -100,15 +120,48 @@ local +Z away from the supporting material. A wall or ceiling still needs
 | `9` / `G` | Под плиту → на 1,2 м влево → обратно к краю → наверх. |
 | `6` / `R` | Рассчитанное место остановки после качения. |
 | `L` (Д) | [«Лианы»](BeholderDynamics.md#раскачивание-под-потолком): дальний берег в 15 м от старта. Разрыв 12,1 м, потолок с метровыми делениями. Боковая камера следует за корпусом только по горизонтали. Под шкалой цели видны фаза, номера опор и переносимых лап. |
+| `J` (О) | [Поворот и пять прыжков](#поворот-и-прыжки). Положение корпуса и цель показаны на отдельной схеме. |
 | `U` | Центр разворота на месте. Расстояние может быть нулевым до завершения поворота. |
 | Остальные отдельные стенды | Одна цель движения. На `I` точка показывает конец бокового хода, а не противника. |
+
+### Поворот и прыжки
+
+В Play на `Lvl_ThirdPerson` нажать **`J`** (русская **О**) или ввести
+`beholder.Stand 23`. [Шесть эпизодов](../to_work/streamShowA/Show.jpg)
+идут по порядку. Для каждого Бехолдер заново
+расставляет лапы. После остановки видна секунда удержания; стена и потолок
+исчезают только вместе с завершившим опыт экземпляром.
+
+1. **Смена курса на шаге.** Цель уходит в сторону, когда лапа уже в переносе.
+2. **Прыжок на месте.** Проследить за приседом, толчком, отрывом и амортизацией.
+3. **Прыжок вперёд.** Центр выходит на 20 см вперёд к концу амортизации и доводки.
+4. **Захват стены.** К четырём нижним опорам добавляются две верхние кисти.
+5. **Захват потолка.** В конце работают все восемь лап.
+6. **Смена цели в полёте.** За время без опор цель смещается с `(20, 0)` на
+   `(12, 6)` см от старта. Новый курс на 4° Бехолдер доводит после торможения.
+
+Слева показаны номер опыта, фаза, нагруженные опоры и координаты цели
+относительно стартовой стойки. Справа бирюзовая точка отмечает центр
+корпуса, ромб — цель, белая точка — прежнюю цель. В первом и шестом опытах
+схема показывает вид сверху и угол поворота, в остальных — вид сбоку
+и высоту относительно старта. При ширине окна меньше 610 пикселей остаются
+текстовые показания.
+
+**`O`** (русская **Щ**) переключает скорость просмотра по кругу:
+**авто** → **замедление** → **обычная** → **авто**. В авто замедляются
+отрыв и полёт, в замедленном режиме — ещё и ход, толчок и посадка.
+Множитель вверху зависит от частоты кадров. Расстановка лап и удержание
+идут в исходном темпе. Выбор сохраняется между эпизодами показа.
+Нажать `J` ещё раз для повтора с начала, `C` для смены камеры,
+`Backspace` для возврата на арену. [Управление полем](#управление-полем-и-выбор-стенда).
+[Удары по манекену](#arena-and-training-target-ue-59) назначены отдельно.
 
 ### Управление полем и выбор стенда
 
 **K (Л) — телекинез.** В новом Play после первой постановки лап поле по умолчанию
 отключено. Нажать один раз, чтобы включить его у активного Бехолдера,
 ещё раз — чтобы отключить. Удерживать клавишу не нужно.
-Рядом со шкалой внимания показано фактическое состояние: зелёное
+Внизу экрана показано фактическое состояние: зелёное
 **«Телекинез: ВКЛ»** или оранжевое **«Телекинез: ВЫКЛ»**.
 
 В стойке, на ходу и в полёте переключение действует сразу. Выбор сохраняется
@@ -154,6 +207,7 @@ over to the next stand in the same Play session. **Ctrl+6–9** are unused.
 | U | Turn in place | 20 |
 | I | Strafe facing a separate target | 21 |
 | L | [Лианы: перехваты под потолком](../movmetnt.md#3-контакты-и-передача-нагрузки) | 22 |
+| J | [Поворот и прыжки](#поворот-и-прыжки) | 23 |
 
 **Ctrl+0** selects automatic gait, **Ctrl+1–4** select cautious, normal,
 fast and pursuit. **Ctrl+5** requests pursuit with a local ×5 multiplier.
@@ -182,11 +236,11 @@ direction on Y, the desired bearing on U and the opponent on I.
 The floor lines are 1 m apart. Use **C** for a free view or **Backspace**
 to return to the arena.
 
-In Blueprint call `SetGaitFacing(Body, Mode, Focus)` while the body is
-idle, then `RequestNavigate` as usual (`StepLimit=80`, `LiftLimit=12`,
-`Tolerance=0.1` on these stands). Check the Boolean result before issuing
-the order. The setting belongs to the body, not the stand. Directional
-modes select the forward (+X) main eye.
+В Blueprint из стойки вызвать `SetGaitFacing(Body, Mode, Focus)`. При
+ответе `true` вызвать `RequestNavigate` (на этих стендах `StepLimit=80`,
+`LiftLimit=12`, `Tolerance=0.1`). Режим задаётся для тела. В направленных
+режимах главным становится передний глаз (+X). В `streamTurn` возможна
+также [смена ориентации на ходу](BeholderDynamics.md#поворот-между-шагами).
 
 * `Travel` follows the ground path, using its outgoing tangent on a bend.
   For a tight reversal, turn in place first until the remaining angle
@@ -2101,10 +2155,12 @@ build was still at 523 cm after 160 seconds of recovery steps).
 
 `CombatDummy_Manny` at **(0, 0, 0)** has the `BeholderCombatDummy` actor
 tag. At world initialization the plugin attaches `UBeholderCombatDummy`
-to tagged skeletal mesh actors with a pelvis physics body. In Play, aim
-the centre of the camera at Manny within 18 m. **H** applies 50 base
-damage; **J** applies 400. The first visibility hit must be the target.
-Both use `ApplyPointDamage`, the same entry point as the eye beam.
+to tagged skeletal mesh actors with a pelvis physics body.
+
+В Play навести центр камеры на манекен с расстояния до 18 м.
+**H** наносит 50 единиц базового урона, **Shift+J** — 400. Подходит любой
+Shift. Манекен должен быть первым объектом на луче видимости. Оба удара,
+как и луч глаза, используют `ApplyPointDamage`.
 
 The hit body's zone multiplies damage: head ×2, torso ×1, arms ×0.65,
 legs ×0.8. Generic damage goes to the torso. The floating display shows

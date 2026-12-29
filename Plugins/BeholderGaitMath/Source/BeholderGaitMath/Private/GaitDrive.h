@@ -35,6 +35,7 @@ inline FVector Acceleration(FVector A,FVector B,FVector C,double Before,double A
 void Register();
 void Unregister();
 void Track(AActor* Navigator,AActor* Host);
+bool PendingFieldOff(AActor* Body);
 void SelectSpeed(UWorld* World,int Speed);
 void Tick(UWorld* World,float Dt);
 void Forget(UWorld* World);

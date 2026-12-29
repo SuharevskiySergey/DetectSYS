@@ -8,7 +8,9 @@ class UCanvas;
 namespace GaitStands
 {
 bool OtherBody(AActor* Body);
-void Tick(UWorld* World,float Dt);
-void Draw(AHUD* Hud,UCanvas* Canvas);
+void Tick(UWorld* World,float Dt,bool StartShow);
+void UpdatePlayback(UWorld* World,double Dt);
+// На показе J оставить над полом только одну строку управления.
+bool Draw(AHUD* Hud,UCanvas* Canvas);
 void Forget(UWorld* World);
 }

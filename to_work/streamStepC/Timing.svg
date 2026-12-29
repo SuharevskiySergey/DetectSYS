@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="2750" viewBox="0 0 1440 2750" role="img" aria-labelledby="title desc">
+<title id="title">Бехолдер   /   Отставание физики и задержки кадров</title>
+<desc id="desc">Сравнение со streamLeadO. Миллисекунды Surface — работа игрового потока; интервалы Slate включают также отрисовку и ожидание.</desc>
+<g font-family="Segoe UI, sans-serif" style="font-variant-numeric: tabular-nums">
+<rect x="0" y="0" width="1440" height="2750" rx="0" fill="#0e1c29"/>
+<text x="48" y="66" font-size="38" font-weight="600" fill="#f1f6fc" text-anchor="start">Отставание физики и задержки кадров</text>
+<text x="1392" y="60" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="end">UE 5.9   ·   streamStepC</text>
+<text x="50" y="111" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="start">Сравнение со streamLeadO. Миллисекунды Surface — работа игрового потока; интервалы Slate включают также отрисовку и ожидание.</text>
+<text x="50" y="174" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Пиковое отставание по фазам на L с полем</text>
+<text x="68" y="222" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Частота</text>
+<text x="464" y="222" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Подход, мс</text>
+<text x="740" y="222" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Дуги, мс</text>
+<text x="1040" y="222" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Выход, мс</text>
+<text x="1370" y="222" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Шаг физики¹, мс</text>
+<rect x="46" y="242" width="1348" height="51" rx="4" fill="#192e44"/>
+<text x="68" y="275" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">3 Гц</text>
+<text x="464" y="275" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">599,09 → 599,09</text>
+<text x="740" y="275" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">316,00 → 316,00</text>
+<text x="1040" y="275" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">2 495,20 → 483,46</text>
+<text x="1370" y="275" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">2 415,47 → 816,29</text>
+<text x="68" y="329" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">12 Гц</text>
+<text x="464" y="329" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">99,09 → 99,09</text>
+<text x="740" y="329" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">82,09 → 82,09</text>
+<text x="1040" y="329" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">113,99 → 113,99</text>
+<text x="1370" y="329" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">197,32 → 197,32</text>
+<rect x="46" y="350" width="1348" height="51" rx="4" fill="#192e44"/>
+<text x="68" y="383" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">90 Гц</text>
+<text x="464" y="383" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">17,51 → 17,51</text>
+<text x="740" y="383" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">17,51 → 17,51</text>
+<text x="1040" y="383" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">29,71 → 29,71</text>
+<text x="1370" y="383" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">40,82 → 40,82</text>
+<text x="50" y="444" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">¹ Максимальное приращение часов интегратора за кадр. Отставание — накопленная разность хода мира и интегратора от стойки.</text>
+<text x="50" y="510" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Два шага на берегу   /   время Surface в момент назначения длительностей</text>
+<text x="68" y="560" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Стенд и поле</text>
+<text x="568" y="560" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Первый шаг, мс</text>
+<text x="865" y="560" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Второй шаг, мс</text>
+<text x="1140" y="560" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Время мира, с</text>
+<text x="1370" y="560" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Переносы</text>
+<rect x="46" y="579" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="610" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L    выкл.   ·   12 Гц¹</text>
+<text x="568" y="610" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">68,28 → 3,63</text>
+<text x="865" y="610" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">55,44 → 2,29</text>
+<text x="1140" y="610" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">193,92 → 193,50</text>
+<text x="1370" y="610" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">76 → 76</text>
+<text x="68" y="660" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4    выкл.   ·   12 Гц</text>
+<text x="568" y="660" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">68,57 → 3,57</text>
+<text x="865" y="660" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">59,21 → 2,51</text>
+<text x="1140" y="660" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">157,92 → 157,83</text>
+<text x="1370" y="660" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">56 → 56</text>
+<rect x="46" y="679" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="710" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L    вкл.   ·   3 Гц</text>
+<text x="568" y="710" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">11,80 → 5,14</text>
+<text x="865" y="710" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">8,63 → 2,30</text>
+<text x="1140" y="710" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">145,00 → 146,33</text>
+<text x="1370" y="710" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">76 → 76</text>
+<text x="68" y="760" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4    вкл.   ·   3 Гц</text>
+<text x="568" y="760" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">11,81 → 2,86</text>
+<text x="865" y="760" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">7,21 → 2,08</text>
+<text x="1140" y="760" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">109,00 → 111,33</text>
+<text x="1370" y="760" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">56 → 56</text>
+<rect x="46" y="779" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="810" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L    выкл.   ·   рендер</text>
+<text x="568" y="810" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">71,87 → 3,35</text>
+<text x="865" y="810" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">56,13 → 2,12</text>
+<text x="1140" y="810" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">187,41 → 186,14</text>
+<text x="1370" y="810" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">76 → 76</text>
+<text x="68" y="860" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4    выкл.   ·   рендер</text>
+<text x="568" y="860" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">76,51 → 4,90</text>
+<text x="865" y="860" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">55,29 → 2,68</text>
+<text x="1140" y="860" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">151,70 → 150,54</text>
+<text x="1370" y="860" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">56 → 56</text>
+<text x="50" y="918" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">¹ Отдельный проход без параллельного стенда. Справа — весь стенд. Работа фонового расчёта в стоимость приёма не входит.</text>
+<text x="50" y="987" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Штатные проходы с отрисовкой   /   интервалы Slate</text>
+<text x="68" y="1037" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Стенд и поле</text>
+<text x="570" y="1037" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">p95, мс</text>
+<text x="893" y="1037" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Пик, мс</text>
+<text x="1144" y="1037" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">&gt; 100 мс</text>
+<text x="1370" y="1037" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">&gt; 500 мс</text>
+<rect x="46" y="1053" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="1084" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9    вкл.</text>
+<text x="570" y="1084" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">21,00 → 18,80</text>
+<text x="893" y="1084" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">58,27 → 52,69</text>
+<text x="1144" y="1084" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="1370" y="1084" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="68" y="1134" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L    выкл.</text>
+<text x="570" y="1134" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">26,58 → 17,44</text>
+<text x="893" y="1134" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">82,24 → 49,14</text>
+<text x="1144" y="1134" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="1370" y="1134" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<rect x="46" y="1153" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="1184" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4    выкл.</text>
+<text x="570" y="1184" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">28,52 → 18,20</text>
+<text x="893" y="1184" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">127,57 → 114,26</text>
+<text x="1144" y="1184" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">3 → 2</text>
+<text x="1370" y="1184" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="68" y="1234" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9    выкл.</text>
+<text x="570" y="1234" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">27,56 → 17,12</text>
+<text x="893" y="1234" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">101,93 → 54,00</text>
+<text x="1144" y="1234" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">1 → 0</text>
+<text x="1370" y="1234" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<rect x="46" y="1253" width="1348" height="47" rx="4" fill="#192e44"/>
+<text x="68" y="1284" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9    выкл.   ·   краткий журнал</text>
+<text x="570" y="1284" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">23,52 → 17,15</text>
+<text x="893" y="1284" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">62,53 → 57,05</text>
+<text x="1144" y="1284" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="1370" y="1284" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="68" y="1334" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9    вкл.   ·   краткий журнал</text>
+<text x="570" y="1334" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">24,85 → 16,82</text>
+<text x="893" y="1334" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">62,22 → 42,14</text>
+<text x="1144" y="1334" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="1370" y="1334" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">0 → 0</text>
+<text x="50" y="1420" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Отдельные профили L   /   1280 × 720 без фиксированной частоты</text>
+<text x="68" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Хост и режим</text>
+<text x="485" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Кадры</text>
+<text x="690" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Slate p95</text>
+<text x="899" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Пик Slate</text>
+<text x="1144" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Ожидание p95¹</text>
+<text x="1370" y="1470" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Пик Surface</text>
+<rect x="46" y="1490" width="1348" height="42" rx="4" fill="#192e44"/>
+<text x="68" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">A    /    Default</text>
+<text x="485" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">10 245</text>
+<text x="690" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">24,32</text>
+<text x="899" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">200,79</text>
+<text x="1144" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">14,55</text>
+<text x="1370" y="1520" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">111,22</text>
+<text x="68" y="1564" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">B    /    Tracked</text>
+<text x="485" y="1564" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">9 743</text>
+<text x="690" y="1564" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">28,11</text>
+<text x="899" y="1564" font-size="20" font-weight="400" fill="#ffb484" text-anchor="end">1 502,17</text>
+<text x="1144" y="1564" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">17,14</text>
+<text x="1370" y="1564" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">98,64</text>
+<rect x="46" y="1578" width="1348" height="42" rx="4" fill="#192e44"/>
+<text x="68" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">B    /    Stock</text>
+<text x="485" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">9 963</text>
+<text x="690" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">25,52</text>
+<text x="899" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">79,82</text>
+<text x="1144" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">14,03</text>
+<text x="1370" y="1608" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">64,63</text>
+<text x="68" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">A    /    RenderThread</text>
+<text x="485" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">10 176</text>
+<text x="690" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">23,13</text>
+<text x="899" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">77,67</text>
+<text x="1144" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">13,52</text>
+<text x="1370" y="1652" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">65,90</text>
+<rect x="46" y="1666" width="1348" height="42" rx="4" fill="#192e44"/>
+<text x="68" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">A    /    Parallel</text>
+<text x="485" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">10 012</text>
+<text x="690" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">27,70</text>
+<text x="899" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">113,60</text>
+<text x="1144" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">16,66</text>
+<text x="1370" y="1696" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">83,74</text>
+<text x="68" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">A    /    Parallel</text>
+<text x="485" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">10 204</text>
+<text x="690" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">24,39</text>
+<text x="899" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">96,04</text>
+<text x="1144" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">15,03</text>
+<text x="1370" y="1740" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">84,45</text>
+<rect x="46" y="1754" width="1348" height="42" rx="4" fill="#192e44"/>
+<text x="68" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">A    /    RenderThread</text>
+<text x="485" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">10 286</text>
+<text x="690" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">22,84</text>
+<text x="899" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">78,09</text>
+<text x="1144" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">13,33</text>
+<text x="1370" y="1784" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">62,93</text>
+<text x="68" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">C    /    Default</text>
+<text x="485" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">11 333</text>
+<text x="690" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">19,43</text>
+<text x="899" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">102,83</text>
+<text x="1144" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">11,46</text>
+<text x="1370" y="1828" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">52,62</text>
+<rect x="46" y="1842" width="1348" height="42" rx="4" fill="#192e44"/>
+<text x="68" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">C    /    Precreated</text>
+<text x="485" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">11 313</text>
+<text x="690" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">21,98</text>
+<text x="899" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">61,47</text>
+<text x="1144" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">14,03</text>
+<text x="1370" y="1872" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">41,22</text>
+<text x="68" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">C    /    RenderThread</text>
+<text x="485" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">11 355</text>
+<text x="690" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">19,48</text>
+<text x="899" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">53,88</text>
+<text x="1144" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">11,37</text>
+<text x="1370" y="1916" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">38,85</text>
+<text x="50" y="1985" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">¹ Exclusive/RenderThread/EventWait по совпавшим кадрам CSV UE. Все длительности в таблице — в миллисекундах.</text>
+<text x="50" y="2021" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">A — контрольная DLL O, B — опыт с запросами видимости. C — итоговая сборка, Precreated — потоки созданы при запуске.</text>
+<text x="50" y="2095" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Трасса T   /   206 м   ·   8 Гц   ·   без отрисовки</text>
+<text x="68" y="2145" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Поле</text>
+<text x="460" y="2145" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Время мира, с</text>
+<text x="780" y="2145" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Реальное время, с</text>
+<text x="1048" y="2145" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Переносы</text>
+<text x="1370" y="2145" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Пик Surface, мс</text>
+<rect x="46" y="2167" width="1348" height="57" rx="5" fill="#192e44"/>
+<text x="68" y="2203" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">Выкл.</text>
+<text x="460" y="2203" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">7 068,000 → 7 065,250</text>
+<text x="780" y="2203" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">951,499 → 825,120</text>
+<text x="1048" y="2203" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">1 301 → 1 301</text>
+<text x="1370" y="2203" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">188,26 → 146,37</text>
+<rect x="46" y="2235" width="1348" height="57" rx="5" fill="#192e44"/>
+<text x="68" y="2271" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">Вкл.</text>
+<text x="460" y="2271" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">3 786,500 → 3 779,625</text>
+<text x="780" y="2271" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">540,862 → 445,792</text>
+<text x="1048" y="2271" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">1 477 → 1 477</text>
+<text x="1370" y="2271" font-size="20" font-weight="400" fill="#71e4c4" text-anchor="end">134,45 → 83,04</text>
+<text x="50" y="2350" font-size="23" font-weight="600" fill="#f1f6fc" text-anchor="start">Длительность записи в реальном времени между первой и последней командами</text>
+<text x="64" y="2436" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Без поля</text>
+<rect x="210" y="2400" width="1030" height="21" rx="5" fill="#aec8dd"/>
+<text x="1370" y="2417" font-size="18" font-weight="400" fill="#f1f6fc" text-anchor="end">951,50 с</text>
+<rect x="210" y="2433" width="893.194" height="21" rx="5" fill="#8fc5ff"/>
+<text x="1370" y="2450" font-size="18" font-weight="400" fill="#f1f6fc" text-anchor="end">825,12 с</text>
+<text x="64" y="2548" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">С полем</text>
+<rect x="210" y="2512" width="585.484" height="21" rx="5" fill="#aec8dd"/>
+<text x="1370" y="2529" font-size="18" font-weight="400" fill="#f1f6fc" text-anchor="end">540,86 с</text>
+<rect x="210" y="2545" width="482.571" height="21" rx="5" fill="#8fc5ff"/>
+<text x="1370" y="2562" font-size="18" font-weight="400" fill="#f1f6fc" text-anchor="end">445,79 с</text>
+<text x="50" y="2630" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">Серый — streamLeadO, голубой — streamStepC. Обе записи включают ожидание в равновесии; проверены все 27 команд.</text>
+<text x="50" y="2674" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">Реальное время зависит от нагрузки. Ускорение расчёта отдельного шага не означает ускорения всего маршрута.</text>
+</g></svg>

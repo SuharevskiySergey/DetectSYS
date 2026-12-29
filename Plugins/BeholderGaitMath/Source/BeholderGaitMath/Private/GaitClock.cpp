@@ -2,12 +2,16 @@
 #include "GaitBindings.h"
 #include "GaitMeter.h"
 #include "GaitDrive.h"
+#include "GaitStands.h"
 #include "GaitSurface.h"
 #include "GaitFilm.h"
 #include "Misc/ScopeExit.h"
 #include "Misc/FileHelper.h"
 #include "Misc/CommandLine.h"
+#include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
+#include "Stats/ThreadIdleStats.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -27,6 +31,118 @@ struct FGaitClock
 };
 TMap<TWeakObjectPtr<AActor>, TSharedPtr<FGaitClock>> Clocks;
 FDelegateHandle TickHandle;
+
+#if !UE_BUILD_SHIPPING
+// От конца одного TickGaits до следующего. Включение не требует подробного
+// LogTemp: можно отделить работу самой трассировки от задержки кадра.
+static TAutoConsoleVariable<float> FrameReport(TEXT("beholder.FrameReportMs"),0.f,
+    TEXT("Report intervals between gait ticks at or above this many ms (0 disables)."));
+static TAutoConsoleVariable<int32> FrameSeries(TEXT("beholder.FrameSeries"),0,
+    TEXT("Buffer up to 131072 consecutive gait frame measurements; write CSV at world teardown."));
+struct FFrameReport
+{
+    FDelegateHandle BeginHandle,EndHandle,StartHandle,DoneHandle,GCStartHandle,GCStopHandle,FlushHandle;
+    TWeakObjectPtr<UWorld> LastWorld;
+    double Last=0.,Begin=0.,End=0.,Start=0.,Done=0.,GCStart=0.,GC=0.;
+    uint64 Frame=0,Tick=0;
+    uint32 StartWaits=0;
+    struct FRow
+    {
+        uint64 Number,Tick;
+        double World,Interval,WorldTail,FrameTail,Boundary,PreWorld,Actors,Drive,GC;
+        double Surface,Choice,Forecast,Handoff,Idle,ActorWait;
+    };
+    TArray<FRow> Rows;
+
+    void Flush(UWorld* W)
+    {
+        if (W!=LastWorld || Rows.IsEmpty()) return;
+        FString Text=TEXT("frame,world,interval,worldTail,frameTail,boundary,preWorld,actors,drive,gc,surface,choice,forecast,handoff,idle,actorWait,tick\n");
+        Text.Reserve(Rows.Num()*160+128);
+        for (const auto& R:Rows)
+            Text.Appendf(TEXT("%llu,%.9f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%llu\n"),
+                R.Number,R.World,R.Interval,R.WorldTail,R.FrameTail,R.Boundary,R.PreWorld,R.Actors,R.Drive,
+                R.GC,R.Surface,R.Choice,R.Forecast,R.Handoff,R.Idle,R.ActorWait,R.Tick);
+        const auto Path=FPaths::ProjectSavedDir()/FString::Printf(TEXT("GaitFrames-%s.csv"),*FGuid::NewGuid().ToString());
+        if (!FFileHelper::SaveStringToFile(Text,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            UE_LOG(LogTemp,Error,TEXT("Gait series write failed: %s"),*Path);
+        Rows.Empty();
+    }
+
+    void Register()
+    {
+        BeginHandle=FCoreDelegates::OnBeginFrame.AddLambda([this](){ Begin=FPlatformTime::Seconds(); });
+        EndHandle=FCoreDelegates::OnEndFrame.AddLambda([this](){ End=FPlatformTime::Seconds(); });
+        StartHandle=FWorldDelegates::OnWorldTickStart.AddLambda([this](UWorld* W,ELevelTick,float)
+        {
+            if (W!=LastWorld) return;
+            Start=FPlatformTime::Seconds();
+            StartWaits=UE::Stats::FThreadIdleStats::Get().Waits;
+        });
+        DoneHandle=FWorldDelegates::OnWorldTickEnd.AddLambda([this](UWorld* W,ELevelTick,float)
+        {
+            if (W==LastWorld) Done=FPlatformTime::Seconds();
+        });
+        GCStartHandle=FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([this]()
+        {
+            if (IsInGameThread()) GCStart=FPlatformTime::Seconds();
+        });
+        GCStopHandle=FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([this]()
+        {
+            if (IsInGameThread() && GCStart>0.) { GC+=FPlatformTime::Seconds()-GCStart; GCStart=0.; }
+        });
+        FlushHandle=FWorldDelegates::OnWorldBeginTearDown.AddRaw(this,&FFrameReport::Flush);
+    }
+    void Unregister()
+    {
+        FCoreDelegates::OnBeginFrame.Remove(BeginHandle);
+        FCoreDelegates::OnEndFrame.Remove(EndHandle);
+        FWorldDelegates::OnWorldTickStart.Remove(StartHandle);
+        FWorldDelegates::OnWorldTickEnd.Remove(DoneHandle);
+        FCoreUObjectDelegates::GetPreGarbageCollectDelegate().Remove(GCStartHandle);
+        FCoreUObjectDelegates::GetPostGarbageCollect().Remove(GCStopHandle);
+        FWorldDelegates::OnWorldBeginTearDown.Remove(FlushHandle);
+    }
+    void Report(UWorld* W,double Entered)
+    {
+        const double Threshold=FrameReport.GetValueOnGameThread();
+        const bool Series=FrameSeries.GetValueOnGameThread()!=0;
+        if (!(Threshold>0.) && !Series) { LastWorld.Reset(); Rows.Empty(); return; }
+        if (LastWorld!=W) { Rows.Reset(); Tick=0; }
+        // В редакторе возможны кадры без тика игрового мира. Считать
+        // вызовы до проверки меток: потеря строки останется видна в CSV.
+        ++Tick;
+        const double Now=FPlatformTime::Seconds();
+        const double Interval=1000.*(Now-Last);
+        const auto* T=GaitMeter::Times;
+        const bool Ordered=LastWorld==W && GFrameCounter>Frame && Last<=Done && Done<=End &&
+            End<=Begin && Begin<=Start && Start<=Entered;
+        if (Series && LastWorld==W && (!Ordered || GFrameCounter!=Frame+1))
+            UE_LOG(LogTemp,Warning,TEXT("Gait series gap %llu -> %llu tick %llu world %.9f interval %.5f ms ordered %d"),
+                Frame,GFrameCounter,Tick,W->GetTimeSeconds(),Interval,Ordered);
+        if (Ordered && Series && Rows.Num()<131072)
+        {
+            // Никаких файловых операций на измеряемом кадре. Длительность
+            // ожидания события вложена в actors; пауза ограничителя FPS — в preWorld.
+            const uint32 Waits=UE::Stats::FThreadIdleStats::Get().Waits;
+            Rows.Add(FRow{GFrameCounter,Tick,W->GetTimeSeconds(),Interval,1000.*(Done-Last),1000.*(End-Done),
+                1000.*(Begin-End),1000.*(Start-Begin),1000.*(Entered-Start),1000.*(Now-Entered),1000.*GC,
+                T[GaitMeter::Surface],T[GaitMeter::Choice],T[GaitMeter::Forecast],T[GaitMeter::Handoff],
+                1000.*FApp::GetIdleTime(),Waits>=StartWaits ? FPlatformTime::ToMilliseconds(Waits-StartWaits) : -1.});
+        }
+        if (Ordered && Threshold>0. && (Interval>=Threshold || T[GaitMeter::Choice]>.1))
+            UE_LOG(LogTemp,Display,TEXT("Gait stages %.6f interval %.3f worldTail %.3f frameTail %.3f boundary %.3f preWorld %.3f actors %.3f drive %.3f gc %.3f surface %.3f choice %.3f forecast %.3f"),
+                W->GetTimeSeconds(),Interval,1000.*(Done-Last),1000.*(End-Done),1000.*(Begin-End),
+                1000.*(Start-Begin),1000.*(Entered-Start),1000.*(Now-Entered),1000.*GC,
+                T[GaitMeter::Surface],T[GaitMeter::Choice],T[GaitMeter::Forecast]);
+        Last=Now;
+        LastWorld=W;
+        Frame=GFrameCounter;
+        GC=0.;
+    }
+};
+FFrameReport Frames;
+#endif
 
 bool Current(AActor* Body, const FGaitClock& Clock)
 {
@@ -107,8 +223,17 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
     static const bool Profile = FParse::Param(FCommandLine::Get(),TEXT("BeholderProfile")) && !GIsEditor;
     static TWeakObjectPtr<AActor> Demo;
     static FString Rows = TEXT("time,dt,clock_ms,plan_ms,sweep_ms,pose_ms,skin_ms,demo,result,gait,pair,executing,index,body,orders,x,y,z,phase,foot,cursor,forecast,serial,join_start,surface,swing,pace,segments,requested,surface_ms\n");
+#if !UE_BUILD_SHIPPING
+    const double Entered=FPlatformTime::Seconds();
+#endif
     GaitDrive::Tick(World,Dt);
     GaitSurface::TickMotions(World,Dt);
+    GaitStands::UpdatePlayback(World,Dt);
+#if !UE_BUILD_SHIPPING
+    Frames.Report(World,Entered);
+#endif
+    if (GaitMeter::Times[GaitMeter::Surface]>0.)
+        UE_LOG(LogTemp,Verbose,TEXT("Gait frame %.6f surface %.5f"),World->GetTimeSeconds(),GaitMeter::Times[GaitMeter::Surface]);
     // Integrate the visual envelope once per frame, even after gait motion stops.
     ON_SCOPE_EXIT { GaitFilm::Tick(World,Dt); };
     if (Clocks.IsEmpty() && !Profile)
@@ -198,11 +323,17 @@ void TickGaits(UWorld* World, ELevelTick Type, float Dt)
 
 void RegisterGaitClock()
 {
+#if !UE_BUILD_SHIPPING
+    Frames.Register();
+#endif
     TickHandle = FWorldDelegates::OnWorldPostActorTick.AddStatic(TickGaits);
     GaitDrive::Register();
 }
 void UnregisterGaitClock()
 {
+#if !UE_BUILD_SHIPPING
+    Frames.Unregister();
+#endif
     FWorldDelegates::OnWorldPostActorTick.Remove(TickHandle);
     GaitDrive::Unregister();
     Clocks.Empty();

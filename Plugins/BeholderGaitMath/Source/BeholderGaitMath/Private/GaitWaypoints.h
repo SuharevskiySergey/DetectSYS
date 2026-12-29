@@ -17,6 +17,163 @@ struct FWaypoint
     FVector Tangent=FVector::ZeroVector;
     double Curvature=0.;
     double TargetSpan=0.;
+    bool OpenExit=false;
+};
+
+template<class CanStand,class CanCross>
+void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
+    CanStand Stand,CanCross Cross,double MaxCut=134.);
+
+// Поиск на горизонтали между окнами движения. Узел — место для корпуса
+// и всех четырёх треног. В очереди остаются только координаты и цены:
+// ни один результат зондирования не передаётся исполнителю как захват.
+struct FGroundSearch
+{
+    struct FNode
+    {
+        FIntPoint Cell;
+        int Parent;
+        double Cost;
+        bool Closed=false;
+    };
+    struct FOpen
+    {
+        int Id;
+        double Cost,Estimate;
+        bool operator<(const FOpen& B) const
+        {
+            if (Estimate!=B.Estimate) return Estimate<B.Estimate;
+            return Cost!=B.Cost ? Cost>B.Cost : Id<B.Id;
+        }
+    };
+    TArray<FNode> Nodes;
+    TArray<FOpen> Queue;
+    TMap<FIntPoint,int> Index;
+    TArray<FWaypoint> Route,Grid;
+    FVector Start,Goal;
+    FTransform Pose,Intent;
+    TWeakObjectPtr<AActor> Owner,Target;
+    uint32 Revision;
+    int Serial,Visited=0,Slices=0,Retry=0,Check=INDEX_NONE;
+    double Width=80.,PeakMs=0.,Cut=0.;
+    bool More=true;
+
+    void Restart()
+    {
+        Index.Reset();
+        Nodes.Reset();
+        Queue.Reset();
+        Route.Reset();
+        Grid.Reset();
+        Cut=0.;
+        Check=INDEX_NONE;
+        Index.Add(FIntPoint::ZeroValue,0);
+        Nodes.Add({FIntPoint::ZeroValue,INDEX_NONE,0.});
+        Queue.HeapPush(FOpen{0,0.,(Goal-Start).Size()});
+    }
+
+    // Сначала только геометрия. Проверять все новые хорды и площади
+    // треног тем же бюджетом, что и поиск. Не раскрывать стойку до
+    // проверки всего остатка пути до выхода.
+    void Sketch(double Trim)
+    {
+        Cut=Trim;
+        Route=Grid;
+        if (Cut>0.)
+        {
+            auto Defer=[](FVector,FVector){return true;};
+            RoundGroundPath(Start,Width,Route,Defer,Defer,Cut);
+        }
+        Check=Route.Num()-1;
+    }
+
+    template<class CanStand,class CanCross,class CanOpen>
+    bool Advance(CanStand Stand,CanCross Cross,CanOpen Open,double Until)
+    {
+        constexpr double Step=40.;
+        auto Point=[&](FIntPoint C){return Start+FVector(C.X*Step,C.Y*Step,0.);};
+        const auto Up=FVector::UpVector;
+        ++Slices;
+        // Ограничены и число обращений к миру, и время. Из одной клетки
+        // выходы проверяются вместе. Удалять старые цены тоже порциями.
+        for (int Work=0;Work<32 && (!Work || FPlatformTime::Seconds()<Until);++Work)
+        {
+            if (Check>=0)
+            {
+                // Пока искали дальний конец, проход или пол могли измениться.
+                const FVector A=Check+1==Route.Num() ? Start : Route[Check+1].Point;
+                const FVector B=Route[Check].Point;
+                if (!Cross(A,B) || !Stand(B,Up))
+                {
+                    if (Cut>0.)
+                    {
+                        Sketch(Cut>=48. ? Cut*.5 : 0.);
+                        return false;
+                    }
+                    if (++Retry>2) { More=false; return false; }
+                    UE_LOG(LogTemp,Display,TEXT("Ground survey invalidated at %s"),*B.ToString());
+                    Restart();
+                    return false;
+                }
+                // Даже от ширины 64 до 105 см хватает четырёх обычных
+                // циклов. Не добавлять перестановок ради расширения.
+                if (Check<4) Route[Check].OpenExit=Open(A,B);
+                if (--Check<0)
+                {
+                    int Free=0;
+                    while (Free<Route.Num() && Route[Free].OpenExit) ++Free;
+                    for (int I=0;I<Free;++I)
+                        Route[I].TargetSpan=FMath::Min(105.,Width+12.*(Free-I));
+                    More=false;
+                    return true;
+                }
+                continue;
+            }
+            if (Queue.IsEmpty() || Nodes.Num()>=8192)
+            {
+                if (Width>64.) { Width=64.; Restart(); return false; }
+                More=false;
+                return false;
+            }
+            FOpen Best;
+            Queue.HeapPop(Best,EAllowShrinking::No);
+            if (Nodes[Best.Id].Closed || Nodes[Best.Id].Cost!=Best.Cost) continue;
+            Nodes[Best.Id].Closed=true;
+            ++Visited;
+            const auto Here=Nodes[Best.Id];
+            const FVector A=Point(Here.Cell);
+            const double Distance=(Goal-A).Size();
+            if (Distance<=Step*1.5 && (Distance<.01 || (Cross(A,Goal) && Stand(Goal,Up))))
+            {
+                if (Distance>=.01) Grid.Add({Goal,Up,Width});
+                for (int I=Best.Id;I>0;I=Nodes[I].Parent)
+                    Grid.Add({Point(Nodes[I].Cell),Up,Width});
+                Sketch(Grid.Num()<=256 ? 112. : 0.);
+                UE_LOG(LogTemp,Verbose,TEXT("Ground survey candidate %d cells, %d expanded"),Grid.Num(),Visited);
+                return false;
+            }
+            for (FIntPoint Dir:{FIntPoint(1,0),FIntPoint(-1,0),FIntPoint(0,1),FIntPoint(0,-1)})
+            {
+                if (Nodes.Num()>=8192) break;
+                const auto Cell=Here.Cell+Dir;
+                const double Cost=Here.Cost+Step+
+                    (Here.Parent>=0 && Here.Cell-Nodes[Here.Parent].Cell!=Dir ? 8. : 0.);
+                const int* Known=Index.Find(Cell);
+                if (Known && (Nodes[*Known].Closed || Nodes[*Known].Cost<=Cost)) continue;
+                const FVector B=Point(Cell);
+                if (!Cross(A,B) || !Stand(B,Up)) continue;
+                const int Id=Known ? *Known : Nodes.Num();
+                if (Known) Nodes[Id]={Cell,Best.Id,Cost};
+                else
+                {
+                    Index.Add(Cell,Id);
+                    Nodes.Add({Cell,Best.Id,Cost});
+                }
+                Queue.HeapPush(FOpen{Id,Cost,Cost+(Goal-B).Size()});
+            }
+        }
+        return false;
+    }
 };
 
 // The search grid establishes clearance, not cadence. Replace collinear
@@ -24,7 +181,7 @@ struct FWaypoint
 // Admit only arcs whose sampled footprints AND swept chords fit.
 template<class CanStand,class CanCross>
 void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
-    CanStand Stand,CanCross Cross)
+    CanStand Stand,CanCross Cross,double MaxCut)
 {
     const FVector Up=FVector::UpVector;
     TArray<FVector> Corners={Origin};
@@ -86,7 +243,7 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
         const FVector In=A.GetSafeNormal(),Out=B.GetSafeNormal();
         const double Angle=FMath::Acos(In|Out);
         const FVector Axis=(In^Out).GetSafeNormal();
-        const double Trim=FMath::Min3(134.,A.Size()*(I==1 ? .75 : .46),
+        const double Trim=FMath::Min3(MaxCut,A.Size()*(I==1 ? .75 : .46),
             B.Size()*(I+2==Corners.Num() ? .72 : .46));
         bool Rounded=false;
         if (!Axis.IsZero() && Angle>.01 && Angle<2.95)

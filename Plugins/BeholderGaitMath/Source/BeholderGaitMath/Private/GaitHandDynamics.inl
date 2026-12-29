@@ -17,6 +17,17 @@ GaitDynamics::FHands FPlan::HandExit(const FSample& A,const FSample& B,const FSa
             continue;
         }
         if (!C || !(U>0.)) continue;
+        if (EdgePass && ChangingFeet && (K==B.Swing || K==B.Partner) &&
+            (A.FreeSeat(I) || C->FreeSeat(I)))
+        {
+            // Первая/последняя скорость вылета задаётся относительно
+            // вращающегося гнезда. Ограничение мировой хорды соседним
+            // коротким интервалом увело бы кисть поперёк оси перед посадкой.
+            const auto Reach=Point-(Roots[I]*B.Body).GetLocation();
+            Result.Velocity[K]=Exit.Linear+(Exit.Angular^(Point-Center(B)))+
+                Reach*(A.FreeSeat(I) ? 1.5/T : -1.5/U);
+            continue;
+        }
         const auto In=(Point-HandAt(A,K))/T,Out=(HandAt(*C,K)-Point)/U;
         if ((In|Out)>0.)
             Result.Velocity[K]=((In*U+Out*T)/(T+U)).GetClampedToMaxSize(1.5*FMath::Min(In.Size(),Out.Size()));
@@ -78,7 +89,7 @@ bool FPlan::Coupled(const FSample& A,const FSample& B,const GaitDynamics::FWrenc
     FWrench External{Request.Force+Cost.Force,Request.Torque+Cost.Torque};
     if (!Resolve(B,&A,External,Forces,Release,Aim,&Hands))
     {
-        UE_LOG(LogTemp,Verbose,TEXT("Inertia solve swing %d unload %d force %s torque %s"),
+        UE_LOG(LogTemp,VeryVerbose,TEXT("Inertia solve swing %d unload %d force %s torque %s"),
             B.Swing,Release,*External.Force.ToString(),*External.Torque.ToString());
         return false;
     }

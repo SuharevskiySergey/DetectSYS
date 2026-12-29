@@ -612,6 +612,7 @@ static bool StopOnHolds(FPlan& P,int Lost=INDEX_NONE)
 
 #include "GaitSuspension.inl"
 #include "GaitGetUp.inl"
+#include "GaitCatchStride.inl"
 
 // При отсутствии следующего желания постепенно гасим обе скорости.
 // Конечная точка свободна и определяется доступным тормозным путём.
@@ -693,7 +694,8 @@ static bool PlanRecovery(AActor* Body,FPlan& Source)
                 ((Return || Obstacle>=0) && Count>=3 && !Still(Source));
             Order->Scheduled=Duration(*P);
             if (Count<=2 && Source.Suspension.IsEmpty())
-                Remind(Body,EMoveLimit::FewHolds,TEXT("Менее трёх опор. Вместо маршрута выбрано гашение раскачки"));
+                UE_LOG(LogTemp,Display,TEXT("Гашение раскачки на подвесе: захватов %d, центр %s"),
+                    Count,*P->Dynamics.Center.ToString());
             Install(Body,P,Order);
             return true;
         }

@@ -132,6 +132,7 @@ bool FPlan::Reposition(bool VerifyNow)
         const FVector Travel=(Forward*FMath::Min(Range,Option.Length)+Side*Option.Sideways).GetClampedToMaxSize(Limit);
         if ((Delta-Travel).Size2D()>=Delta.Size2D()-.5) continue;
         auto Next=Continuation(S);
+        Next->Dynamics=Dynamics;
         Next->DesiredDrop=DesiredDrop;
         Next->SearchPass=I+1;
         if (!Next->LocalStep(Travel,LowPass() && OnFeet() ? FMath::Min(Option.Span,82.) : Option.Span)) continue;

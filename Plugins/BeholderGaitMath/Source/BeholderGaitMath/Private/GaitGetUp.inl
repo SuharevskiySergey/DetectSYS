@@ -367,7 +367,10 @@ static bool Regroup(FPlan& P,int WithdrawSlot)
     if (Holds(Base)<3 || !Still(P) || Base.Falling || !P.Effort.Hands.Coupled) return false;
     FState End=P.Dynamics;
     End.Velocity=End.Omega=FVector::ZeroVector;
-    End.Orientation=LevelFace(End.Orientation);
+    // Выравнивание посреди обхода плиты уводит гнёзда от удерживаемых
+    // когтей. Сохранить наклон до построения продолжения между гранями.
+    const bool Rim=Suspension::AcrossRim(Base);
+    if (!Rim) End.Orientation=LevelFace(End.Orientation);
     int Remove=INDEX_NONE;
     double Floor=0.,Count=0.;
     for (int K=0;K<Base.Count();++K)
@@ -381,7 +384,7 @@ static bool Regroup(FPlan& P,int WithdrawSlot)
             ++Count;
         }
     }
-    if (Count) End.Center.Z=Floor/Count+105.;
+    if (Count && !Rim) End.Center.Z=Floor/Count+105.;
     Base.Swing=Base.Partner=-1;
     const auto Rate=LegForceRate.GetValueOnGameThread();
     if (!(Rate>0.)) return false;

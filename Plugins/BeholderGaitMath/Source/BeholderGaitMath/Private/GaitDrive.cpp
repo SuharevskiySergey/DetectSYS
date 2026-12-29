@@ -57,6 +57,12 @@ struct FDisplay
 };
 static TMap<TWeakObjectPtr<UWorld>,FDisplay> Displays;
 
+bool PendingFieldOff(AActor* Body)
+{
+    const auto* D=Displays.Find(Body->GetWorld());
+    return D && D->Body==Body && D->PendingOff;
+}
+
 static FAutoConsoleCommandWithWorldAndArgs InertiaCommand(TEXT("beholder.Inertia"),
     TEXT("Independent nine-body rig above a stationary stance: stand, hang, pair, off"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
@@ -261,7 +267,11 @@ void Track(AActor* Navigator,AActor* Host)
 
 void Tick(UWorld* World,float Dt)
 {
-    GaitStands::Tick(World,Dt);
+    auto* Player=World->GetFirstPlayerController();
+    const bool J=Player && Player->WasInputKeyJustPressed(EKeys::J);
+    const bool Heavy=J && (Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift) ||
+        Player->WasInputKeyJustPressed(EKeys::LeftShift) || Player->WasInputKeyJustPressed(EKeys::RightShift));
+    GaitStands::Tick(World,Dt,J && !Heavy);
     auto* D=Displays.Find(World);
     if (!D) return;
     auto* Nav=D->Navigator.Get();
@@ -277,7 +287,6 @@ void Tick(UWorld* World,float Dt)
         D->Speed=D->Distance/D->Seconds;
         D->Seconds=D->Distance=0.;
     }
-    auto* Player=World->GetFirstPlayerController();
     if (!Player || !Player->IsLocalController()) return;
     if (World->GetNetMode()==NM_Standalone && !GaitStands::OtherBody(Host))
     {
@@ -290,7 +299,6 @@ void Tick(UWorld* World,float Dt)
     for (int I=0;I<UE_ARRAY_COUNT(Rates);++I)
         if (Player->WasInputKeyJustPressed(Rates[I]))
             RateOverride.AsVariable()->Set(float(Values[I]),ECVF_SetByConsole);
-    const bool Heavy=Player->WasInputKeyJustPressed(EKeys::J);
     if (Heavy || Player->WasInputKeyJustPressed(EKeys::H))
     {
         FVector Start;
@@ -316,7 +324,7 @@ void Tick(UWorld* World,float Dt)
 static void Draw(AHUD* Hud,UCanvas* Canvas)
 {
     if (!Canvas || !Hud || !GEngine) return;
-    GaitStands::Draw(Hud,Canvas);
+    const bool Showcase=GaitStands::Draw(Hud,Canvas);
     auto* D=Displays.Find(Hud->GetWorld());
     auto* Nav=D ? D->Navigator.Get() : nullptr;
     if (!Nav || !D->Body.IsValid()) return;
@@ -337,7 +345,7 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     }
     // Keep the shortcuts legible over the light-coloured test decks.
     const FString Controls=TEXT("Ctrl+0  Авто     Ctrl+1–4  Темп     Ctrl+5  Максимум ×5     C  Камера     Backspace  Арена");
-    const FString Stands=TEXT("1  Скорость    2  Ступени    3  Стена    4  Разрыв    5  Плитка    6  Качение    7  Трасса    8  Угол    9  Плита    0  Уступ    L  Лианы");
+    const FString Stands=TEXT("1  Скорость   2  Ступени   3  Стена   4  Разрыв   5  Плитка   6  Качение   7  Трасса   8  Угол   9  Плита   0  Уступ   L  Лианы   J  Прыжки");
     auto* Small=GEngine->GetSmallFont();
     const double Width=Canvas->K2_TextSize(Small,Stands).X;
     const double Scale=FMath::Clamp((Canvas->SizeX-48.)/FMath::Max(1.,Width),.5,1.);
@@ -348,7 +356,7 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const FLinearColor FieldColor=Suppressed ? FLinearColor(1.f,.64f,.24f) : Accent;
     const FLinearColor Panel(.008f,.016f,.032f,.88f);
     // Сообщения принадлежат конкретному телу, включая смену стенда в том же мире.
-    double NoticeY=Bottom-138.;
+    double NoticeY=Bottom-(Showcase ? 38. : 138.);
     const auto Notices=GaitSurface::MovementNotices(D->Body.Get());
     for (int I=Notices.Num()-1;I>=0 && NoticeY>=130.;--I)
     {
@@ -362,6 +370,18 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     }
     const TCHAR* FieldLabel=Suppressed ? TEXT("Телекинез: ВЫКЛ") :
         D->PendingOff ? TEXT("Телекинез: ВКЛ до опоры") : TEXT("Телекинез: ВКЛ");
+    if (Showcase)
+    {
+        const FString Keys=TEXT("J  Сначала      O  Скорость      C  Камера      Backspace  Арена");
+        const FString Field=FString(TEXT("K  "))+FieldLabel;
+        const double KeysWidth=Canvas->K2_TextSize(Small,Keys).X+30.;
+        const double Total=KeysWidth+Canvas->K2_TextSize(Small,Field).X;
+        const double Fit=FMath::Clamp((Canvas->SizeX-48.)/Total,0.,1.);
+        Hud->DrawRect(Panel,12,Bottom-32,Total*Fit+24.,32);
+        Hud->DrawText(Keys,FLinearColor::White,24,Bottom-24,Small,Fit);
+        Hud->DrawText(Field,FieldColor,24+KeysWidth*Fit,Bottom-24,Small,Fit);
+        return;
+    }
     const double FieldWidth=Canvas->K2_TextSize(Small,D->PendingOff ? FieldLabel : TEXT("Телекинез: ВЫКЛ")).X+28.;
     auto* Sight=D->Body->FindComponentByClass<UDetectSightComponent>();
     double Progress=0.;

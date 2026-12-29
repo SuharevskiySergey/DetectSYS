@@ -33,8 +33,6 @@ static bool EnterEmergency(AActor* Body,FPlan& Source)
     Order->Method="Physics";
     Order->Recovering=true;
     Install(Body,P,Order);
-    if (Holds(S)>0 && Holds(S)<=2 && Source.Suspension.IsEmpty())
-        Remind(Body,EMoveLimit::FewHolds,TEXT("Менее трёх опор. Гасим раскачку без готового прогноза"));
     UE_LOG(LogTemp,Display,TEXT("Live physics at %s, grips %d"),*P->Dynamics.Center.ToString(),Holds(S));
     return true;
 }
@@ -54,6 +52,53 @@ static bool ResumeBank(AActor* Body,FPlan& P)
     return true;
 }
 
+// При потере одного кончика два других могут остаться над верхним
+// настилом. Направляем свободную кисть в просвет со стороны срыва.
+// Это лишь цель регулятора, не захват и не прогноз движения корпуса.
+static void FindLowerStep(FPlan& P,const FSample& A)
+{
+    const auto& Status=Conditions.FindChecked(P.Host);
+    if (A.Count()!=4 || Holds(A)!=3 || Status.Neutralized() || A.Up().Z<.98)
+    {
+        P.LowerStep.Reset();
+        return;
+    }
+    int K=0;
+    while (A.Loaded(K)) ++K;
+    const auto& Wrist=A.Foot(K);
+    if (P.LowerStep && P.LowerStep->Foot==K && Status.Health[FSample::Slot(K)]>0. &&
+        P.Current(P.LowerStep->Site)) return;
+    P.LowerStep.Reset();
+    if (!Wrist.Tripod || Wrist.Grip>0. || Wrist.Contoured || Wrist.Rotation.GetAxisZ().Z>-.9999 ||
+        Status.Health[FSample::Slot(K)]<=0.) return;
+    FVector Gap=FVector::ZeroVector;
+    int Lost=0;
+    for (const auto& Tip:Wrist.Claws)
+        if (!P.PatchCurrent(Tip)) { Gap+=Tip.Point-Wrist.Point; ++Lost; }
+    if (!Lost || Lost==3 || Gap.IsNearlyZero()) return;
+    const auto Up=FVector::UpVector;
+    const auto Toward=Gap.GetSafeNormal2D();
+    auto Lift=Wrist;
+    Lift.Point+=Up*2.;
+    if (!P.ClawsClear(Wrist,Lift)) return;
+    for (double D:{4.,8.,12.,16.,20.,24.,32.,40.})
+    for (const auto Dir:{Toward,FVector::ForwardVector,-FVector::ForwardVector,FVector::RightVector,-FVector::RightVector})
+    {
+        if ((Dir|Toward)<.25) continue;
+        const auto X=Wrist.Point+Dir*D;
+        FAnchor Hit;
+        if (!P.Probe(X+Up*3.,X-Up*24.,Hit) || Hit.Normal.Z<.99999 || Hit.Point.Z>=Wrist.Point.Z-.1 ||
+            !P.Plant(Wrist,Hit) || !Hit.Angles.Equals(Wrist.Angles,.001) || !P.Current(Hit)) continue;
+        auto Over=Hit;
+        Over.Point.Z+=Lift.Head().Z-Over.Head().Z;
+        if (!P.ClawsClear(Lift,Over) || !P.ClawsClear(Over,Hit)) continue;
+        P.LowerStep=FPlan::FLowerStep{Hit,K,Lift.Head().Z};
+        UE_LOG(LogTemp,Display,TEXT("Live physics: lower tripod slot %d offset %s"),
+            FSample::Slot(K),*(Hit.Head()-Wrist.Head()).ToString());
+        return;
+    }
+}
+
 static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
 {
     if (!P.Live(Body,false)) return false;
@@ -68,6 +113,7 @@ static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
         P.Effort.LoseGrip(K,Arm*.01,(P.HandAt(Start,K)-P.Dynamics.Center)*.01);
     }
     Start.Falling=!Holds(Start);
+    FindLowerStep(P,Start);
     P.Cursor=0;
     P.Route.Reset();
     P.Route.Add(MoveTemp(Start));
@@ -125,6 +171,12 @@ static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
                 auto Predicted=State;
                 auto Loads=Forces;
                 FSample B;
+                // Буферы общие, но причину отказа берём только из
+                // текущей пробы, в том числе если до Clear не дошли.
+                Sweep.Obstruction=nullptr;
+                Sweep.Slot=INDEX_NONE;
+                Sweep.Conflict=0;
+                Tether=INDEX_NONE;
                 if (!InertiaSlice(P,A,B,Step,Predicted,Loads,&Command,Tether)) continue;
                 if (!ClearDrift(P,A,B,Sweep,Loads))
                 {
@@ -140,7 +192,11 @@ static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
                         Valid&=F.Size()<=Status.Health[I]*GaitDynamics::Capacity(B.Points[I],
                             P.Limits[I]*(B.Points[I].Num()-1),Arm.GetRotation().UnrotateVector(F))+1.e-6;
                     }
-                    if (!Valid) continue;
+                    if (!Valid)
+                    {
+                        Sweep.Block(TEXT("превышено усилие после изменения изгиба"));
+                        continue;
+                    }
                 }
                 Boundary=!Loads.Impacts.IsEmpty() || A.Missing!=B.Missing;
                 P.RatesOfBody.Add({Predicted.Velocity,Predicted.Omega});
@@ -167,8 +223,25 @@ static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
             Order.Reconsider=true;
             return true;
         }
-        UE_LOG(LogTemp,Warning,TEXT("Live physics constraint at %s slot %d: %s"),*P.Dynamics.Center.ToString(),
-            Sweep.Slot,Sweep.Obstruction ? Sweep.Obstruction : TEXT("усилие или связь"));
+        UE_LOG(LogTemp,Warning,TEXT("Live physics constraint at %s slot %d pair 0x%02x: %s"),*P.Dynamics.Center.ToString(),
+            Sweep.Slot,Sweep.Conflict,Sweep.Obstruction ? Sweep.Obstruction : TEXT("усилие или связь"));
+        if (Sweep.Conflict || Sweep.Slot>=0)
+        {
+            const auto& Here=P.Route[0];
+            for (int K=0;K<Here.Count();++K)
+            {
+                const int I=FSample::Slot(K);
+                if (!(Sweep.Conflict&(1<<I)) && Sweep.Slot!=I) continue;
+                const auto Frame=P.Roots[I]*Here.Body;
+                UE_LOG(LogTemp,Verbose,TEXT("Drift peer %d held %d root %s eye %s velocity %s tension %.6f"),I,
+                    Here.Loaded(K),*Frame.GetLocation().ToString(),*P.HandAt(Here,K).ToString(),
+                    *P.Effort.Hands.Velocity[K].ToString(),P.Effort.Hands.Tension[K]);
+                for (int J=0;J<Here.Points[I].Num();++J)
+                    UE_LOG(LogTemp,Verbose,TEXT("Peer point %d.%d %s radius %.6f"),I,J,
+                        *Frame.TransformPosition(Here.Points[I][J]).ToString(),J==40 ? P.Eyes[I] :
+                        Frame.GetScale3D().X*GaitFilm::ShaftRadius(P.Widths[I],Here.Points[I][J].Size()));
+            }
+        }
         Order.Reconsider=true;
         return true;
     }

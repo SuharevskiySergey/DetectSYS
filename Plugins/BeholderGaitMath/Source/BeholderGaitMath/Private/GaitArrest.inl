@@ -10,7 +10,7 @@ static bool Fit(const FPlan& P,const FSample& A,FSample& B,bool Redistribute=fal
 {
     for (int K=0;K<(P.Directed ? B.Count() : 4);++K)
     {
-        if (B.InterceptMask&(1<<K)) continue; // отдельная дуга перехвата
+        if ((B.InterceptMask|B.Guided)&(1<<K)) continue; // перехват или путь за ребром
         const int I=FSample::Slot(K);
         const auto Old=P.Roots[I]*A.Body,Frame=P.Roots[I]*B.Body;
         const auto& Seed=A.Points[I];

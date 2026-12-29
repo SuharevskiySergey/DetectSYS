@@ -10,12 +10,13 @@ def bridge(data):
     mixed, ceiling, finish = (data[k] for k in ('mixed', 'ceiling', 'finish'))
     assert mixed[1] < ceiling[1] < finish[1] and finish == data['rows'][-1]
     assert mixed[8] == [0, 2, 5, 7] and ceiling[8] == [1, 3, 5, 7]
-    arrival = data['arrival'] if case == 'gaprest' else finish
+    check_rest = case in ('gaprest', 'gaprealview', 'gapfieldvary')
+    arrival = data['arrival'] if check_rest else finish
     assert arrival[8] == finish[8] == [0, 2, 4, 6] and math.dist(arrival[2], (900., 0., 0.)) < .1
-    assert bool(data['fieldPeak']) == (case in ('gapfield', 'gapcut', 'gapdamp'))
+    assert bool(data['fieldPeak']) == (case in ('gapfield', 'gapfieldvary', 'gapcut', 'gapdamp'))
     if case in ('gapvary', 'gaprest'):
         assert 0. < data['minDt'] < 1./60. < data['maxDt']
-    if case == 'gaprest':
+    if check_rest:
         settled = data['quietSince']
         assert arrival[1] <= settled[1] <= finish[1]-.5 and finish[0]-settled[0] >= .5
         tail = [r for r in data['rows'] if r[0] >= arrival[0]]
@@ -122,6 +123,26 @@ def rise(data):
     return result
 
 
+def tile(data):
+    """Частичный срыв на T: от первого контакта до следующего желания."""
+    points = [data[k] for k in ('armed', 'slow', 'upperTouch', 'beforeLoss', 'lost', 'caught', 'returned', 'finish')]
+    assert all(a[0] < b[0] and a[1] < b[1] for a, b in zip(points, points[1:]))
+    assert [r[-1] for r in points] == [7]*7+[8]
+    assert [r[9] for r in points[2:7]] == ['Walk', 'Walk', 'Physics', 'Physics', 'Walk']
+    touch, loaded, lost, caught, returned, finish = points[2:]
+    assert lost[8] == [2, 4, 6] and data['physicsSerial'] > 0
+    assert all(r[8] == [0, 2, 4, 6] for r in (touch, loaded, caught, returned, finish))
+    assert math.dist(points[0][2], (4180., 0., 0.)) < .1 and math.dist(finish[2], (4600., 0., 0.)) < .1
+    upper, lower = data['upperTips'], data['lowerTips']
+    assert len(upper) == len(lower) == 3
+    assert sum(4300. < x < 4420. and y < 0. for x, y, z in upper) == 1
+    assert all(4300. < x < 4420. and y < 0. and abs(z+115.) < .01 for x, y, z in lower)
+    delta = [[b-a for a, b in zip(u, v)] for u, v in zip(upper, lower)]
+    assert all(abs(d[2]+10.) < .01 and math.dist(d, delta[0]) < .01 for d in delta)
+    return dict(shiftCm=delta[0], contactToLoad=loaded[1]-touch[1], regrab=caught[1]-lost[1],
+                handBack=returned[1]-caught[1], serial=data['physicsSerial'])
+
+
 def review(data):
     assert data['passed'] and not data['finalPIE'] and data['frames'] == data['coupled'] > 0
     assert not data['repeats'] and not data['worstDelay'] and data['slip'] < .01
@@ -134,7 +155,7 @@ def review(data):
         slots = flying + planted
         assert len(slots) == len(set(slots)) and set(slots) <= set(range(8)), row
     assert all(a[0] < b[0] and a[1] <= b[1]+1.e-8 for a, b in zip(rows, rows[1:]))
-    if data['case'].endswith('view'):
+    if data['case'] in ('getupview', 'gapview'):
         shots = data['shots']
         assert len(shots) == len(set(data['images'])) == 6
         assert all(a[0] < b[0] and a[1] < b[1] for a, b in zip(shots, shots[1:]))
@@ -146,7 +167,10 @@ def review(data):
             assert shots[1][8] == data['mixed'][8] and shots[1][2][0] < 60.1 < shots[2][2][0]
     lag = [(r[0]-rows[0][0])-(r[1]-rows[0][1]) for r in rows]
     assert min(lag) > -.0001
-    result = bridge(data) if data['case'].startswith('gap') else rise(data)
+    if data['case'] == 'trailcatch':
+        result = tile(data)
+    else:
+        result = bridge(data) if data['case'].startswith('gap') else rise(data)
     return dict(case=data['case'], maxSampledLag=max(lag), **result)
 
 

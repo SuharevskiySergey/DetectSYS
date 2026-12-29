@@ -17,7 +17,7 @@
 | Подсистема | Требования | Технические материалы |
 |---|---|---|
 | Корпус, лапы, когти | [Свойства](../boss.md#свойства) | [Цепочка точек](BeholderPointChainLeg.md) · [Наведение Leg7](BeholderLeg7MotionAlgorithm.md) · [Крепление когтей](Lapa5RimIntegration.md) |
-| Движение | [Физика и манёвры](../movmetnt.md) | [Исполнитель UE 5.9](BeholderDynamics.md) · [Управление стендами](BeholderWaypoints.md#play-controls) |
+| Движение | [Физика и манёвры](../movmetnt.md) | [План и результаты](MovementPlan.md) · [Поворот и прыжки на `J`](BeholderWaypoints.md#поворот-и-прыжки) · [Основной Play на `J`](BeholderDynamics.md#основной-play-streamshowa) · [Проверки показа](BeholderDynamics.md#проверка-streamshowa) · [Основной Play на `L`](BeholderDynamics.md#основной-play-streamturnf) · [Повороты, смена желания и задержки](BeholderDynamics.md#проверка-streamturnf) · [Обход и подвес](BeholderDynamics.md#проверка-streamstepc) · [Исполнитель UE 5.9](BeholderDynamics.md) · [Управление стендами](BeholderWaypoints.md#play-controls) |
 | Глаза и бой | [Бой и восприятие](../boss_fight.md) | [Зрение и память DetectSys](DetectSys.md) · [Работа глаз](BeholderEyes.md) · [Ближний бой](BeholderWaypoints.md#melee-demo-ue-59) |
 | Повреждения | [Нейтрализация и регенерация](../boss_fight.md#10-повреждения-нейтрализация-и-регенерация) | [Роли лап](BeholderLegOwnershipContract.md) · [Переходы при уроне](BeholderDamageTransitionPolicy.md) · [Числовая проверка](BeholderDamageNumericVerification.md) |
 

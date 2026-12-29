@@ -6,11 +6,12 @@ import sys
 
 
 UPPER = [1, 3, 5, 7]
+REDIRECTS = ('vineredirect', 'vineturn', 'vineup', 'vinerelay')
 
 
-def exchanges(path):
+def exchanges(path, target=None):
     """Смены пар в rows сохраняются и на T, где нет подробных записей arcs."""
-    assert path and all(a[1] < b[1] and a[2][0] <= b[2][0]+.001 for a, b in zip(path, path[1:]))
+    assert path and all(a[1] < b[1] for a, b in zip(path, path[1:]))
     for row in path:
         moving, held = row[7:9]
         if moving:
@@ -21,6 +22,16 @@ def exchanges(path):
     events = [r for i, r in enumerate(path) if not i or r[7] != path[i-1][7]]
     assert len(events) >= 3 and len(events) % 2 == 1
     assert not events[0][7]
+    # При смене направления на четырёх захватах меняется и ось хода.
+    # До последней посадки требуем продвижения вдоль исходной прямой.
+    # После неё проверяем расстояние и проекцию скорости на новую цель.
+    catch = events[-1][1]
+    for a, b in zip(path, path[1:]):
+        if target is None or a[1] < catch:
+            assert a[2][0] <= b[2][0]+.001
+        else:
+            assert math.dist(b[2], target) <= math.dist(a[2], target)+.001
+            assert sum((x-y)*v for x, y, v in zip(target, a[2], a[3])) >= -.001
     for i in range(1, len(events), 2):
         start, end = events[i:i+2]
         if i > 1:
@@ -29,6 +40,60 @@ def exchanges(path):
         assert end[3][0] > 1. and abs(end[3][2]) < .001
     assert all(r[3][0] > 1. for r in path if events[1][1] <= r[1] <= events[-1][1])
     return events
+
+
+def catch_stride(data):
+    """Отдельное желание из подвеса. Выход из него и возможный срыв — разные события."""
+    case, rows = data['case'], data['rows']
+    assert len(rows) == data['frames'] and all(a[1] < b[1] for a, b in zip(rows, rows[1:]))
+    anchors = [1, 5] if case in ('vinecatchtwo', 'vinecatchcut') else [5]
+    assert sorted(map(int, data['anchors'])) == sorted(map(int, data['peaks'])) == anchors
+    assert min(data['peaks'].values()) > 100. and abs(data['turnYaw']-12.) < .01
+    request = next(data[k] for k in ('blocked', 'weak', 'catchRequest') if k in data)
+    assert request[8:10] == [anchors, 'AnchorTurn'] and request[6] > 0.
+    assert data['unloading'][1] < data['one'][1] < request[1] and request in rows
+    assert math.dist(request[2], (252., 8., -8.)) < .01 and math.hypot(*request[3]) < .001
+    out = dict(arcs=0, initial=anchors, loads=data['peaks'])
+    if case == 'vinecatchblock':
+        assert request == rows[-1] == data['blocked'] and 'air' not in data
+        return dict(out, blocked=True)
+    held, rest = data['held'], data['rest']
+    assert rows[-1] == held and held[1]-rest[1] >= .5
+    tail = rows[rows.index(rest):]
+    assert all(math.dist(r[2], rest[2]) < .001 and math.hypot(*r[3]) < .001 and
+               math.hypot(*r[4]) < .001 and r[8] == rest[8] for r in tail)
+    out.update(rest=rest[2], grips=rest[8], heldSeconds=held[1]-rest[1])
+    if case == 'vinecatchweak':
+        fall, brake = data['fall'], data['braking']
+        assert request[1] < fall[1] < brake[1] <= rest[1] and fall == data['returned']
+        assert not fall[6] and brake[6] > 0. and fall[4][2] < min(-.1, brake[4][2])
+        assert all(5 in r[8] and r[9] != 'CatchStride' for r in rows[rows.index(request):])
+        return dict(out, fallingZ=fall[4][2], brakingZ=brake[4][2], recovered=rest[1]-fall[1])
+    air, touch, end = (data[k] for k in ('air', 'caught', 'exit'))
+    assert request[1] < air[1] < touch[1] < end[1] < rest[1]
+    assert sorted(air[7]+anchors) == touch[8] == end[8] and len(end[8]) == 3
+    assert not touch[7] and math.hypot(*touch[3]) > 1.
+    for r in rows[rows.index(air):rows.index(end)+1]:
+        assert r[9:] == ['CatchStride', 0] and r[7:9] == (air[7:9] if r[1] < touch[1] else touch[7:9])
+    assert [k for k, _, _ in data['atContact']] == air[7]
+    assert max(max(f, v) for _, f, v in data['atContact']) < .001
+    assert data['momentError'] < .01
+    assert math.dist(end[2], data['target']) < .001 and math.hypot(*end[3]) < .001
+    assert [k for k, f in enumerate(data['loadsAtExit']) if math.hypot(*f) > 1.] == end[8]
+    total = [math.fsum(axis) for axis in zip(data['fieldAtExit'], *data['loadsAtExit'])]
+    error = math.dist(total, (0., 0., 5684.))
+    assert error < .01
+    for k in air[7]:
+        assert min(data['lookout'][k]) > 0. and max(data['takeoffLids'][k]) < .001
+    if case == 'vinecatchcut':
+        assert end[1] < data['recover'][1] < rest[1]
+        assert all(not r[6] and set(end[8]).issubset(r[8]) for r in rows if r[1] > end[1])
+        out['afterCut'] = rest[1]-end[1]
+    else:
+        assert held[8] == end[8] and math.dist(held[2], data['target']) < .001
+    return dict(out, acquired=air[7], contact=touch[2], speedAtContact=math.hypot(*touch[3]),
+                catchSeconds=touch[1]-request[1], exitSeconds=end[1]-request[1], exit=end[2],
+                forceError=error, momentError=data['momentError'])
 
 
 def review(data):
@@ -45,14 +110,78 @@ def review(data):
     indices = [i for i, r in enumerate(rows) if r[9] == 'Brachiation']
     path = rows[indices[0]:indices[-1]+1] if indices else []
     assert len(path) == len(indices)
+    if case.startswith('vinecatch'):
+        # На границе 240 см может быть опубликован вход в серию, но
+        # до смены команды не должно начаться ни одного перехвата.
+        assert not path or path == [data['unloading']]
+        start = data['unloading']
+        assert start[8] == UPPER and not start[7] and math.hypot(*start[3]) < .001
+        assert math.dist(start[2], (240., 0., 0.)) < .001
+        return catch_stride(data)
     if case in ('bare', 'course'):
         events = exchanges(path)
         assert all(r[-1] == 5 for r in path)
         return dict(arcs=len(events)//2, firstX=path[0][2][0], lastCatchX=events[-1][2][0],
                     minZ=min(r[2][2] for r in path), minCatchSpeed=min(r[3][0] for r in events[2::2]))
-    short = case in ('gap', 'gapfield', 'gaprecover')
+    if case in ('vineone', 'vinepair'):
+        anchors = [1, 5] if case == 'vinepair' else [5]
+        begin, one, leave, stop, held = (data[k] for k in ('unloading', 'one', 'leave', 'stopped', 'held'))
+        assert begin[8] == one[8] == UPPER and begin[1] < one[1] < leave[1] < stop[1] <= held[1]-.5
+        turn = [r for r in rows if one[1] < r[1] < leave[1]]
+        assert turn and all(r[8] == anchors and r[9] == 'AnchorTurn' and r[6] > 0. for r in turn+[leave])
+        assert data['unloaded'] < 1.e-6
+        if 'peaks' in data:
+            refused = data['refusedStep']
+            assert one[1] < refused[1] < leave[1] and math.hypot(*refused[3]) > 1.
+            assert refused[8] == anchors and refused[9:] == ['AnchorTurn', 0]
+            assert sorted(map(int, data['anchors'])) == sorted(map(int, data['peaks'])) == anchors
+            assert min(data['peaks'].values()) > 100. and abs(data['turnYaw']-12.) < .01
+            peaks = data['peaks']
+        else:
+            assert case == 'vineone' and data['peakOne'] > 100.
+            peaks = {'5': data['peakOne']}
+        assert math.dist(leave[2], (252., 8., -8.)) < .01 and math.hypot(*leave[3]) < .001
+        for r in (stop, held):
+            assert r[9] == 'Levitate' and not r[8] and math.dist(r[2], (342., 8., -8.)) < .01
+            assert math.hypot(*r[3]) < .001 and math.hypot(*r[4]) < .001
+        return dict(arcs=0, loads=peaks, refused='refusedStep' in data,
+                    turnSeconds=leave[1]-one[1], exitSeconds=stop[1]-leave[1])
+    if 'injected' in data:
+        start = data['injected']
+        assert start[2][0] > 207. and start[9] == 'Walk' and not path and not data.get('arcs')
+        if case == 'vineabort':
+            assert data['unloaded']-start[0] >= 3.
+            return dict(arcs=0, unloaded=data['unloaded'])
+        if case == 'vinefuture':
+            end = data['lost']
+            # Короткий прогноз гашения может снова стать доступен после
+            # прямого расчёта. Проверять оба режима и передачу, а не фазу
+            # чередования Physics/Swing в последней выборке.
+            recovery = [r for r in rows if r[0] > start[0]]
+            if not recovery or recovery[-1] != end:
+                recovery.append(end)
+            assert end[1]-start[1] >= 1.35 and end[0]-start[0] < 6.
+            assert all(a[1] < b[1] for a, b in zip([start]+recovery, recovery))
+            assert any(r[9] == 'Physics' for r in recovery)
+            for r in recovery:
+                assert r[8] == [0, 2] and r[9] in ('Physics', 'Swing') and not r[6]
+                assert sorted(r[7]) == ([] if r[9] == 'Physics' else [1, 3, 4, 5, 6, 7])
+        elif case == 'vinenew':
+            end = data['newGoal']
+            assert math.dist(end[2], data['target']) < .01 and math.hypot(*end[3]) < .001 and end[-1] == 0
+        else:
+            assert case in ('vinedelay', 'vineturnoff', 'vineswap')
+            if case == 'vineswap':
+                assert len(set(data['replacement'])) == 2 and start[2][0] > 237.
+            end = data['walked']
+            assert end[2][0] > 260. and not end[6] and end[9] == 'Walk'
+            assert bool(data['fieldPeak']) == (case == 'vineturnoff')
+        assert start[1] < end[1]
+        return dict(arcs=0, afterChange=end[1]-start[1], method=end[9], held=end[8])
+    short = case.startswith('gap')
     assert short or case.startswith('vine')
-    assert bool(data['fieldPeak']) == (case in ('vinefield', 'vinecut', 'gapfield'))
+    assert bool(data['fieldPeak']) == (case in ('vinefield', 'vinecut', 'gapfield', 'gapcut', 'gapdamp',
+                                               'vinefieldvary', 'gapfieldvary'))
     assert data['mixed'][8] == [0, 2, 5, 7] and data['ceiling'][8] == UPPER
     assert data['mixed'][1] < data['ceiling'][1]
     arcs = data.get('arcs', [])
@@ -81,7 +210,7 @@ def review(data):
             assert math.dist(row[4], [*lost[4][:2], lost[4][2]-980.*dt]) < .01
         return dict(result, freeSeconds=dt, systemSpeedZ=fall[4][2])
     # Финиш короткого стенда и возврат навигатору проверяет review_linked_recovery.
-    if not short and case != 'vineredirect':
+    if not short and case not in REDIRECTS:
         end = data['finish']
         assert end == rows[-1] and end[8] == [0, 2, 4, 6] and not end[7]
         arrival = end if case == 'vinewalk' else data['arrival']
@@ -100,7 +229,7 @@ def review(data):
         assert all(math.hypot(*r[3]) < .001 for r in rest)
         assert all(math.dist(a[2], b[2]) < .001*(b[1]-a[1])+1.e-6 for a, b in zip(rest, rest[1:]))
         result.update(settleSeconds=quiet[1]-arrival[1], heldSeconds=end[1]-quiet[1])
-        if case == 'vinefield':
+        if case in ('vinefield', 'vinefieldvary'):
             # На дальнем берегу нет контакта корпуса с полом. Независимо
             # сложить внешние силы всех девяти тел, а не только силы в гнёздах.
             stand = data['fieldStand']
@@ -123,16 +252,29 @@ def review(data):
 
     # В rows попадает каждая смена переносимой пары. Сопоставить с
     # накопленными по всем кадрам экстремумами, включая короткие дуги.
-    events = exchanges(path)
+    events = exchanges(path, data['target'] if case in REDIRECTS else None)
     assert len(events) == 1+2*len(arcs)
     grips = {}
     last = None
+    origin = None
+    relay_error = 0.
     for n, arc in enumerate(arcs):
         off, start, end = (arc[k] for k in ('released', 'first', 'caught'))
         assert start == events[2*n+1] and end == events[2*n+2]
         assert off[1] < start[1] < end[1] and off[8] == end[8] == UPPER
         assert start[7] == arc['moving']
         assert set(map(int, arc['grips'])) == set(start[8])
+        if 'landed' in arc:
+            assert set(map(int, arc['landed'])) == set(start[7])
+            if last:
+                # landed дано от старта стенда, grips — в мире UE.
+                # Для всех переданных кистей должен подходить один сдвиг.
+                for key, point in arc['grips'].items():
+                    shift = [p-q for p, q in zip(point, last['landed'][key], strict=True)]
+                    if origin is None:
+                        origin = shift
+                    relay_error = max(relay_error, math.dist(shift, origin))
+                assert relay_error < .001
         # После переноса каждая кисть следующей опорной пары должна
         # держаться дальше по ходу, а не вернуться в старый след.
         for key, point in arc['grips'].items():
@@ -156,6 +298,8 @@ def review(data):
     assert all(r[3][0] > 1. for r in path if arcs[0]['released'][1] <= r[1] <= end[1])
     durations = [a['caught'][1]-a['released'][1] for a in arcs]
     relays = [b['released'][1]-a['caught'][1] for a, b in zip(arcs, arcs[1:])]
+    if origin is not None:
+        result.update(handedOver=2*len(relays), relayErrorCm=relay_error)
     result.update(firstX=path[0][2][0], lastCatchX=end[2][0], relayX=data['relay'][2][0],
                   fromReleaseToCatch=end[1]-arcs[0]['released'][1],
                   swingSeconds=[min(durations), max(durations)],
@@ -164,19 +308,44 @@ def review(data):
                   minZ=min(a['minZ'] for a in arcs), peakX=max(a['peak'] for a in arcs),
                   minCatchSpeed=min(a['caught'][3][0] for a in arcs),
                   maxLoad=max(a['maxLoad'] for a in arcs), momentError=max(a['momentError'] for a in arcs))
-    if case == 'vineredirect':
-        request, new, stop, held = (data[k] for k in ('redirect', 'redirected', 'stopped', 'held'))
-        assert len(arcs) == 1 and request[8] == arcs[0]['first'][8]
-        assert request[1] < end[1] < new[1] < stop[1] <= held[1]-.5
-        assert all(r[8] == UPPER and r[-1] == 0 for r in (end, new, stop, held))
+    if case in REDIRECTS:
+        request, stop, held = (data[k] for k in ('redirect', 'stopped', 'held'))
+        assert len(arcs) == 1 and request[1] <= end[1] < stop[1] <= held[1]-.5
+        if case == 'vinerelay':
+            assert request == end
+        else:
+            assert request[8] == arcs[0]['first'][8] and request[1] < end[1]
+            assert (request[3][2] > 2.) if case == 'vineup' else (request[3][2] < -2.)
+        if case == 'vineredirect' and 'redirected' in data:
+            assert end[1] < data['redirected'][1] < stop[1]
+        assert all(r[8] == UPPER and r[-1] == 0 for r in (stop, held))
+        assert all(r[-1] == 0 for r in rows if r[0] > request[0])
         assert all(math.dist(r[2], data['target']) < .01 and math.hypot(*r[3]) < .001 for r in (stop, held))
-        return dict(result, redirectSeconds=stop[1]-request[1], target=data['target'])
+        approach = [r for r in path if end[1] <= r[1] <= stop[1]]
+        assert approach and approach[0] == end
+        result.update(pastTargetXCm=max(0., max(r[2][0] for r in approach)-data['target'][0]),
+                      minVxAfterCatch=min(r[3][0] for r in approach))
+        duration = stop[1]-request[1]
+        if 'scheduled' in data:
+            planned = data['scheduled']
+            assert planned >= (6. if case == 'vineredirect' else 2.)-1.e-6
+            assert planned-.001 <= duration <= planned+.1
+            result['scheduled'] = planned
+        else:
+            # В vineE срок не записывался: после Brake остаток исполняла Stance.
+            assert case == 'vineredirect' and data['redirected'][9] == 'Stance'
+        return dict(result, redirectSeconds=duration, target=data['target'])
     assert len(arcs) >= 3 and end[1] < data['finish'][1]
     if case == 'vinecut':
         assert data['cut'][8] == arcs[0]['first'][8]
         assert all(not r[6] for r in rows if r[1] >= data['cut'][1])
-    if case == 'vinewish':
-        assert len(data['refusedStep'][8]) == 2 and all(r[-1] == -1 for r in path)
+    if case.startswith('vinewish'):
+        refused = data['refusedStep']
+        assert all(r[-1] == -1 for r in path)
+        if case == 'vinewishrelay':
+            assert refused == arcs[0]['caught']
+        else:
+            assert len(refused[8]) == 2 and (refused[3][2] > 2. if case == 'vinewishup' else refused[3][2] < -2.)
     if case == 'vineview':
         assert len(data['shots']) == len(data['images']) == 8
         assert all(row[7] == arcs[1+i//4]['moving'] for i, row in enumerate(data['shots']))

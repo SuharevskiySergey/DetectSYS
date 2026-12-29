@@ -18,6 +18,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpectatorPawn.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -30,7 +31,28 @@ using namespace GaitBindings;
 using Math=UBeholderGaitMathLibrary;
 constexpr int Walk=11;
 constexpr int Trip=15,Split=16,Drop=17,Shove=18;
-constexpr int Bend=19,Pivot=20,Strafe=21,Vines=22;
+constexpr int Bend=19,Pivot=20,Strafe=21,Vines=22,Showcase=23;
+namespace Reel
+{
+enum ETake { Turn, Up, Forward, Wall, Ceiling, Redirect };
+struct FTake
+{
+    const TCHAR* Name;
+    FVector Destination;
+    int Supports;
+};
+// Относительно стартовой стойки. В первом и последнем опытах это
+// первоначальная цель, новую показываем только после смены желания.
+static const FTake Takes[]={
+    {TEXT("Смена курса на шаге"),{84,0,0},4},
+    {TEXT("Прыжок на месте"),{0,0,0},4},
+    {TEXT("Прыжок вперёд"),{20,0,0},4},
+    {TEXT("Захват стены"),{20,0,70},6},
+    {TEXT("Захват потолка"),{0,0,70},8},
+    {TEXT("Смена цели в полёте"),{20,0,0},4}};
+static_assert(UE_ARRAY_COUNT(Takes)==Redirect+1);
+enum class ESpeed { Auto, Slow, Normal };
+}
 constexpr double LongGapExtra=600.;
 constexpr double UnderSheetTravel=120.;
 // Distances along the continuous approach, in cm from the single deployment.
@@ -54,6 +76,7 @@ struct FWish
 };
 }
 enum class EPhase { Setup, Deploy, Run, Return, Done, Fault, Loading, UnderSheet, ToRim };
+
 struct FMarker
 {
     FVector Center;
@@ -83,6 +106,16 @@ struct FStand
     bool Dropped=false;
     double Seconds=0.,FPS=0.;
     int Contacts=0;
+    TWeakObjectPtr<AActor> DemoSource;
+    Reel::ESpeed Playback=Reel::ESpeed::Auto;
+    float OriginalRate=1.f,AppliedRate=1.f;
+    double Settled=-1.;
+    bool Changed=false,Airborne=false;
+    FVector TakeStart() const { return Wish==Reel::Turn ? Origin-FVector(0,0,30) : Origin; }
+    bool SpawnPair(AActor* Demo);
+    bool BeginTake();
+    bool ContinueTake();
+    void SetPlayback(UWorld* W,float Scale);
     bool LoadCourse(UWorld* W,AActor* Demo);
     bool BindCourse();
     void UnloadCourse();
@@ -92,6 +125,7 @@ struct FStand
     bool StartWish();
     bool ContinueTrail(float Dt);
     void BuildMarkers();
+    void DrawTake(AHUD& Hud,const UCanvas& Canvas) const;
     void DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const;
     bool Update(APlayerController* PC,float Dt);
     void FollowBody(APlayerController* PC,double Dt);
@@ -100,15 +134,20 @@ struct FStand
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
 static TMap<TWeakObjectPtr<UWorld>,int> Pending;
 static FAutoConsoleCommandWithWorldAndArgs Show(TEXT("beholder.Stand"),
-    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 22 vines, 0 return"),
+    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 22 vines, 23 turns and jumps, 0 return"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
     {
         int N;
         if (W && W->IsGameWorld() && Args.Num()==1 && LexTryParseString(N,*Args[0]) &&
-            (N==0 || (N>=5 && N<=Vines))) Pending.Add(W,N);
+            (N==0 || (N>=5 && N<=Showcase))) Pending.Add(W,N);
     }));
 
-void Forget(UWorld* W) { Stands.Remove(W); Pending.Remove(W); }
+void Forget(UWorld* W)
+{
+    if (auto* S=Stands.Find(W)) S->SetPlayback(W,1.f);
+    Stands.Remove(W);
+    Pending.Remove(W);
+}
 bool OtherBody(AActor* Body)
 {
     const auto* S=Stands.Find(Body->GetWorld());
@@ -176,13 +215,39 @@ void FStand::UnloadCourse()
     PendingDemo.Reset();
 }
 
-bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
+bool FStand::SpawnPair(AActor* Demo)
 {
+    if (!IsValid(Demo)) return false;
     auto* Original=ObjectField<AActor>(Demo,"DemoHost");
     auto* Navigator=ObjectField<AActor>(Demo,"DemoNavigator");
+    if (!Original || !Navigator) return false;
+    auto* W=Demo->GetWorld();
+    FActorSpawnParameters Params;
+    Params.ObjectFlags|=RF_Transient;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FVector At=Number==Showcase ? TakeStart() : Origin;
+    Body=W->SpawnActor<AActor>(Original->GetClass(),FTransform(FQuat::Identity,At,FVector(.25)),Params);
+    if (!Body.IsValid()) return false;
+    Actors.Add(Body);
+    Body->SetActorScale3D(FVector(.25));
+    Nav=W->SpawnActor<AActor>(Navigator->GetClass(),FTransform(At+FVector(0,0,400)),Params);
+    if (!Nav.IsValid()) return false;
+    Actors.Add(Nav);
+    Body->Tags.Add("BeholderStand");
+    Nav->Tags.Add("BeholderStand");
+    // Стенд наследует настройки размещённого Бехолдера.
+    if (auto* Angle=Field<FDoubleProperty>(Original,"MaxStepAngle"))
+        Angle->SetPropertyValue_InContainer(Body.Get(),Angle->GetPropertyValue_InContainer(Original));
+    if (auto* Rate=Field<FDoubleProperty>(Original,"MovementSpeedMultiplier"))
+        Rate->SetPropertyValue_InContainer(Body.Get(),Rate->GetPropertyValue_InContainer(Original));
+    return true;
+}
+
+bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
+{
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     auto* Paint=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-    if (!Original || !Navigator || !Cube || !Paint) return false;
+    if (!Cube || !Paint) return false;
     View=PC->GetViewTarget();
     FreeView=Cast<ASpectatorPawn>(PC->GetPawnOrSpectator());
     if (FreeView.IsValid())
@@ -193,15 +258,11 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     FActorSpawnParameters Params;
     Params.ObjectFlags|=RF_Transient;
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto Spawn=[&](UClass* Class,FVector Offset,double Scale=1.)
+    auto Spawn=[&](UClass* Class,FVector Offset)
     {
-        const FTransform Pose(FQuat::Identity,Origin+Offset,FVector(Scale));
+        const FTransform Pose(Origin+Offset);
         auto* A=W->SpawnActor<AActor>(Class,Pose,Params);
-        if (A)
-        {
-            Actors.Add(A);
-            if (Scale!=1.) A->SetActorScale3D(FVector(Scale));
-        }
+        if (A) Actors.Add(A);
         return A;
     };
     const FLinearColor Slate(.095f,.17f,.24f),Mint(.035f,.48f,.45f),Amber(1.f,.31f,.025f);
@@ -230,7 +291,19 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     const double Extra=Number==Vines ? LongGapExtra : 0.;
     const double Length=Bridge ? Trail::BridgeExit+Extra : Number>=Trip ? 240. : Number==10 ? 3000. :
         Number==5 ? Trail::Straight : Number==6 ? Trail::Wall-Trail::Straight : Number==7 ? -12. : 120.;
-    if (Facing)
+    if (Number==Showcase)
+    {
+        DemoSource=Demo;
+        OriginalRate=AppliedRate=W->GetWorldSettings()->TimeDilation;
+        if (!Plate({50,0,-145},{900,700,20},Slate)) return false;
+        Gate=Plate({182,0,132},{20,500,400},Mint,true);
+        Canopy=Plate({0,0,190},{500,500,20},Mint,true);
+        if (!Gate.IsValid() || !Canopy.IsValid()) return false;
+        for (int X=-300;X<=400;X+=50)
+            Plate({double(X),0,-134.9},{X%100 ? 1. : 3.,690,.1},X==0 ? Amber : Mint,false,false);
+        Plate({50,0,-134.8},{890,3,.1},Amber,false,false);
+    }
+    else if (Facing)
     {
         if (!Plate({0,0,-115},{1200,1200,20},Slate)) return false;
     }
@@ -365,25 +438,17 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     };
     Key=Light(FLinearColor(1.f,.93f,.83f),Number==Vines ? 7200.f : 16000.f);
     Fill=Light(FLinearColor(.51f,.8f,1.f),Number==Vines ? 4400.f : 9000.f);
-    Body=Spawn(Original->GetClass(),FVector::ZeroVector,.25);
-    Nav=Spawn(Navigator->GetClass(),{0,0,400});
+    if (!SpawnPair(Demo)) return false;
     Camera=Spawn(ACameraActor::StaticClass(),{-120,-540,70});
-    if (!Body.IsValid() || !Goal.IsValid() || !Camera.IsValid() || !Nav.IsValid()) return false;
-    // Stands spawn a fresh body, but use the placed animal's gait setting.
-    if (auto* Angle=Field<FDoubleProperty>(Original,"MaxStepAngle"))
-        Angle->SetPropertyValue_InContainer(Body.Get(),Angle->GetPropertyValue_InContainer(Original));
-    if (auto* Rate=Field<FDoubleProperty>(Original,"MovementSpeedMultiplier"))
-        Rate->SetPropertyValue_InContainer(Body.Get(),Rate->GetPropertyValue_InContainer(Original));
+    if (!Goal.IsValid() || !Camera.IsValid()) return false;
     auto* Lens=CastChecked<ACameraActor>(Camera.Get())->GetCameraComponent();
     Lens->bConstrainAspectRatio=false;
-    if (Number==12 || Number==13)
+    if (Number==12 || Number==13 || Number==Showcase)
     {
         Lens->SetFieldOfView(70.f);
         Lens->PostProcessSettings.bOverride_AutoExposureBias=true;
         Lens->PostProcessSettings.AutoExposureBias=-1.f;
     }
-    Body->Tags.Add("BeholderStand");
-    Nav->Tags.Add("BeholderStand");
     if (Number==7)
     {
         Goal->Tags.Add("BeholderSurface");
@@ -402,6 +467,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 || Number==Walk ? 4 : 0);
     PC->SetViewTarget(Camera.Get());
     GaitDrive::Track(Nav.Get(),Body.Get());
+    if (Number==Showcase) return BeginTake();
     if (Facing)
         return Math::SetGaitFacing(Body.Get(),Number==Pivot ? EBeholderFacing::TurnInPlace :
             Number==Bend ? EBeholderFacing::Travel : EBeholderFacing::Combat,Focus);
@@ -410,6 +476,12 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
 
 void FStand::BuildMarkers()
 {
+    if (Number==Showcase)
+    {
+        for (const auto& Take:Reel::Takes) Markers.Add({Origin+Take.Destination,Take.Name});
+        Markers[Reel::Turn].Center=TakeStart()+Reel::Takes[Reel::Turn].Destination;
+        return;
+    }
     // Стенды с навигатором переиспользуют один TargetPoint. Сохраняем
     // последовательность для HUD, не добавляя остановок в маршрут.
     static const TCHAR* const Names[]={
@@ -433,18 +505,30 @@ void FStand::BuildMarkers()
 
 bool FStand::Request()
 {
-    auto* Fn=Nav->FindFunction("RequestNavigate");
+    const bool Chase=Number==Showcase;
+    auto* Fn=Nav->FindFunction(Chase ? TEXT("RequestHunt") : TEXT("RequestNavigate"));
     if (!Fn) return false;
     FStructOnScope Args(Fn);
     auto* Data=Args.GetStructMemory();
     auto* Host=FindFProperty<FObjectPropertyBase>(Fn,"Body");
     auto* Target=FindFProperty<FObjectPropertyBase>(Fn,"Target");
+    if (!Host || !Target) return false;
+    Host->SetObjectPropertyValue_InContainer(Data,Body.Get());
+    Target->SetObjectPropertyValue_InContainer(Data,Goal.Get());
+    if (Chase)
+    {
+        auto* Distance=FindFProperty<FDoubleProperty>(Fn,"Distance");
+        auto* Speed=FindFProperty<FIntProperty>(Fn,"SpeedMode");
+        if (!Distance || !Speed) return false;
+        Distance->SetPropertyValue_InContainer(Data,0.);
+        Speed->SetPropertyValue_InContainer(Data,3);
+        Nav->ProcessEvent(Fn,Data);
+        return Flag(Nav.Get(),"Active") && Flag(Nav.Get(),"Pursuing");
+    }
     auto* Step=FindFProperty<FDoubleProperty>(Fn,"StepLimit");
     auto* Lift=FindFProperty<FDoubleProperty>(Fn,"LiftLimit");
     auto* Tolerance=FindFProperty<FDoubleProperty>(Fn,"Tolerance");
-    if (!Host || !Target || !Step || !Lift || !Tolerance) return false;
-    Host->SetObjectPropertyValue_InContainer(Data,Body.Get());
-    Target->SetObjectPropertyValue_InContainer(Data,Goal.Get());
+    if (!Step || !Lift || !Tolerance) return false;
     Step->SetPropertyValue_InContainer(Data,80.);
     Lift->SetPropertyValue_InContainer(Data,12.);
     Tolerance->SetPropertyValue_InContainer(Data,.1);
@@ -456,6 +540,139 @@ bool FStand::Request()
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace"); Pace && Requested>0)
         Pace->SetPropertyValue_InContainer(Nav.Get(),Requested);
     return true;
+}
+
+void FStand::SetPlayback(UWorld* W,float Scale)
+{
+    if (Number!=Showcase || (Scale==1.f && AppliedRate==OriginalRate)) return;
+    auto* Settings=W->GetWorldSettings();
+    if (!Settings) return;
+    // Умножаем исходный темп мира, а не длительности тактов Бехолдера.
+    // Не затирать внешнюю смену slomo при выходе из стенда.
+    if (Settings->TimeDilation!=AppliedRate) OriginalRate=AppliedRate=Settings->TimeDilation;
+    const float Wanted=OriginalRate*Scale;
+    if (Wanted!=AppliedRate) AppliedRate=Settings->SetTimeDilation(Wanted);
+}
+
+void UpdatePlayback(UWorld* W,double Dt)
+{
+    auto* S=Stands.Find(W);
+    if (!S || S->Number!=Showcase) return;
+    float Scale=1.f;
+    if (S->Phase==EPhase::Run && S->Settled<0. && S->Playback!=Reel::ESpeed::Normal)
+    {
+        if (S->Playback==Reel::ESpeed::Slow) Scale=.25f;
+        if (S->Wish!=Reel::Turn)
+        {
+            // Уже ПОСЛЕ интеграции: следующий кадр должен вместить хотя бы
+            // один неделимый интервал. При редких кадрах начать замедление
+            // заранее, при частых уменьшить его, не меняя сам план прыжка.
+            const double NormalDt=Dt*S->OriginalRate/S->AppliedRate;
+            bool NearFlight=false;
+            const double Step=GaitSurface::JumpInterval(S->Body.Get(),NormalDt+.12,NearFlight);
+            if (NearFlight) Scale=.1f;
+            if (Scale<1.f && NormalDt>0.)
+            {
+                const float Minimum=.05f*FMath::CeilToInt(20.*Step/NormalDt-1.e-6);
+                Scale=FMath::Clamp(Minimum,Scale,1.f);
+            }
+        }
+    }
+    S->SetPlayback(W,Scale);
+}
+
+bool FStand::BeginTake()
+{
+    if (!Gate.IsValid() || !Canopy.IsValid()) return false;
+    // Менять декорации только между независимыми опытами, до расстановки.
+    Gate->SetActorHiddenInGame(Wish!=Reel::Wall);
+    Gate->SetActorEnableCollision(Wish==Reel::Wall);
+    Canopy->SetActorHiddenInGame(Wish!=Reel::Ceiling);
+    Canopy->SetActorEnableCollision(Wish==Reel::Ceiling);
+    if (!Goal->SetActorLocation(Markers[Wish].Center)) return false;
+    Changed=Airborne=false;
+    Settled=-1.;
+    Contacts=0;
+    LastFocus.Reset();
+    Phase=EPhase::Setup;
+    RetryAt=Seconds+.6;
+    UE_LOG(LogTemp,Display,TEXT("Show take %d: %s at %.3f"),Wish+1,Markers[Wish].Name,Seconds);
+    return Wish!=Reel::Turn || Math::SetGaitFacing(Body.Get(),EBeholderFacing::Travel,nullptr);
+}
+
+bool FStand::ContinueTake()
+{
+    auto* Host=Body.Get();
+    const auto Motion=Math::GaitMotion(Host);
+    const auto Here=Host->GetActorLocation();
+    auto& Target=Markers[Wish].Center;
+    if (Wish==Reel::Turn)
+    {
+        if (Flag(Nav.Get(),"Active"))
+        {
+            if (!Changed && Motion.Velocity.X>.1 && !Math::SwingSlots(Host).IsEmpty())
+            {
+                // Меняется только цель преследования. Направление и опоры
+                // следующего шага выберет навигатор на текущем переносе.
+                Target=TakeStart()+FVector(62,10,0);
+                if (!Goal->SetActorLocation(Target)) return false;
+                Changed=true;
+                UE_LOG(LogTemp,Display,TEXT("Show turn at %s velocity %s"),*(Here-TakeStart()).ToString(),*Motion.Velocity.ToString());
+            }
+            return true;
+        }
+        if (!Changed || IndexOf(Nav.Get(),"Result")!=2) return false;
+    }
+    else
+    {
+        if (Motion.Method!="Jump" || IndexOf(Host,"GaitResult")<0) return false;
+        if (Motion.PlantedSlots.IsEmpty())
+        {
+            Airborne=true;
+            if (Wish==Reel::Redirect && !Changed)
+            {
+                FBeholderMotionGoal Next;
+                Next.Center=TakeStart()+FVector(12,6,0);
+                Next.Orientation=Host->GetActorRotation();
+                Next.Orientation.Yaw+=4.;
+                Next.Seconds=1.;
+                Next.Jump=true;
+                if (!Math::RequestGaitMotion(Host,{Next})) return false;
+                Target=Next.Center;
+                Changed=true;
+                UE_LOG(LogTemp,Display,TEXT("Show redirect in flight at %.6f to %s"),Motion.Elapsed,*Target.ToString());
+            }
+        }
+        if (!Motion.Reached) return true;
+        if (!Airborne || (Wish==Reel::Redirect && !Changed)) return false;
+    }
+    if (!Here.Equals(Target,.11) || Motion.PlantedSlots.Num()!=Reel::Takes[Wish].Supports) return false;
+    if (!Motion.Velocity.IsNearlyZero(.001) || !Motion.AngularVelocity.IsNearlyZero(.0001) ||
+        Motion.HandVelocities.ContainsByPredicate([](const FVector& V){ return !V.IsNearlyZero(.001); }))
+    {
+        Settled=-1.;
+        return true;
+    }
+    if (Settled<0.) Settled=Motion.Elapsed;
+    if (Motion.Elapsed-Settled<1.) return true;
+    UE_LOG(LogTemp,Display,TEXT("Show take %d complete at %.3f on %d supports"),Wish+1,Seconds,Motion.PlantedSlots.Num());
+    if (Wish==Reel::Redirect)
+    {
+        Phase=EPhase::Done;
+        Host->Tags.Add("StandComplete");
+        UE_LOG(LogTemp,Display,TEXT("Stand %d finished in %.2f s"),Number,Seconds);
+        return true;
+    }
+    // Отдельные опыты, а не перенос позы между несовместимыми опорами.
+    // Завершённый экземпляр уходит вместе со своими захватами. Камера,
+    // выбор поля и режим просмотра принадлежат всему показу.
+    GaitSurface::ForgetStand(Host);
+    Nav->Destroy();
+    Host->Destroy();
+    ++Wish;
+    if (!SpawnPair(DemoSource.Get())) return false;
+    GaitDrive::Track(Nav.Get(),Body.Get());
+    return BeginTake();
 }
 
 bool FStand::BuildTrail()
@@ -602,9 +819,12 @@ bool FStand::Update(APlayerController* PC,float Dt)
     FPS=FMath::Lerp(FPS,1./Dt,FMath::Min(1.,double(Dt)*4.));
     const auto Focus=Body->GetActorLocation();
     if (Phase==EPhase::Done) return true;
+    if (Number==Showcase && PC->WasInputKeyJustPressed(EKeys::O))
+        Playback=Playback==Reel::ESpeed::Auto ? Reel::ESpeed::Slow :
+            Playback==Reel::ESpeed::Slow ? Reel::ESpeed::Normal : Reel::ESpeed::Auto;
     if (Phase==EPhase::Setup)
     {
-        if (Seconds<.6) return true;
+        if (Seconds<(Number==Showcase ? RetryAt : .6)) return true;
         Phase=EPhase::Deploy;
     }
     if (Phase==EPhase::Deploy)
@@ -616,11 +836,20 @@ bool FStand::Update(APlayerController* PC,float Dt)
             if (Markers.IsEmpty()) BuildMarkers();
             Finish=&Markers[0].Center;
         }
-        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get(),Finish);
+        const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get(),Finish,Number==13 ? Nav.Get() : nullptr);
         if (State<=0) return State==0;
         if (Number!=10)
         {
             Phase=EPhase::Run;
+            if (Number==Showcase && Wish!=Reel::Turn)
+            {
+                FBeholderMotionGoal Jump;
+                Jump.Center=Markers[Wish].Center;
+                Jump.Orientation=Body->GetActorRotation();
+                Jump.Seconds=1.;
+                Jump.Jump=true;
+                return Math::RequestGaitMotion(Body.Get(),{Jump});
+            }
             return Number==Walk ? BuildTrail() : Request();
         }
     }
@@ -658,8 +887,11 @@ bool FStand::Update(APlayerController* PC,float Dt)
         Body->Tags.AddUnique("StandDisturbed");
     }
     if (Number==Walk) return ContinueTrail(Dt);
+    if (Number==Showcase) return ContinueTake();
     if (Number==13)
     {
+        if (Phase==EPhase::ToRim && Flag(Nav.Get(),"Active"))
+            GaitSurface::PreviewReturn(Body.Get(),Nav.Get(),Goal.Get(),FTransform(FQuat::Identity,Origin,Goal->GetActorScale3D()));
         const auto Motion=Math::GaitMotion(Body.Get());
         // После срыва прежний маршрут отменён. Навигатор сообщает отказ
         // цели, но устойчивый перехват не является отказом стенда.
@@ -761,8 +993,15 @@ void FStand::FollowBody(APlayerController* PC,double Dt)
     }
     // Горизонт камеры не следует за маятником: видны и перепад, и ход.
     if (Number==Vines) Offset=FVector(-96,-490,-24);
-    const FVector Frame=Number==Vines ? FVector(Focus.X+32.,Origin.Y,Origin.Z+22.) :
+    FVector Frame=Number==Vines ? FVector(Focus.X+32.,Origin.Y,Origin.Z+22.) :
         Opponent.IsValid() ? FMath::Lerp(Focus,Opponent->GetActorLocation(),.42) : Focus;
+    if (Number==Showcase)
+    {
+        // Фиксированный горизонт: высоту прыжка видно по полу и делениям.
+        const bool Walking=Wish==Reel::Turn;
+        Frame=Origin+(Walking ? FVector(30,5,-54) : FVector(10,0,12));
+        Offset=Walking ? FVector(195,-405,410) : FVector(-190,-690,68);
+    }
     Camera->SetActorLocationAndRotation(Frame+Offset,(-Offset).Rotation());
     if (PC->WasInputKeyJustPressed(EKeys::C) && FreeView.IsValid() && PC->GetPawnOrSpectator()==FreeView.Get())
     {
@@ -778,6 +1017,7 @@ void FStand::FollowBody(APlayerController* PC,double Dt)
 
 void FStand::Close(APlayerController* PC)
 {
+    SetPlayback(PC->GetWorld(),1.f);
     if (FreeView.IsValid() && PC->GetPawnOrSpectator()==FreeView.Get())
     {
         FreeView->SetActorTransform(OriginalView);
@@ -798,13 +1038,14 @@ static void Advance(FStand& Stand,APlayerController* PC,float Dt)
     const bool Ok=Stand.Update(PC,Dt);
     if (Stand.Body.IsValid() && Stand.Camera.IsValid()) Stand.FollowBody(PC,Dt);
     if (Ok) return;
+    Stand.SetPlayback(PC->GetWorld(),1.f);
     UE_LOG(LogTemp,Warning,TEXT("Stand %d stopped phase %d at %.2f s"),Stand.Number,int(Stand.Phase),Stand.Seconds);
     if (Stand.Phase==EPhase::Loading) Stand.Close(PC);
     Stand.Phase=EPhase::Fault;
     if (Stand.Body.IsValid()) Stand.Body->Tags.Add("StandFailed");
 }
 
-void Tick(UWorld* W,float Dt)
+void Tick(UWorld* W,float Dt,bool StartShow)
 {
     auto* PC=W->GetFirstPlayerController();
     if (!PC || !PC->IsLocalController() || W->GetNetMode()!=NM_Standalone) return;
@@ -833,6 +1074,7 @@ void Tick(UWorld* W,float Dt)
     if (PC->WasInputKeyJustPressed(EKeys::U)) N=Pivot;
     if (PC->WasInputKeyJustPressed(EKeys::I)) N=Strafe;
     if (PC->WasInputKeyJustPressed(EKeys::L)) N=Vines;
+    if (StartShow) N=Showcase;
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) N=0;
     if (N>=0)
     {
@@ -875,6 +1117,75 @@ void Tick(UWorld* W,float Dt)
         if (Active && (Active->Number==10 || Active->Number==Walk) && Expected.IsValid() && Active->Body==Expected)
             Advance(*Active,PC,World->GetDeltaSeconds());
     }));
+}
+
+void FStand::DrawTake(AHUD& Hud,const UCanvas& Canvas) const
+{
+    if (!Body.IsValid() || !Markers.IsValidIndex(Wish))
+    {
+        Hud.DrawText(TEXT("J  |  Не удалось открыть показ"),FLinearColor::White,24,24);
+        return;
+    }
+    const FLinearColor Panel(.008f,.016f,.032f,.88f),Mint(.28f,1.f,.76f),Grey(.58f,.73f,.9f),Grid(.09f,.16f,.24f);
+    const auto Ink=Phase==EPhase::Done ? Mint : Phase==EPhase::Fault ?
+        FLinearColor(1.f,.2f,.12f) : FLinearColor(1.f,.78f,.06f);
+    auto* Small=GEngine->GetSmallFont();
+    auto* Medium=GEngine->GetMediumFont();
+    const auto& Current=Markers[Wish];
+    const auto To=Current.Center-TakeStart();
+    const auto At=Body->GetActorLocation()-TakeStart();
+    const float Span=FMath::Clamp(Canvas.SizeX-48.f,1.f,314.f);
+    Hud.DrawRect(Panel,12,12,Span+24,112);
+    auto Line=[&](const FString& Text,float Y,FLinearColor Color,bool Bold=false)
+    {
+        auto* Font=Bold ? Medium : Small;
+        float Width,Height;
+        const float Scale=Bold ? 1.24f : 1.f;
+        Hud.GetTextSize(Text,Width,Height,Font,Scale);
+        Hud.DrawText(Text,Color,24,Y,Font,Scale*Span/FMath::Max(Span,Width));
+    };
+    const auto Speed=Playback==Reel::ESpeed::Auto ? TEXT("Авто") :
+        Playback==Reel::ESpeed::Slow ? TEXT("Замедление") : TEXT("Обычная");
+    Line(FString::Printf(TEXT("J    Поворот и прыжки    |    %s ×%g"),Speed,AppliedRate/OriginalRate),18,Grey);
+    Line(FString::Printf(TEXT("%d/%d    %s"),Wish+1,Markers.Num(),Current.Name),38,Ink,true);
+    const float Pitch=(Span+3.f)/Markers.Num();
+    for (int I=0;I<Markers.Num();++I)
+        Hud.DrawRect(I==Wish ? Ink : I<Wish ? Mint : Grid,24+Pitch*I,64,Pitch-3.f,3);
+    const FString Status=Phase==EPhase::Fault ? TEXT("Остановка") : Phase==EPhase::Done ? TEXT("Показ завершён") :
+        Phase!=EPhase::Run ? TEXT("Расстановка лап") : Settled>=0. ? TEXT("Удержание опор") :
+        GaitSurface::Status(Body.Get(),Nav.Get());
+    Line(Status,74,FLinearColor::White);
+    Line(FString::Printf(TEXT("%s:  X %+.0f    Y %+.0f    Z %+.0f см"),
+        Changed ? TEXT("Новая цель") : TEXT("Цель"),To.X,To.Y,To.Z),96,Changed ? Ink : Grey);
+
+    // Вынести цели за силуэт. Для смены курса важен вид сверху, для
+    // остальных прыжков — высота над стартом. Оси в сантиметрах.
+    if (Canvas.SizeX<610) return;
+    const bool Plan=Wish==Reel::Turn || Wish==Reel::Redirect;
+    const float Left=Canvas.SizeX-202.f;
+    Hud.DrawRect(Panel,Left,12,190,112);
+    Hud.DrawText(Plan ? TEXT("Сверху  ·  X / Y") : TEXT("Сбоку  ·  X / Z"),Grey,Left+10,18,Small);
+    Hud.DrawText(Plan ? FString::Printf(TEXT("%.1f°"),Body->GetActorRotation().Yaw) :
+        FString::Printf(TEXT("%+.0f см"),At.Z),Mint,Left+126,18,Small);
+    const FVector2D Zero(Left+(Plan ? 24. : 72.),Plan ? 98. : 84.);
+    const double Scale=Wish==Reel::Turn ? 1.75 : Plan ? 6.6 : .38;
+    auto Plot=[&](FVector V)
+    {
+        return Zero+FVector2D(Scale*V.X,-Scale*(Plan ? V.Y : V.Z));
+    };
+    Hud.DrawLine(Left+10,Zero.Y,Left+180,Zero.Y,Grid,1);
+    Hud.DrawLine(Zero.X,37,Zero.X,115,Grid,1);
+    const auto B=Plot(To),P=Plot(At);
+    if (Changed)
+    {
+        const auto A=Plot(Reel::Takes[Wish].Destination);
+        Hud.DrawLine(A.X,A.Y,B.X,B.Y,Ink,1.5f);
+        Hud.DrawRect(FLinearColor::White,A.X-3,A.Y-3,6,6);
+    }
+    Hud.DrawLine(Zero.X,Zero.Y,P.X,P.Y,Mint,2);
+    Hud.DrawRect(Mint,P.X-3,P.Y-3,6,6);
+    for (int X:{-1,1})
+        for (int Y:{-1,1}) Hud.DrawLine(B.X+9*X,B.Y,B.X,B.Y+9*Y,Ink,2);
 }
 
 void FStand::DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) const
@@ -940,15 +1251,21 @@ void FStand::DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) co
     }
 }
 
-void Draw(AHUD* Hud,UCanvas* Canvas)
+bool Draw(AHUD* Hud,UCanvas* Canvas)
 {
     const auto* S=Stands.Find(Hud->GetWorld());
-    if (!S) return;
+    if (!S) return false;
+    if (S->Number==Showcase)
+    {
+        S->DrawTake(*Hud,*Canvas);
+        return true;
+    }
     const TCHAR* Names[]={TEXT("Скорость"),TEXT("Ритм ступеней"),TEXT("Пол · стена · потолок · обратно"),
         TEXT("По потолку · 6,1 м"),TEXT("Потеря опоры"),TEXT("Качение"),TEXT("Трасса"),
         TEXT("Внешний угол"),TEXT("Тонкая плита · 360°"),TEXT("Подтягивание"),
         TEXT("Срыв во время шага"),TEXT("Обрушение половины пола"),TEXT("Падение и приземление"),TEXT("Боковой толчок"),
         TEXT("Поворот на ходу"),TEXT("Разворот на месте"),TEXT("Боковой ход лицом к цели"),TEXT("Лианы · 12,1 м")};
+    static_assert(UE_ARRAY_COUNT(Names)==Vines-5+1);
     const TCHAR* State=S->Phase==EPhase::Loading ? TEXT("Загрузка") :
         S->Phase==EPhase::Done && S->Body.IsValid() && S->Body->ActorHasTag("StandCaught") ? TEXT("Перехват · удержание") :
         S->Phase==EPhase::Done ? TEXT("Финиш") : S->Phase==EPhase::Fault ? TEXT("Остановка") :
@@ -992,5 +1309,6 @@ void Draw(AHUD* Hud,UCanvas* Canvas)
     else if (S->Number!=Walk)
         Hud->DrawText(TEXT("Z  Срыв в шаге     X  Обвал     V  Падение     B  Толчок     Y  Поворот     U  Разворот     I  Бой"),
             FLinearColor::White,24,82,GEngine->GetSmallFont());
+    return false;
 }
 }

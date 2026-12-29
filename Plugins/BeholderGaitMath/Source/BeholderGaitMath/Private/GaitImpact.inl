@@ -22,33 +22,240 @@ struct FSeatStop
     int Hand;
     FVector Normal,Lever;
     double Inverse,Impulse=0.;
+    int Other=INDEX_NONE;
+    double U=1.,V=0.;
 };
+
+// Встреча двух распрямляющихся свободных лап. Доли U,V относятся к
+// ближайшим точкам самих секций, а не к бесконечным прямым через гнёзда.
+// В системе шара скорости точек равны U и V от скоростей кистей. Обратная
+// передача того же импульса на шар сохраняет оба суммарных импульса.
+static void PeerStops(const FPlan& P,const FSample& A,const GaitDynamics::FState& State,
+    TArrayView<FBeholderInertialHand> Hands,uint8 Ignore,double& First,
+    TArray<FSeatStop,TInlineAllocator<4>>& Stops)
+{
+    using namespace GaitDynamics;
+    for (int K=0;K<A.Count();++K)
+    {
+        const auto& H=Hands[K];
+        if (H.Anchored || (Ignore&(1<<K))) continue;
+        const int I=FSample::Slot(K);
+        const auto Root=P.Roots[I]*A.Body;
+        const double Scale=Root.GetScale3D().X;
+        // После встречи ветви могут скользить друг вдоль друга, пока
+        // одна кисть уже возвращается к гнезду. Проверять ещё и этот ход.
+        const double Slack=H.Reach-FVector::Dist(H.Position,H.Socket);
+        for (int L=K+1;L<A.Count();++L)
+        {
+            const auto& G=Hands[L];
+            if (G.Anchored || (Ignore&(1<<L))) continue;
+            const int J=FSample::Slot(L);
+            const auto Frame=P.Roots[J]*A.Body;
+            const double Size=Frame.GetScale3D().X;
+            // Навершия массивны и могут столкнуться даже у двух сложенных
+            // дугой лап. Встречный импульс через центры обеих сфер не даёт
+            // отдачи шару. Не заменять его контактом тонких последних секций.
+            const auto Separation=H.Position-G.Position;
+            const auto Axis=Separation.GetSafeNormal();
+            const double Margin=Separation.Size()-P.Eyes[I]-P.Eyes[J]-.3;
+            const double Approach=(G.Velocity-H.Velocity)|Axis;
+            if (Margin>.0025)
+            {
+                if (Approach*First>Margin) First=Margin/Approach;
+            }
+            else if (!Axis.IsZero())
+                Stops.Add({K,Axis,FVector::ZeroVector,2./HeadMass,0.,L,1.,1.});
+            const double Reserve=G.Reach-FVector::Dist(G.Position,G.Socket);
+            // Вторая лапа может быть согнута далеко от предела:
+            // натянутая всё ещё встречает её фактические секции.
+            if (Reserve>P.Limits[J]*Size && Slack>P.Limits[I]*Scale) continue;
+            const auto& Left=A.Points[I];
+            const auto& Right=A.Points[J];
+            const auto Relative=Frame.GetRelativeTransform(Root);
+            double Gap=BIG_NUMBER,U=0.,V=0.;
+            FVector Offset=FVector::ZeroVector;
+            double LeftArc=0.;
+            for (int M=1;M<Left.Num();++M)
+            {
+                const auto D=Left[M]-Left[M-1];
+                const auto RadiusA=GaitFilm::ShaftRadius(P.Widths[I],LeftArc)*Scale;
+                LeftArc+=D.Size();
+                if (D.IsNearlyZero()) continue;
+                double RightArc=0.;
+                auto X=Relative.TransformPosition(Right[0]);
+                for (int N=1;N<Right.Num();++N)
+                {
+                    const auto Y=Relative.TransformPosition(Right[N]);
+                    const auto E=Y-X;
+                    const auto RadiusB=GaitFilm::ShaftRadius(P.Widths[J],RightArc)*Size;
+                    RightArc+=(Right[N]-Right[N-1]).Size();
+                    if (!E.IsNearlyZero() && FVector::DistSquared(Left[M-1],X)<
+                        FMath::Square(P.Limits[I]+(P.Limits[J]*Size+RadiusA+RadiusB+8.)/Scale))
+                    {
+                        FVector C,B;
+                        FMath::SegmentDistToSegmentSafe(Left[M-1],Left[M],X,Y,C,B);
+                        const double Clearance=(C-B).Size()*Scale-RadiusA-RadiusB-.65;
+                        if (Clearance<Gap)
+                        {
+                            Gap=Clearance;
+                            Offset=Root.TransformVector(C-B);
+                            U=(M-1.+((C-Left[M-1])|D)/D.SizeSquared())/(Left.Num()-1);
+                            V=(N-1.+((B-X)|E)/E.SizeSquared())/(Right.Num()-1);
+                        }
+                    }
+                    X=Y;
+                }
+            }
+            const auto Normal=Offset.GetSafeNormal();
+            if (Normal.IsZero() || FMath::Max(U,V)<1.e-6) continue;
+            const auto Lever=((H.Position-State.Center)*(.01*U)-(G.Position-State.Center)*(.01*V))^Normal;
+            const auto Closing=100.*(State.Omega|Lever)+
+                ((State.Velocity*(U-V)-H.Velocity*U+G.Velocity*V)|Normal);
+            if (Gap>.0025)
+            {
+                if (Closing*First>Gap) First=Gap/Closing;
+                continue;
+            }
+            const double Inv=(U*U+V*V)/HeadMass+FMath::Square(U-V)/BodyMass+Lever.SizeSquared()/Inertia;
+            Stops.Add({K,Normal,Lever,Inv,0.,L,U,V});
+        }
+    }
+}
 
 static bool SeatStops(const FPlan& P,const FSample& A,const GaitDynamics::FState& State,
     TArrayView<FBeholderInertialHand> Hands,uint8 Seated,double Dt,double* FreeTime,
-    TArray<FSeatStop,TInlineAllocator<4>>& Stops)
+    TArray<FSeatStop,TInlineAllocator<4>>& Stops,uint8 Guided)
 {
     using namespace GaitDynamics;
     double First=Dt;
     for (int K=0;K<A.Count();++K)
     {
         const auto& H=Hands[K];
-        if (H.Anchored || (Seated&(1<<K))) continue;
+        if (H.Anchored || ((Seated|Guided)&(1<<K))) continue;
         const FVector Ray=H.Position-H.Socket;
         const double Length=Ray.Size();
-        if (Length<H.Reach-1.e-6) continue;
         const int I=FSample::Slot(K);
-        const double Scale=(P.Roots[I]*A.Body).GetScale3D().X;
+        const auto Frame=P.Roots[I]*A.Body;
+        const double Scale=Frame.GetScale3D().X;
         const FVector Arm=(H.Position-State.Center)*.01;
         const FVector Speed=(H.Velocity-State.Velocity)*.01-(State.Omega^Arm);
+        // Сорванная кисть может вернуться к шару далеко от своего
+        // гнезда. За пределами посадочного канала это внутренний удар:
+        // равные противоположные импульсы, свободный ход по касательной.
+        auto StopAt=[&](FVector Point,double Bound)
+        {
+            const auto Offset=H.Position-Point;
+            const auto N=Offset.GetSafeNormal();
+            if (N.IsZero()) return;
+            const double Gap=Offset.Size()-Bound;
+            const double Approach=-100.*(N|Speed);
+            if (Gap>.0025)
+            {
+                if (Approach*Dt>Gap) First=FMath::Min(First,Gap/Approach);
+                return;
+            }
+            const auto Lever=Arm^N;
+            Stops.Add({K,N,Lever,1./HeadMass+1./BodyMass+Lever.SizeSquared()/Inertia});
+        };
+        if (Length>2.*P.Eyes[I])
+        {
+            StopAt(State.Center,P.Radius+P.Eyes[I]+.055);
+            for (int L=0;L<8;++L)
+            {
+                const int Slot=FSample::Slot(L);
+                if (Seated&(1<<L)) StopAt(Hands[L].Socket,P.Eyes[I]+P.Eyes[Slot]+.3);
+                // Первая ветвь до направляющей на теле также движется
+                // вместе с шаром. Учитывать её при встречном ходе кисти.
+                if (!(Guided&(1<<L))) continue;
+                const auto Root=P.Roots[Slot]*A.Body;
+                const auto X=FMath::ClosestPointOnSegment(H.Position,Root.GetLocation(),Hands[L].Socket);
+                const double Arc=FMath::Max(0.,Root.InverseTransformPosition(X).Size()-P.Limits[Slot]);
+                StopAt(X,P.Eyes[I]+GaitFilm::ShaftRadius(P.Widths[Slot],Arc)*Root.GetScale3D().X+.45);
+            }
+        }
+        const bool Slack=Length<H.Reach-1.e-6;
+        // В конце распрямления контакт с соседним глазом может наступить
+        // раньше предела длины. Для последней секции запаса используем
+        // фактическую ломаную, а не прямую сквозь глаз. Продольного
+        // импульса здесь нет: его по-прежнему считает только ConstrainHands.
+        if (Slack && Length<H.Reach-P.Limits[I]*Scale) continue;
         for (int L=0;L<8;++L)
         {
+            // При распрямлении соседней опорной лапы её основание движется
+            // с шаром, а конец ветви остаётся на захвате. Используем долю
+            // пути до ближайшей точки для скорости и обратного импульса.
+            if (Hands[L].Anchored && K!=L && !Slack)
+            {
+                const int Slot=FSample::Slot(L);
+                const auto Root=P.Roots[Slot]*A.Body;
+                const auto& Links=A.Points[Slot];
+                double Arc=0.,Best=BIG_NUMBER;
+                FVector Offset=FVector::ZeroVector;
+                double At=0.,Held=0.;
+                for (int J=1;J<Links.Num() && Arc<8.*P.Limits[Slot];++J)
+                {
+                    const auto X=Root.TransformPosition(Links[J-1]),Y=Root.TransformPosition(Links[J]);
+                    FVector U,V;
+                    FMath::SegmentDistToSegmentSafe(H.Socket,H.Position,X,Y,U,V);
+                    const double T=((U-H.Socket)|Ray)/Ray.SizeSquared();
+                    const double Bound=GaitFilm::ShaftRadius(P.Widths[Slot],Arc)*Root.GetScale3D().X+
+                        GaitFilm::ShaftRadius(P.Widths[I],FMath::Max(0.,T*Length/Scale-P.Limits[I]))*Scale+.6;
+                    const double Gap=FVector::Dist(U,V)-Bound;
+                    if (T>0. && Gap<Best)
+                    {
+                        Best=Gap;
+                        At=T;
+                        Offset=U-V;
+                        const double Span=Hands[L].Reach/Root.GetScale3D().X;
+                        Held=P.SwingRecovery() && !(A.Guided&(1<<L)) ?
+                            FMath::Clamp((Arc+FVector::Dist(X,V)/Root.GetScale3D().X)/Span,0.,1.) : 0.;
+                    }
+                    Arc+=(Links[J]-Links[J-1]).Size();
+                }
+                if (At<=0.) continue;
+                const auto N=Offset.GetSafeNormal();
+                const auto Lever=(Arm*At-(Hands[L].Position-State.Center)*(.01*Held))^N;
+                const double Approach=100.*(State.Omega|Lever)+
+                    ((State.Velocity*(At-Held)-H.Velocity*At)|N);
+                if (Best>.0025)
+                {
+                    if (Approach*Dt>Best) First=FMath::Min(First,Best/Approach);
+                    continue;
+                }
+                const double Inv=At*At/HeadMass+FMath::Square(At-Held)/BodyMass+Lever.SizeSquared()/Inertia;
+                Stops.Add({K,N,Lever,Inv,0.,L,At,Held});
+            }
             if (!(Seated&(1<<L))) continue;
             const FVector ToEye=Hands[L].Position-H.Socket;
-            const double U=(ToEye|Ray)/Ray.SizeSquared();
+            double U=(ToEye|Ray)/Ray.SizeSquared();
             if (U<=0. || U>=1.) continue;
-            const FVector Offset=Ray*U-ToEye;
-            const double At=FMath::FloorToDouble(U*(A.Points[I].Num()-1))*P.Limits[I];
+            FVector Offset=Ray*U-ToEye;
+            double At=FMath::FloorToDouble(U*(A.Points[I].Num()-1))*P.Limits[I];
+            if (Slack)
+            {
+                const auto& Chain=A.Points[I];
+                double Arc=0.,Nearest=BIG_NUMBER;
+                for (int J=1;J<Chain.Num();++J)
+                {
+                    const auto Segment=Chain[J]-Chain[J-1];
+                    const double Size=Segment.Size();
+                    if (Size<1.e-8) continue;
+                    const auto From=Frame.TransformVector(Chain[J-1])-ToEye;
+                    const auto Link=Frame.TransformVector(Segment);
+                    const double T=FMath::Clamp(-(From|Link)/Link.SizeSquared(),0.,1.);
+                    const auto Delta=From+T*Link;
+                    const double Gap=Delta.Size()-GaitFilm::ShaftRadius(P.Widths[I],Arc)*Scale;
+                    if (Gap<Nearest)
+                    {
+                        Nearest=Gap;
+                        Offset=Delta;
+                        At=Arc;
+                        U=(J-1.+T)/(Chain.Num()-1);
+                    }
+                    Arc+=Size;
+                }
+                if (U<=0. || U>=1.) continue;
+            }
             const double RadiusHere=GaitFilm::ShaftRadius(P.Widths[I],At)*Scale+P.Eyes[FSample::Slot(L)];
             // Общий запас двух капсул 1 мм и 2 мм для проверки их
             // движения между соседними отсчётами.
@@ -65,6 +272,7 @@ static bool SeatStops(const FPlan& P,const FSample& A,const GaitDynamics::FState
             Stops.Add({K,N,Lever,1./HeadMass+1./BodyMass+Lever.SizeSquared()/Inertia});
         }
     }
+    if (P.SwingRecovery()) PeerStops(P,A,State,Hands,Seated|Guided,First,Stops);
     if (First>=Dt) return true;
     if (FreeTime) *FreeTime=First;
     return false;
@@ -118,12 +326,14 @@ static void FindImpacts(const FPlan& P,const FSample& A,int K,FVector X,double D
 }
 
 static bool SolveImpacts(const FPlan& P,const FSample& A,double Dt,GaitDynamics::FState& State,
-    TArrayView<FBeholderInertialHand> Hands,uint8 Seated,GaitDynamics::FForces& Out,double* FreeTime)
+    TArrayView<FBeholderInertialHand> Hands,uint8 Seated,GaitDynamics::FForces& Out,double* FreeTime,
+    GaitDynamics::FTetherGuide* Guides,double* Applied,uint8 Guided)
 {
     using namespace GaitDynamics;
     FImpactPlanes Planes;
     TArray<FSeatStop,TInlineAllocator<4>> Stops;
-    if (Seated && P.Coasting && A.Falling && !SeatStops(P,A,State,Hands,Seated,Dt,FreeTime,Stops)) return false;
+    if ((P.Coasting || !P.Suspension.IsEmpty()) &&
+        !SeatStops(P,A,State,Hands,Seated,Dt,FreeTime,Stops,Guided)) return false;
     auto Sweep=[&]()
     {
         FindImpacts(P,A,INDEX_NONE,State.Center,Dt,State.Velocity,Planes);
@@ -164,11 +374,19 @@ static bool SolveImpacts(const FPlan& P,const FSample& A,double Dt,GaitDynamics:
         for (auto& Stop:Stops)
         {
             auto& V=Hands[Stop.Hand].Velocity;
-            const double Approach=(State.Omega|Stop.Lever)+.01*((State.Velocity-V)|Stop.Normal);
+            const auto Relative=(State.Velocity-V)*Stop.U-(Stop.Other<0 ? FVector::ZeroVector :
+                (State.Velocity-Hands[Stop.Other].Velocity)*Stop.V);
+            const double Approach=(State.Omega|Stop.Lever)+.01*(Relative|Stop.Normal);
             const double Delta=FMath::Max(-Stop.Impulse,Approach/Stop.Inverse);
             Stop.Impulse+=Delta;
-            V+=Stop.Normal*(100.*Delta/HeadMass);
-            State.Velocity-=Stop.Normal*(100.*Delta/BodyMass);
+            V+=Stop.Normal*(100.*Delta*Stop.U/HeadMass);
+            if (Stop.Other>=0)
+            {
+                auto& Other=Hands[Stop.Other];
+                if (Other.Anchored) Other.SupportImpulse+=Stop.Normal*(Delta*Stop.V);
+                else Other.Velocity-=Stop.Normal*(100.*Delta*Stop.V/HeadMass);
+            }
+            State.Velocity-=Stop.Normal*(100.*Delta*(Stop.U-Stop.V)/BodyMass);
             State.Omega-=Stop.Lever*(Delta/Inertia);
             Worst=FMath::Max(Worst,FMath::Abs(100.*Delta/HeadMass));
         }
@@ -204,7 +422,7 @@ static bool SolveImpacts(const FPlan& P,const FSample& A,double Dt,GaitDynamics:
         }
         // У близких нормалей часть поправки возвращается через соседнюю
         // плоскость. Для одиночной грани число проходов не увеличивается.
-        ConstrainHands(Hands,State.Center,State.Velocity,State.Omega,Dt,Seated);
+        ConstrainHands(Hands,State.Center,State.Velocity,State.Omega,Dt,Seated,Guides,Applied);
         if (Worst<=1.e-8)
         {
             const int Count=Planes.Num();
@@ -219,7 +437,11 @@ static bool SolveImpacts(const FPlan& P,const FSample& A,double Dt,GaitDynamics:
         }
     }
     for (const auto& Stop:Stops)
-        Out.Hands.Seat[Stop.Hand]-=Stop.Normal*(Stop.Impulse/Dt);
+    {
+        Out.Hands.Seat[Stop.Hand]-=Stop.Normal*(Stop.Impulse*Stop.U/Dt);
+        if (Stop.Other>=0 && !Hands[Stop.Other].Anchored)
+            Out.Hands.Seat[Stop.Other]+=Stop.Normal*(Stop.Impulse*Stop.V/Dt);
+    }
     for (const auto& Plane:Planes)
     {
         if (Plane.Impulse<=0.) continue;

@@ -23,9 +23,12 @@
 #include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Components/ChildActorComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Kismet/GameplayStatics.h"
@@ -121,6 +124,9 @@ struct FAnchor : FPatch
     bool Tripod=false;
     bool Contoured=false;
     int LandingIndex=INDEX_NONE;
+    // Только у числовой копии для подбора времени. Живой контакт всегда
+    // запрашивает прочность в мире, в том числе после первого касания.
+    double ForecastLimit=0.;
     // Tangent travel since this tripod deliberately skipped a beat.
     // Never shift the actual patch to represent the nominal footprint.
     FVector Lag=FVector::ZeroVector;
@@ -186,11 +192,12 @@ struct FSample
     uint8 Missing=0;
     bool Falling=false;
     bool Ballistic=false; // интервал ДО этой позы проходит без опор и поля
-    int8 VerticalThrust=0; // ±1: предельное усилие поля до касания
+    double VerticalThrust=0.; // доля предельного усилия поля до касания
     // Transient angular momentum change, in body weights times cm.
     // A tipping support pair is not a static equilibrium.
     bool Arrest=false;
     uint8 InterceptMask=0;
+    uint8 Guided=0; // внутренняя нумерация кистей, форма задана ребром
     TSharedPtr<const GaitDynamics::FHands> TailHands;
     // Only a fitted thin-sheet pivot may rely on two locked tripods.
     bool RimPivot=false;
@@ -284,17 +291,34 @@ struct FForceSpan
 {
     int Index=INDEX_NONE;
     bool Ramp=false;
+    bool UniformReach=false;
+    bool ExactDrive=false;
+    uint8 FromSeat=0; // начало вылета сохраняется и после первого разреза
     double Duration=0.;
-    GaitDynamics::FState Start;
+    GaitDynamics::FState Start,Finish;
     GaitDynamics::FForces Entry,Mid,End;
     FVector Wrist[8];
 
     GaitDynamics::FState At(double T) const
     {
+        // Полный интервал уже интегрирован при первом разрезе. Повторное
+        // сложение сил после вычитания реакций кистей меняет младшие биты.
+        if (T==Duration) return Finish;
         auto S=Start;
+        // На прямом взмахе Reach обе руки интегрируются полушагами,
+        // но результирующее усилие на шар постоянно. Как в IntegrateSpan,
+        // применить его один раз от начала интервала до разреза.
+        if (UniformReach)
+        {
+            S.Advance(End.Total,T);
+            return S;
+        }
         if (Ramp)
         {
-            S.AdvanceRamp(Entry.Total,{FMath::Lerp(Entry.Total.Force,End.Total.Force,T/Duration)},T);
+            const double U=T/Duration;
+            const GaitDynamics::FWrench To{
+                FMath::Lerp(Entry.Total.Force,End.Total.Force,U),FMath::Lerp(Entry.Total.Torque,End.Total.Torque,U)};
+            S.AdvanceRamp(Entry.Total,To,T);
             return S;
         }
         S.Advance(Mid.Total,FMath::Min(T,.5*Duration));
@@ -303,8 +327,108 @@ struct FForceSpan
     }
 };
 
+namespace Vines { struct FForecast; }
+struct FSupportSearch;
+struct FClockTask;
+struct FClockInput
+{
+    double Rate,Spin,Health[8];
+    bool Bare;
+    double FrameSeconds=0.;
+};
+
+// Черновик поперечного сечения: не начинать заново перебор пар после
+// тяжёлой подгонки трёх когтей. Индексы относятся только к этому сечению.
+struct FGradeSurvey
+{
+    struct FStrip
+    {
+        double Begin,Y,Half,Slope,Intercept;
+        bool Contour=false;
+        double Height(double X) const { return Intercept+Slope*X; }
+    };
+    struct FOptions { FAnchor Feet[4]; };
+    struct FCross
+    {
+        FStrip Best{};
+        TArray<FAnchor> Surface;
+        TArray<uint8> Tested,Valid;
+        TArray<FVector2D> Lift;
+        double Cost=BIG_NUMBER;
+        int Left=0,Right=1;
+    };
+    TOptional<FCross> Cross;
+    TArray<FStrip> Strips;
+    TArray<GaitTerrain::FStation> Sites;
+    TArray<FOptions> Options;
+    double Scan=0.,Distance=0.;
+    int FrontStart=0,NextSite=0;
+};
+
+// Только прогноз с проверенного выхода склона. Пока обследование не
+// завершено, этот план нельзя принять даже как частично готовый Vault.
+struct FScatterSurvey
+{
+    TOptional<FGradeSurvey> Grade;
+    struct FRun { FAnchor Best; double First,End; };
+    struct FFit
+    {
+        TArray<GaitTerrain::FKnot> Knots;
+        int Failed=INDEX_NONE;
+    };
+    TArray<FRun> Runs;
+    TArray<GaitScatter::FSite> Sites;
+    TArray<FAnchor> Anchors;
+    TArray<GaitScatter::FTransfer> Moves;
+    TArray<uint64,TInlineAllocator<3>> Rejected;
+    TFuture<TArray<GaitScatter::FTransfer>> Search;
+    TFuture<FFit> Fit;
+    TArray<int> Order;
+    TArray<double> Peaks;
+    double Edge=0.,X=0.,Lane=0.;
+    int Offered=0,Exits=0;
+    bool Started=false,Complete=false,Expanded=false;
+};
+
 struct FPlan
 {
+    TOptional<FClockInput> Frozen;
+    TSharedPtr<FClockTask> ClockTask;
+    void CopyTerrainSlice(double FrameSeconds);
+    // Проход до входа следующего окна ведётся отдельно от живых часов.
+    struct FArrival
+    {
+        GaitDynamics::FState State;
+        GaitDynamics::FForces Loads;
+        int Through;
+    };
+    TOptional<FArrival> TerrainArrival;
+    // Только прогноз выхода из уже проверенных коротких шагов перед
+    // кромкой или длинным рельефом. Ни один из шагов им не исполняется.
+    TFuture<TOptional<FArrival>> ApproachExit;
+    bool ExactApproach=false,TriedApproach=false;
+    // Только обследование за проходной точкой. До выдачи команды
+    // владелец и Intent всех окон по-прежнему относятся к старой цели.
+    bool SurveyBeyond=false;
+    uint32 SurveyRevision=0;
+    // Прогноз за точкой обязательного покоя не является продолжением
+    // текущей команды. Принимать его можно только после выдачи следующей.
+    TSharedPtr<FPlan> NextEdge;
+    bool TriedNextEdge=false;
+    FVector PreviewNormal=FVector::ZeroVector;
+    bool PreviewExchange=false;
+    // При движении вдоль грани сохранять место перебора до проверки
+    // полной динамики выбранной расстановки. Отказ возможен до отрыва.
+    struct FFaceTrial
+    {
+        FVector Direction;
+        double Range,Limit;
+        int Mode,Skip=0,Visited=0;
+    };
+    TOptional<FFaceTrial> FaceTrial;
+    bool RetryFace();
+    double ForceRate() const;
+    double SpinLimit() const;
     TSharedPtr<const FForceSpan> SpanInProgress;
     GaitDynamics::FState Dynamics;
     GaitDynamics::FForces Effort;
@@ -318,22 +442,56 @@ struct FPlan
     // Если на прямой вес уже принят лапами, сохраняем резерв на случай
     // отключения поля. Учитывается и при дроблении шага внутри кадра.
     bool FootDrive=false;
-    bool OnFeet() const { return FootDrive || IsTelekinesisSuppressed(Host.Get()); }
+    bool OnFeet() const { return FootDrive || (Frozen ? Frozen->Bare : IsTelekinesisSuppressed(Host.Get())); }
+    // Прогноз раскачки и прямое продолжение срыва должны иметь одну
+    // область вылета: отказ прогноза не укорачивает натянутую лапу.
+    bool SwingRecovery() const { return Emergency || (!Suspension.IsEmpty() && !BankCatch); }
     struct FReleaseTimes { double Left[8]; };
     TArray<FReleaseTimes> ReleaseTimes;
     bool Directed=false;
     bool AirBlocked=false;
     bool Coasting=false;
     bool Emergency=false;
+    struct FLowerStep
+    {
+        FAnchor Site;
+        int Foot;
+        double ClearanceZ;
+    };
+    TOptional<FLowerStep> LowerStep;
     bool BankCatch=false;
     bool Prescribed=false;
+    bool SettlingLoads=false;
+    int LaunchBalance=0; // интервал выравнивания опор перед приседом
+    // Делить предписанное движение нельзя. Исключение — уже проверенная
+    // передача веса в покое: она использует исходные усилия обоих полушагов.
+    bool CanSplitDrive() const { return (!Prescribed || SettlingLoads) && RollPath.IsEmpty(); }
     FVector VineAxis=FVector::ZeroVector;
+    // Вход в амортизацию можно пересчитать, пока кисти ещё в полёте.
+    struct FJumpWindow
+    {
+        int Landing;
+        double Depth,Air,Travel;
+        FVector Forward;
+        int Braked=INDEX_NONE; // последняя поза амортизации перед доводкой
+    };
+    TOptional<FJumpWindow> JumpWindow;
+    TSharedPtr<Vines::FForecast> VineForecast;
+    TSharedPtr<FSupportSearch> FirstBrace;
+    TSharedPtr<FPlan> ShoreStep;
+    void BalanceField(const FSample& Pose,GaitDynamics::FForces& Forces) const;
     bool Levitating=false;
     int Obstructed=INDEX_NONE;
     int AvoidSlot=INDEX_NONE; // преграда на прерванном участке, до отвода
     TOptional<GaitDynamics::FSpeed> FinalSpeed;
     FVector CruiseExit=FVector::ZeroVector; // пожелание на стыке окон, не скорость заданной цели
-    bool PrepareDynamics(int Through,bool TrialPlan=false);
+    // Перегрузка опоры в последнем неудачном проходе подбора, в ньютонах.
+    struct FLoadShortage
+    {
+        int Interval=0,Slot=INDEX_NONE;
+        double Needed=0.,Limit=0.;
+    };
+    bool PrepareDynamics(int Through,bool TrialPlan=false,FLoadShortage* Shortage=nullptr);
     bool TrialDynamics();
     bool Integrate(int J,GaitDynamics::FState& State,GaitDynamics::FForces& Forces,
         GaitDynamics::FForces* First=nullptr,double* Stretch=nullptr) const;
@@ -356,7 +514,7 @@ struct FPlan
     bool SwingLoads(const FSample& A,const FSample& B,const GaitDynamics::FHands& Exit,
         double Dt,GaitDynamics::FForces& Loads,GaitDynamics::FForces* First,int Release) const;
     bool LimitEffort(const FSample& S,const GaitDynamics::FForces& Previous,GaitDynamics::FForces& Forces,
-        double Dt,double* Stretch=nullptr,int J=INDEX_NONE,double LeftInSample=0.) const;
+        double Dt,double* Stretch=nullptr,int J=INDEX_NONE,double LeftInSample=0.,bool ExactSpan=false) const;
     void React(int J,double Seconds,const GaitDynamics::FForces& First,const GaitDynamics::FForces& Last,
         const FForceSpan* Span=nullptr,double TailSeconds=0.);
     TWeakObjectPtr<AActor> Owner,Target;
@@ -386,6 +544,7 @@ struct FPlan
     bool Deploy();
     bool NewStance=false,Aligning=false,Uneven=false;
     int SearchPass=0;
+    bool RetryLocal=false,BridgeStep=false;
     bool FindFoot(int K,FVector Ray,double Depth,FAnchor& Site,bool Initial) const;
     bool Reposition(bool VerifyNow=false);
     bool LocalStep(FVector Travel,double Span);
@@ -412,8 +571,13 @@ struct FPlan
     bool ChangingFeet=false;
     bool PrepareUpperRigs() const;
     bool LinkFaces(double Limit,int Speed);
+    int LinkAttempt=INDEX_NONE;
+    TArray<FWaypoint> LinkWaypoints;
+    bool RetryLink();
     bool FaceStride(FVector Travel,FVector Normal,bool Exchange);
     bool CrossEdge(FVector Destination,FVector Normal,bool Continuous=true);
+    bool StageSheet=false;
+    bool OverlapSheet(FVector Destination,FVector Normal);
     FVector EdgeRetryNormal=FVector::ZeroVector;
     bool RetrySeparate=false,RetrySingles=false,PairEdges=true;
     bool RetryEdge();
@@ -438,7 +602,7 @@ struct FPlan
     bool RollContact(const FSample& Pose) const;
     bool RollSupport(AActor* Body);
     bool AssistStep(FVector Travel);
-    bool SelectSupports(FVector Travel,bool Finish,double Inset=0.);
+    bool SelectSupports(FVector Travel,bool Finish,double Inset=0.,FSupportSearch* Search=nullptr);
     bool WalkTransfers(TConstArrayView<int> Order,const FSample& Pose,FVector Beat,TFunctionRef<bool()> Accept);
     bool CarryStride(const int (&Order)[4],const FAnchor (&Sites)[4],FVector Travel);
     bool ChangeBrace(int K,const FAnchor& Site,FVector Carry=FVector::ZeroVector);
@@ -481,6 +645,7 @@ struct FPlan
     bool Retiming();
     void AllowTransfers();
     bool Immediate=false;
+    TSharedPtr<FScatterSurvey> Survey;
     TFuture<TSharedPtr<FPlan>> Baking;
     bool Bake(TArray<GaitTerrain::FKnot> Knots,TArray<int> Order,TArray<double> Peaks);
     bool Expand(const TArray<GaitTerrain::FKnot>& Knots,const TArray<int>& Order,const TArray<double>& Peaks);
@@ -493,7 +658,7 @@ struct FPlan
     double RouteRemaining=0.;
     double DesiredDrop=0.,BrakeDistance=BIG_NUMBER;
     bool LowPass() const { return DesiredDrop>0. || Route[0].Drop>0.; }
-    bool Headroom(FVector Horizon);
+    bool Headroom(FVector Horizon,bool* LowAhead=nullptr);
     bool AdjustHeight();
     int Pace=0,RequestedPace=0;
     // Snapshot on the game thread. Never change an airborne plan's clock.
@@ -518,6 +683,12 @@ struct FPlan
     FTransform End;
     TWeakObjectPtr<AActor> Host;
     FVector Center(const FSample& S) const { return (Shell*S.Body).GetLocation(); }
+    FTransform PublishedPose(const FSample& S,const GaitDynamics::FState& State) const
+    {
+        FTransform Result(State.Orientation,FVector::ZeroVector,S.Body.GetScale3D());
+        Result.SetLocation(State.Center-(Shell*Result).GetLocation());
+        return Result;
+    }
     void Orient(FSample& S,const FQuat& Rotation,const FVector& Pivot) const
     {
         S.Body.SetRotation(Rotation.GetNormalized());
@@ -546,16 +717,18 @@ struct FPlan
     bool RedirectLanding();
     bool Replant(int Lost);
     TArray<FWaypoint> Waypoints;
+    TSharedPtr<FGroundSearch> Detour;
     FVector ExitTangent=FVector::ZeroVector;
     bool RetriedEdge=false;
     bool FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVector Rejected=FVector::ZeroVector,
-        bool AllowPartial=false);
+        bool AllowPartial=false,FGroundSearch* Search=nullptr);
     FVector StanceOffset(int K,double HalfSpan) const;
     bool DetourStep(FVector Move,double HalfSpan,int Speed);
     bool Reroute(int Speed);
     bool Follow(double Step,int Speed);
     bool Approach(FVector Move,double Lift,int Speed);
-    bool Cruise(FVector Direction,double Range,double Limit,int Mode);
+    bool Cruise(FVector Direction,double Range,double Limit,int Mode,bool LookAhead=true,double GoalYaw=0.);
+    bool CompareCycles(FVector Direction,double Range,double Length,int Mode);
     bool Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep=false,double Yaw=0.,int OrderTrial=0);
     bool TurnStride(FVector Travel,double Speed,double Angle,bool Complete=false);
     bool PivotStep(double Angle,int Mode);
@@ -564,7 +737,10 @@ struct FPlan
     bool Pivoting=false;
     bool PivotInsteadOfStride=false;
     TOptional<FVector> FocusPoint;
-    void Forecast(double FrameSeconds,int Depth=4,double Delay=0.);
+    int PreviewDepth=0;
+    double BrakeReserve() const;
+    int ForecastDepth(double FrameSeconds);
+    void Forecast(double FrameSeconds,int Depth,double Delay=0.);
     bool SelectFace(double Step,bool SeekClimb=false);
     bool NeedsExchange(FVector Up,FVector Normal) const;
     bool Surface(FVector Destination,FVector Normal,double Step);
@@ -640,6 +816,11 @@ struct FCondition
 {
     TArray<FMovementNotice> Notices;
     bool Suppressed=false;
+    uint32 LoadRevision=0;
+    // Секунды работы на позу и отношение времени мира к реальному.
+    // Оценки используются только для очередности проверок, не интегратором.
+    double SweepCost=.00016,ClockCost=.00045,WorldRate=1.,LastForecast=0.;
+    int TerrainPoses=0;
     FVector FieldImpulse=FVector::ZeroVector;
     TSet<TWeakObjectPtr<AActor>> Known;
     double Health[8]={1.,1.,1.,1.,1.,1.,1.,1.};
@@ -656,22 +837,17 @@ static TMap<TWeakObjectPtr<AActor>,FCondition> Conditions;
 // исполнителя, а не о каждой неудачной пробе внутри планировщика.
 enum class EMoveLimit : uint8
 {
-    TurnBrake=1, Role=2, FewHolds=3, WrappedTether=4,
-    Facing=5, NewGoal=6, Material=7, Forecast=8
+    Role=2, WrappedTether=4, NewGoal=6, Material=7
 };
 
 static const TCHAR* Improvement(EMoveLimit Limit)
 {
     switch (Limit)
     {
-    case EMoveLimit::TurnBrake: return TEXT("поворот с сохранением хода");
     case EMoveLimit::Role: return TEXT("согласование ролей лап");
-    case EMoveLimit::FewHolds: return TEXT("манёвры на 1–2 захватах");
     case EMoveLimit::WrappedTether: return TEXT("расчёт натяжения при огибании");
-    case EMoveLimit::Facing: return TEXT("переориентация на ходу");
     case EMoveLimit::NewGoal: return TEXT("переход между манёврами");
     case EMoveLimit::Material: return TEXT("расчёт разрушения опоры");
-    case EMoveLimit::Forecast: return TEXT("адаптивная глубина прогноза");
     }
     checkNoEntry();
     return TEXT("");
@@ -719,6 +895,8 @@ static TAutoConsoleVariable<float> RollGrip(TEXT("beholder.RollGrip"),.65f,
 static TAutoConsoleVariable<float> LegForceRate(TEXT("beholder.LegForceRate"),3500.f,
     TEXT("Максимальная скорость изменения вектора силы каждой лапы, Н/с (>0)."));
 double ActiveForceRate() { return LegForceRate.GetValueOnGameThread(); }
+double FPlan::ForceRate() const { return Frozen ? Frozen->Rate : ActiveForceRate(); }
+double FPlan::SpinLimit() const { return Frozen ? Frozen->Spin : MaxAngularSpeed.GetValueOnGameThread(); }
 static TAutoConsoleVariable<float> WalkSpeed(TEXT("beholder.WalkSpeed"),1.f,
     TEXT("Желаемая скорость длинного шага на прямой, м/с (>0)."));
 struct FFacingRequest
@@ -766,6 +944,20 @@ static int Refuse(AActor* Body,const TCHAR* Reason,int Slot=-1)
     return -1;
 }
 
+double JumpInterval(AActor* Body,double LookAhead,bool& NearFlight)
+{
+    NearFlight=false;
+    const auto P=Plans.FindRef(Body);
+    if (!P || !P->Running || !P->JumpWindow || P->Cursor>=P->Checked) return 0.;
+    // По текущему плану, включая повторный расчёт при смене поля или цели.
+    for (int I=P->Cursor;I<P->JumpWindow->Landing && LookAhead>=0.;++I)
+    {
+        if (P->Route[I].Falling) { NearFlight=true; break; }
+        LookAhead-=P->Route[I+1].Seconds;
+    }
+    return P->Route[P->Cursor+1].Seconds;
+}
+
 FString Status(AActor* Body,AActor* Nav)
 {
     const auto Plan=Plans.FindRef(Body);
@@ -788,6 +980,17 @@ FString Status(AActor* Body,AActor* Nav)
             Slice.Velocity.Size2D(),FMath::RadiansToDegrees(Slice.Omega.Size()),Slice.Pushes,
             Feet.IsEmpty() ? TEXT(" —") : *Feet,Slice.Slip>1. ? TEXT("  |  Скольжение") : TEXT(""));
     }
+    const TCHAR* JumpPhase=nullptr;
+    if (P.JumpWindow && P.Running)
+    {
+        const auto& Jump=*P.JumpWindow;
+        JumpPhase=S.Falling ? TEXT("Полёт") :
+            P.Cursor==Jump.Landing ? TEXT("Касание") :
+            P.Cursor>Jump.Landing ? (P.Cursor<Jump.Braked ? TEXT("Амортизация") :
+                P.Cursor<P.Checked ? TEXT("Выход в стойку") : TEXT("Стойка")) :
+            P.Dynamics.Velocity.Z<-.001 ? TEXT("Приседание") :
+            P.Dynamics.Velocity.Z>.001 ? TEXT("Толчок") : TEXT("Подготовка");
+    }
     const TCHAR* Task=Reason ? **Reason :
         P.Running && P.StrikeSlot>=0 ? (P.Cursor<P.ImpactPose ? TEXT("Выпад") : TEXT("Возврат лапы")) :
         Combat && !P.Running && Flag(Nav,"Active") ? TEXT("Боевая стойка") :
@@ -795,7 +998,7 @@ FString Status(AActor* Body,AActor* Nav)
         !P.Running ? (IndexOf(Nav,"Result")<0 ? TEXT("Остановлен: маршрут отклонён") : TEXT("Стойка")) :
         P.Deploying ? TEXT("Постановка лап") : P.Aligning ? TEXT("Выравнивание корпуса") :
         P.SearchPass ? TEXT("Поиск опор и переступание") : P.Waiting ? TEXT("Жду прохода") :
-        S.Falling ? TEXT("Падение") : S.Arrest ? (S.Missing ? TEXT("Перехват") : TEXT("Амортизация")) :
+        JumpPhase ? JumpPhase : S.Falling ? TEXT("Падение") : S.Arrest ? (S.Missing ? TEXT("Перехват") : TEXT("Амортизация")) :
         P.MovingDeck ? TEXT("Платформа") : P.Pivoting ? TEXT("Разворот на месте") :
         !P.VineAxis.IsZero() ? (S.Partner>=0 ? (P.Dynamics.Velocity.Z<0. ? TEXT("Лианы · разгон") :
             TEXT("Лианы · вынос")) : S.RelayPair ? TEXT("Лианы · смена пары") : TEXT("Лианы · торможение")) :
@@ -1272,7 +1475,7 @@ bool FPlan::Init(AActor* Body,const FSample* Previous)
         const auto Q=Root->GetComponentQuat()*S.Last[I];
         const FVector Head=Root->GetComponentTransform().TransformPosition(Points->Last());
         if (Deploying || (Previous && (K>=Previous->Count() ||
-            ((!Previous->SupportNormal.IsZero() || I%2) && !Previous->Foot(K).Tripod))))
+            ((!Previous->SupportNormal.IsZero() || I%2 || (EdgePass && (S.Missing&(1<<K)))) && !Previous->Foot(K).Tripod))))
         {
             if (Points->ContainsByPredicate([](FVector V){ return !V.IsZero(); }) ||
                 Flag(D,"FootLocked") || Flag(D,"ClockOwned")) return false;
@@ -1406,16 +1609,16 @@ static bool RimContacts(const FSample& S)
 // цепей точек ещё нет; эти доли не попадают в исполнитель или FootShares.
 // Плавность шага задаётся отдельно от физических пределов Resolve.
 static constexpr double StrideComfort=240.; // см/с²
-static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Result=nullptr)
+static bool BalanceAt(const FSample& S,FVector Center,int Skip,FVector Acceleration,TArray<FVector>* Result)
 {
     TArray<FVector> P,N,F;
     TArray<double> Strength;
-    if (S.Acceleration.ContainsNaN() || S.Moment.ContainsNaN()) return false;
+    if (Acceleration.ContainsNaN() || S.Moment.ContainsNaN()) return false;
     if (S.RimPivot) return !Result && (Skip<0 || !S.Loaded(Skip)) && RimContacts(S);
     // A four-foot rotating step can have wall or ceiling hooks too.
     // Keep the ground pressure solver for the first level stride off
     // a ledge, even when the old feet still have piercing capability.
-    if (!S.Upper.IsEmpty() || (!S.Acceleration.IsZero() &&
+    if (!S.Upper.IsEmpty() || (!Acceleration.IsZero() &&
         Algo::AnyOf(S.Feet,[](const FAnchor& A){ return A.Grip>0. && A.Normal.Z<.999; })))
     {
         int Keys[8];
@@ -1428,7 +1631,7 @@ static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Re
             N.Add(A.Normal);
             Strength.Add(A.Grip);
         }
-        const FVector Load=FVector::UpVector+S.Acceleration/980.;
+        const FVector Load=FVector::UpVector+Acceleration/980.;
         if (!ResolveLoads(Center,P,N,Strength,Load,F,S.Moment))
         {
             // A mixed stance can overload the last bank contact.
@@ -1471,7 +1674,7 @@ static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Re
     }
     // On level ground the net force through the mass centre intersects
     // the support polygon at the previewed centre of pressure.
-    const FVector Inertia=S.Acceleration/980.;
+    const FVector Inertia=Acceleration/980.;
     if (1.+Inertia.Z<.001) return false;
     const bool Contour=S.AdaptiveLoads || Algo::AnyOf(S.Feet,[](const FAnchor& A){return A.Contoured;});
     if (Contour)
@@ -1507,6 +1710,11 @@ static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Re
         *Result=MoveTemp(F);
     }
     return true;
+}
+
+static bool Balance(const FSample& S,FVector Center,int Skip,TArray<FVector>* Result=nullptr)
+{
+    return BalanceAt(S,Center,Skip,S.Acceleration,Result);
 }
 
 // Short acceleration and braking intervals keep peak foot velocity close
@@ -1753,6 +1961,9 @@ static bool StrideOrder(const FSample& Start,FVector Origin,FVector Travel,int (
 
 #include "GaitFacing.inl"
 
+static TAutoConsoleVariable<int32> TraceStride(TEXT("beholder.TraceStride"),0,
+    TEXT("1: reasons for rejected cycles; 2: include the incoming pose."));
+
 bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,double Yaw,int OrderTrial)
 {
     // During a stance change the outer eye can travel much farther than
@@ -1774,6 +1985,14 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
     const bool Stepping=Algo::AnyOf(StepClearance,[](double Lift){return Lift>0.;});
     const bool Straight=Yaw==0. && !LowPass() && !Narrow && Waypoints.IsEmpty() &&
         (Incoming.IsZero() || (Incoming|Travel.GetSafeNormal2D())>.995) && !Stepping;
+    const int Trace=TraceStride.GetValueOnGameThread();
+    auto Reason=[&](const TCHAR* Why,int J=-1,int K=-1,int L=-1)
+    {
+        if (Trace)
+            UE_LOG(LogTemp,Display,TEXT("Cycle reason %s interval %d foot %d link %d at %s length %.3f"),
+                Why,J,K<0 ? -1 : FSample::Slot(K),L,*Origin.ToString(),Travel.Size());
+        return false;
+    };
     constexpr double StraightBow=14.;
     GaitDrive::FWave Waves[4];
     if (Telescopic) for (int K=0;K<4;++K)
@@ -1781,7 +2000,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
         const FTransform Frame=Roots[2*K]*Start.Body;
         if (!Waves[K].Prepare(Start.Points[2*K],Frame.InverseTransformVectorNoScale(Travel.GetSafeNormal()),
             Frame.InverseTransformVectorNoScale(FVector::UpVector),Frame.GetScale3D().X,
-            Straight ? StraightBow : 0.)) return false;
+            Straight ? StraightBow : 0.)) return Reason(TEXT("prepare"),0,K);
     }
     int Order[4];
     if (!StrideOrder(Start,Origin,Travel,Order)) return false;
@@ -1790,7 +2009,13 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
         // Move opposite sockets consecutively. The other diagonal stays
         // intact across both flights and brackets the centre of pressure.
         auto Span=[&](int J){return FVector::DistSquared2D(Start.Feet[Order[0]].Point,Start.Feet[Order[J]].Point);};
-        for (int J=2;J<4;++J) if (Span(J)>Span(1)) Swap(Order[1],Order[J]);
+        // Менять порядок один раз. В почти квадратной стойке промежуточный
+        // обмен двух соседей зависел от округления длин сторон, хотя самая
+        // дальняя лапа (диагональ) в обоих случаях была одной и той же.
+        int Opposite=1;
+        for (int J=2;J<4;++J) if (Span(J)>Span(Opposite)) Opposite=J;
+        if (Opposite!=1) Swap(Order[1],Order[Opposite]);
+        if (OrderTrial==1) Swap(Order[2],Order[3]);
         if (OrderTrial==2)
         {
             Swap(Order[0],Order[2]);
@@ -1799,6 +2024,25 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
         }
     }
 
+    if (Trace)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Cycle try at %s length %.3f order %d%d%d%d straight %d wave %d speed %s entry %s previous %d/%d"),
+            *Origin.ToString(),Travel.Size(),2*Order[0],2*Order[1],2*Order[2],2*Order[3],Straight,Telescopic,
+            *Dynamics.Velocity.ToString(),*Start.ExitVelocity.ToString(),Start.LastLanding,Start.LastPartner);
+        if (Trace>1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Cycle body %s rotation %s"),*Start.Body.ToString(),*Dynamics.Omega.ToString());
+            for (int K=0;K<8;++K)
+            {
+                const int I=FSample::Slot(K);
+                FString Points;
+                for (const auto& V:Start.Points[I]) Points+=FString::Printf(TEXT(" %.12g,%.12g,%.12g"),V.X,V.Y,V.Z);
+                UE_LOG(LogTemp,Display,TEXT("Cycle foot %d held %d hand %s velocity %s active %s points%s"),I,
+                    K<Start.Count() && Start.Loaded(K),*HandAt(Start,K).ToString(),
+                    *Effort.Hands.Velocity[K].ToString(),*Effort.Drive(K).ToString(),*Points);
+            }
+        }
+    }
     TArray<GaitDrive::FSupport> Supports;
     Supports.SetNum(Last+1);
     for (int J=1;J<=Last;++J)
@@ -1918,7 +2162,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
     }
     {
         TArray<FVector> Centers;
-        if (!GaitDrive::Preview(Origin,Travel,Entry,Supports,Centers,ExitTangent)) return false;
+        if (!GaitDrive::Preview(Origin,Travel,Entry,Supports,Centers,ExitTangent)) return Reason(TEXT("pressure"));
         double Duration=0.;
         TArray<FVector4d> Loads;
         Loads.Init(FVector4d(.25,.25,.25,.25),Last+1);
@@ -1932,7 +2176,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
                 S.Seconds,Supports[J+1].Seconds);
             else if (MovingDeck) S.Acceleration=FVector::ZeroVector;
             TArray<FVector> Load;
-            if (!Balance(S,Centers[J],S.Swing,&Load)) return false;
+            if (!Balance(S,Centers[J],S.Swing,&Load)) return Reason(TEXT("balance"),J,S.Swing);
             for (int K=0;K<4;++K) Loads[J][K]=Load[K].Z;
         }
         const FVector Forward=Travel.GetSafeNormal(),Lateral=(Start.Up()^Travel).GetSafeNormal();
@@ -1986,7 +2230,10 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
                 if (Telescopic)
                 {
                     const FVector Delta=Seed.Last()-Shift-Terminal-Seed[39];
-                    if (!Waves[K].Fit(Seed,Delta,Blend,Limits[I],P)) return false;
+                    int Link=0;
+                    if (!Waves[K].Fit(Seed,Delta,Blend,Limits[I],P,Trace ? &Link : nullptr))
+                        return Reason(Link<0 ? TEXT("wave-compression") : Link ? TEXT("wave-length") :
+                            TEXT("wave-closure"),J,K,FMath::Abs(Link));
                     P[40]=Seed.Last()-Shift;
                     for (int L=2;L<39;++L)
                     {
@@ -1994,7 +2241,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
                         P[L]+=Up*(Flex*16.*U*U*(1.-U)*(1.-U)*2./Frame.GetScale3D().X);
                     }
                 }
-                else if (!Arch(Seed,Shift,Terminal,Up,Limits[I],Blend,.2*Compression+Flex,P)) return false;
+                else if (!Arch(Seed,Shift,Terminal,Up,Limits[I],Blend,.2*Compression+Flex,P)) return Reason(TEXT("arch"),J,K);
                 // A travelling bend starts near the root, catches up with the
                 // eye during flight, and decays before the tripod bears weight.
                 // Zero position and tangent at both ends preserve the mounts.
@@ -2023,7 +2270,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
                     }
                 }
                 for (int L=1;L<41;++L)
-                    if ((P[L]-P[L-1]).Size()>Limits[I]) return false;
+                    if ((P[L]-P[L-1]).Size()>Limits[I]) return Reason(TEXT("length"),J,K,L);
                 // A high toe lift compresses the swinging shaft. Ducking
                 // also compresses planted shafts as the sockets descend.
                 // Reject the shape while Cruise can try an arch or a
@@ -2033,7 +2280,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
                     bool Safe;
                     double Turn;
                     GaitFilm::Evaluate(Previous,P,Widths[I],Safe,Turn,StepPair,true);
-                    if (!Safe) return false;
+                    if (!Safe) return Reason(TEXT("self"),J,K);
                 }
             }
         }
@@ -2042,7 +2289,7 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
         // Сохраняем нижние границы времени ДО расчёта запасного торможения.
         // При сквозном ходе оставляем на следующем цикле место для остановки.
         StrideTimes.Reset();
-        if (!Directed && !MovingDeck && !Narrow && !LowPass() && !Yaw && Waypoints.IsEmpty() &&
+        if ((!Directed || Yaw!=0.) && !MovingDeck && !Narrow && !LowPass() && Waypoints.IsEmpty() &&
             Traffic && Traffic->Moving.IsEmpty() && Travel.Size()>=12.)
         {
             const double SpeedLimit=FMath::Min(Speed,FMath::Sqrt(200.*Travel.Size()));
@@ -2057,8 +2304,9 @@ bool FPlan::Cycle(FVector Travel,double Speed,bool Telescopic,bool RoundStep,dou
 
 // Test the full local corridor from normal ride height, including when
 // already crouched. A wall or a passage too low goes to route search.
-bool FPlan::Headroom(FVector Horizon)
+bool FPlan::Headroom(FVector Horizon,bool* LowAhead)
 {
+    if (LowAhead) *LowAhead=false;
     const auto& Start=Route[0];
     const FVector Up=FVector::UpVector;
     const FVector Nominal=Center(Start)+Up*Start.Drop;
@@ -2111,6 +2359,13 @@ bool FPlan::Headroom(FVector Horizon)
         DesiredDrop=Start.Drop;
         return false;
     }
+    if (LowAhead)
+    {
+        // Предварительный запрос длинного шага: различить низкий проход
+        // и сплошную стену. Высоту подберёт обычный шаг на подходе.
+        *LowAhead=true;
+        return true;
+    }
     int BlockedDrop=0;
     while (ClearDrop-BlockedDrop>1)
     {
@@ -2159,7 +2414,7 @@ bool FPlan::AdjustHeight()
 
 static constexpr double CruiseLengths[]={0.,32.,40.,48.,52.};
 
-bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
+bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode,bool LookAhead,double GoalYaw)
 {
     if (!(Limit>0. && Limit<=80.) || (Limit<=20. && !LowPass() && !Assist) || Range<(LowPass() ? .1 : 1.) ||
         Mode<0 || Mode>4 || !Direction.IsUnit()) return false;
@@ -2192,15 +2447,22 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
     // and moving traffic, and retry it if the longer fit fails.
     const double Ordinary=Max;
     const FVector Incoming=FVector::VectorPlaneProject(Route[0].ExitVelocity,Up).GetSafeNormal();
-    const bool OpenRun=Waypoints.IsEmpty() && !MovingDeck && Traffic && Traffic->Moving.IsEmpty() &&
-        BrakeDistance>=Range && (Incoming|Direction)>.999;
+    const bool StraightRun=Waypoints.IsEmpty() && !MovingDeck && Traffic && Traffic->Moving.IsEmpty() &&
+        (Incoming|Direction)>.999;
+    const bool OpenRun=StraightRun && BrakeDistance>=Range;
     if (Tempo>1. && Requested>=3 && Range>3.*Limit && OpenRun)
         Max=FMath::Min(Limit,Max+FMath::Min(28.,10.*(Tempo-1.)));
     // Blend out of the tall stationary arch over a shorter first cycle.
     // Starting with the full running reach can compress an interior bank
     // before it is aligned, forcing every subsequent stride back to an arch.
     if (!Assist && Requested>=3 && Route[0].ExitVelocity.IsNearlyZero()) Max=FMath::Min(Max,32.);
-    if (!Assist && Waypoints.IsEmpty() && !LowPass() && !MovingDeck)
+    if (GoalYaw!=0.)
+    {
+        if (!Directed || Assist || MovingDeck || LowPass()) return false;
+        Max=FMath::Min(Max,Range/TurnCount(GoalYaw,20.));
+        if (Max<12.) return false;
+    }
+    else if (!Assist && Waypoints.IsEmpty() && !LowPass() && !MovingDeck)
     {
         const auto* Facing=FacingRequests.Find(Host);
         if (Facing && (Facing->Mode==EBeholderFacing::Travel ||
@@ -2246,6 +2508,14 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
     // A low tread changes the wrist path, not necessarily the body pace.
     // Only carry speed on open, static ground with no other braking demand.
     const bool CarryPace=OpenRun && !Assist && !LowPass() && Requested>1;
+    if (Assist && Spatial && EdgePass && !ChangingFeet && !Directed && !Prescribed &&
+        !MovingDeck && Traffic && Traffic->Moving.IsEmpty() && OnFeet() && !Cursor &&
+        Route.Num()==1 && Effort.Hands.Coupled && Effort.Impacts.IsEmpty() &&
+        Route[0].SupportNormal.Z<-.999 && !Route[0].Missing)
+    {
+        const int Skip=FaceTrial ? FaceTrial->Skip : 0;
+        FaceTrial=FFaceTrial{Direction,Range,Limit,Mode,Skip};
+    }
     // Shorten the cycle before a narrowing, a tall step or a body obstruction.
     double NextLength=FMath::Min(Max,Range);
     while (NextLength>=FMath::Min3(12.,Range,Max))
@@ -2337,8 +2607,20 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
             if (Safe && CarryStride(Order,Sites,Travel)) return true;
             continue;
         }
-        if (!Safe) continue;
+        if (!Safe)
+        {
+            if (TraceStride.GetValueOnGameThread())
+                UE_LOG(LogTemp,Display,TEXT("Cycle site at %s length %.3f refused"),*C.ToString(),Length);
+            continue;
+        }
         const bool Step=Algo::AnyOf(StepClearance,[](double H){ return H>0.; });
+        if (GoalYaw!=0.)
+        {
+            // У прямого желания задана ориентация корпуса. Направление
+            // цели или режим навигатора не могут подменить этот угол.
+            if (!Step && TurnStride(Travel,CruiseSpeed(Pace),GoalYaw,Length>=Range-.01)) return true;
+            continue;
+        }
         if (!Step && Steer(Travel,CruiseSpeed(Pace))) return true;
         if (Step && CarryPace)
         {
@@ -2349,15 +2631,67 @@ bool FPlan::Cruise(FVector Direction,double Range,double Limit,int Mode)
             Route.SetNum(1,EAllowShrinking::No);
         }
         if (Step && !Mode) Pace=1;
-        if (Cycle(Travel,CruiseSpeed(Pace),true)) { Flow=true; return true; }
+        // При появлении перекрытия в дальнем обзоре уже нельзя обещать
+        // два сквозных цикла. До начала приседания всё ещё можно проверить
+        // иной порядок на тех же четырёх площадках с тем же торможением.
+        const bool BeforeBrake=StraightRun && !LowPass() && BrakeDistance>=Length;
+        const bool SwapLast=(CarryPace || BeforeBrake) && !Step && Pace>=3 && Length<=Ordinary && !Narrow &&
+            !Directed && !Pivoting && !FacingRequests.Contains(Host);
+        const bool Alternate=SwapLast && CarryPace && !OnFeet();
+        if (TraceStride.GetValueOnGameThread() && Length==Ordinary)
+            UE_LOG(LogTemp,Verbose,TEXT("Cycle limits at %.9f brake %.9g range %.9g open %d carry %d swap %d"),
+                C.X,BrakeDistance,Range,OpenRun,CarryPace,SwapLast);
+#if WITH_DEV_AUTOMATION_TESTS
+        if (LookAhead && Alternate && Length>38. && TraceStride.GetValueOnGameThread()>1)
+        {
+            auto Short=Continuation(Route[0]);
+            Short->Cruise(Direction,Range,38.,Mode,false);
+        }
+#endif
+        // Парная диагональ остаётся первой. Если вторая задняя лапа
+        // исчерпала ход секции, дать ей уйти до передней с другой стороны.
+        // Посадки, начало волны, начальные скорости и нагрузки общие.
+        const bool Original=Cycle(Travel,CruiseSpeed(Pace),true);
+        if (Original)
+        {
+            if (LookAhead && Alternate && TraceStride.GetValueOnGameThread()>1)
+            {
+                auto Saved=MoveTemp(Route);
+                const auto Times=StrideTimes;
+                const auto ExitPose=End;
+                Route.Add(Saved[0]);
+                const bool Fits=Cycle(Travel,CruiseSpeed(Pace),true,false,0.,1);
+                UE_LOG(LogTemp,Display,TEXT("Cycle alternate %.1f geometry %d"),Length,Fits);
+                Route=MoveTemp(Saved);
+                End=ExitPose;
+                StrideTimes=Times;
+            }
+            Flow=true;
+            return true;
+        }
         Route.SetNum(1,EAllowShrinking::No);
         if (Length>Ordinary) continue;
+        if (LookAhead && Alternate && Length==Ordinary && Length>38. && Range>=2.*Length+12.)
+        {
+            if (CompareCycles(Direction,Range,Length,Mode)) return true;
+            NextLength=38.;
+            continue;
+        }
+        // Без поля тоже проверять вторую очерёдность на тех же посадках
+        // до сокращения шага. Сквозной стык двух циклов здесь не нужен.
+        if (SwapLast && Length>38. && Cycle(Travel,CruiseSpeed(Pace),true,false,0.,1))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Cycle recovered %.1f at %s"),Length,*C.ToString());
+            Flow=true;
+            return true;
+        }
+        Route.SetNum(1,EAllowShrinking::No);
         // At full reach a telescoping bank may exceed the section limit.
         // A slightly shorter cycle keeps the bank aligned; falling back
         // immediately to the tall arch can throttle every following beat.
         if (Pace>=3 && Length>38. && !LowPass() && !Step)
         {
-            NextLength=38.;
+            NextLength=Alternate && Length==Ordinary ? (Length+38.)*.5 : 38.;
             continue;
         }
         if (Cycle(Travel,CruiseSpeed(Pace),false)) { Flow=true; return true; }
@@ -2685,6 +3019,69 @@ static FVector ApproachDirection(const FPlan& P,FVector Delta)
     return (Delta+Beyond).GetSafeNormal2D();
 }
 
+// Время на смену тяги с учётом её направления, затем на погашение
+// поступательного и углового импульса. Это резерв для планировщика:
+// разрешение на передачу даёт только интегрирование обоих участков.
+double FPlan::BrakeReserve() const
+{
+    using namespace GaitDynamics;
+    const auto& Here=Route[Cursor];
+    int Held=0;
+    for (int K=0;K<Here.Count();++K) Held+=Here.Loaded(K);
+    const double Rate=FMath::Max(1.,ForceRate());
+    double Change=0.;
+    for (int K=0;K<8;++K)
+    {
+        const bool Stand=K<Here.Count() && Here.Loaded(K);
+        const FVector Rest=Stand ? FVector::UpVector*(Weight/Held-HeadWeight) : FVector::ZeroVector;
+        Change=FMath::Max(Change,(Rest-Effort.Drive(K)).Size()/Rate);
+    }
+    const double Momentum=Mass*Dynamics.Velocity.Size()*.01+Inertia*Dynamics.Omega.Size()/GaitDynamics::Radius;
+    return Change+2.*FMath::Sqrt(Momentum/(FMath::Max(1,Held)*Rate));
+}
+
+int FPlan::ForecastDepth(double FrameSeconds)
+{
+    auto& History=Conditions.FindChecked(Host);
+    const double Now=FPlatformTime::Seconds();
+    if (Now>History.LastForecast && History.LastForecast>0.)
+        History.WorldRate=FMath::Lerp(History.WorldRate,
+            FMath::Clamp(FrameSeconds/(Now-History.LastForecast),.1,40.),.08);
+    History.LastForecast=Now;
+    const double Speed=Dynamics.Velocity.Size()+Radius*Dynamics.Omega.Size();
+    const double Brake=BrakeReserve();
+    // Видимая сложность: сетка ближайшего перехода и уже найденные
+    // посадки, в том числе пока числовая геометрия строится в фоне.
+    int Poses=0,Existing=0;
+    for (auto* Step=Ahead.Get();Step;Step=Step->Ahead.Get())
+    {
+        ++Existing;
+        Poses=FMath::Max(Poses,FMath::Max(Step->Route.Num()-1,Step->Landings.Num()*20));
+        if (Step->Vault || Step->Survey) break;
+    }
+    // До границы желаний не видна стоимость ещё не построенной сетки.
+    // Учитываем последний измеренный рельеф, если за сквозной точкой
+    // предстоит длинная прямая. Повысить глубину ещё до последнего шага.
+    const auto* Goal=SurfaceTarget(*this);
+    const auto* Beyond=SurfaceTarget(*this,true);
+    if (History.TerrainPoses && Goal && Beyond && !OnFeet() && !Goal->Velocity.IsNearlyZero() &&
+        Traffic->Moving.IsEmpty() && (Beyond->Center-Goal->Center|Goal->Velocity.GetSafeNormal())>1600. &&
+        FVector::Dist2D(Goal->Center,Dynamics.Center)<520.)
+        Poses=FMath::Max(Poses,History.TerrainPoses);
+    const bool Complex=ContinueGrade || !Waypoints.IsEmpty() || Narrow || Vault || Poses>256;
+    Poses=FMath::Max(Poses,Complex ? 1024 : 96);
+    const double Work=Poses*(History.SweepCost+History.ClockCost)*History.WorldRate;
+    const double StepTime=FMath::Max(FrameSeconds,52./FMath::Max(1.,Speed));
+    // Не отбрасывать готовую цепочку при замедлении в конце такта.
+    // При движущихся препятствиях не продлевать прогноз за окно датчика.
+    const int Want=1+int(Complex)+FMath::CeilToInt((Work+Brake+2.*FrameSeconds)/StepTime);
+    const int Depth=FMath::Clamp(FMath::Max(Want,Existing),2,Traffic->Moving.IsEmpty() ? 10 : 3);
+    if (Depth!=PreviewDepth)
+        UE_LOG(LogTemp,Verbose,TEXT("Forecast depth %d speed %.3f poses %d work %.3f brake %.3f at %s"),
+            Depth,Speed,Poses,Work,Brake,*Dynamics.Center.ToString());
+    return PreviewDepth=Depth;
+}
+
 void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
 {
     auto* Nav=Owner.Get();
@@ -2706,7 +3103,7 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
     if (!Target->GetActorTransform().Equals(Intent,.001)) return;
     if (Ahead && (!Ahead->FocusCurrent() || Ahead->RequestedPace!=IndexOf(Nav,"Pace") ||
         Ahead->Tempo!=GaitDrive::MovementRate(Host.Get(),Nav) ||
-        !Ahead->SupportsCurrent(Ahead->Assist ? &Ahead->Route[0] : nullptr)))
+        !Ahead->SupportsCurrent(Ahead->Assist || Ahead->Survey ? &Ahead->Route[0] : nullptr)))
     {
         Ahead.Reset();
         Previewed=false;
@@ -2727,6 +3124,25 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
     if (!Previewed)
     {
         Previewed=true;
+        if (SurveyBeyond)
+        {
+            // После первого шага к следующей цели продолжать только
+            // прямой подход к рельефу. Наклоны и посадки всё равно
+            // проходят PreflightNext до расчёта длительностей с полем.
+            const auto* Preview=SurfaceTarget(*this,true);
+            if (!Preview || Vault || Assist || OnFeet() || !Traffic->Moving.IsEmpty() ||
+                SurveyRevision!=Conditions.FindChecked(Host).LoadRevision) return;
+            const FVector Delta=Preview->Center-Center(Route.Last());
+            if (FMath::Abs(Delta.Z)>.1 || Delta.Size2D()<300.) return;
+            auto Next=Continuation(Route.Last());
+            const FVector Axis=Delta.GetSafeNormal2D();
+            if (Next->NeedsBraces(Axis,Delta.Size2D()) ||
+                !Next->Terrain(Axis,Delta.Size2D(),Scalar(Nav,"TravelLimit"),IndexOf(Nav,"Pace"))) return;
+            Next->SurveyBeyond=true;
+            Next->SurveyRevision=SurveyRevision;
+            Ahead=Next;
+            return;
+        }
         if (Assist && Spatial)
         {
             // Forecast from the actual end contacts, including held rows.
@@ -2795,7 +3211,10 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
                 if (FMath::Abs(Travel.Z)<.1 && Travel.Size2D()>100. &&
                     Next->Cruise(Travel.GetSafeNormal2D(),Travel.Size2D(),Scalar(Nav,"TravelLimit"),IndexOf(Nav,"Pace")))
                 {
-                    Next->Previewed=true;
+                    Next->SurveyBeyond=!OnFeet() && Traffic->Moving.IsEmpty() && !FacingRequests.Contains(Host) &&
+                        Travel.Size2D()>1600. && (Travel.GetSafeNormal2D()|FinalSpeed->Linear.GetSafeNormal())>.9999;
+                    if (Next->SurveyBeyond) Next->SurveyRevision=Conditions.FindChecked(Host).LoadRevision;
+                    Next->Previewed=!Next->SurveyBeyond;
                     Ahead=Next;
                 }
             }
@@ -2819,7 +3238,11 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
         if (ContinueGrade)
         {
             const double Range=(ToGoal|GradeAxis)-Scalar(Nav,"AttackRange");
-            if (Next->Traverse(GradeAxis,Range,Mode)) Ahead=Next;
+            if (Traffic && Traffic->Moving.IsEmpty()) Next->Survey=MakeShared<FScatterSurvey>();
+            if (Next->Traverse(GradeAxis,Range,Mode))
+            {
+                Ahead=Next;
+            }
             return;
         }
         if (!Waypoints.IsEmpty())
@@ -2876,6 +3299,14 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
         return;
     }
     if (!Ahead) return;
+    if (Ahead->Survey)
+    {
+        const bool Valid=Ahead->Survey->Grade ?
+            Ahead->Traverse(GradeAxis,Ahead->Remaining,Ahead->RequestedPace) :
+            Ahead->Scattered(GradeAxis,Ahead->Remaining,Ahead->RequestedPace,Ahead->Survey->Edge);
+        if (!Valid) Ahead.Reset();
+        return;
+    }
     if (Ahead->Baking.IsValid())
     {
         if (!Ahead->Baking.IsReady()) return;
@@ -2888,6 +3319,7 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
         Ahead.Reset();
         return;
     }
+    if (Ahead->ClockTask) Ahead->CopyTerrainSlice(FrameSeconds);
     // At most one generation or sweep batch per tick. Only extend a
     // completely checked prefix. Terrain crossings already span multiple cycles.
     if (Ahead->Checked+1>=Ahead->Route.Num())
@@ -2898,28 +3330,40 @@ void FPlan::Forecast(double FrameSeconds,int Depth,double Delay)
     // Spread sweeps over the remaining swing frames. A terrain crossing
     // can span thousands of poses. On a slow clock a fixed 2 ms slice
     // would leave almost all that work until the body was stationary.
-    // Use the entire checked runway, including the cycles above this
-    // forecast. Reserve two frames for dispatch and the final hand-off.
-    const int Frames=FMath::Max(1,FMath::FloorToInt((Ahead->Vault ? Delay : RemainingSeconds)/
-        FMath::Max(1./60.,FrameSeconds))-2);
+    // У длинного участка после геометрии ещё предстоят интеграция до
+    // стыка и подбор длительностей. Не растягивать первую стадию до
+    // последнего взмаха, даже если запас пути исчисляется минутами.
     const int ProgressIndex=Ahead->Checked+Ahead->LeanTrial.Poses.Num();
     // Budget the zero-lean fallback in the next swing as well as a stop.
     const int Left=FMath::Max(Ahead->Route.Num()-1,Ahead->LeanTrial.Finish)-ProgressIndex;
     const bool Rolling=Ahead->Route.Last().Swing<0 && Ahead->Route.Last(1).Swing>=0;
     const int Pending=Rolling ? Left+Left/2+15 : Left;
-    const int Batch=FMath::DivideAndRoundUp(Pending,FMath::Max(1,Ahead->Vault ? Frames : Frames/Depth));
+    const bool Long=Ahead->Vault && !Ahead->Assist && Ahead->Route.Num()>256;
+    auto& History=Conditions.FindChecked(Host);
+    const double Reserve=BrakeReserve()+(Long && !Ahead->ClockTask ?
+        History.WorldRate*History.ClockCost*(Ahead->Route.Num()-1) : 0.);
+    const int Frames=FMath::Max(1,FMath::FloorToInt(((Ahead->Vault ? Delay : RemainingSeconds)-Reserve)/
+        FMath::Max(1./60.,FrameSeconds))-2);
+    const int Stages=Long ? 4 : Ahead->Vault ? 1 : Depth;
+    const int Batch=FMath::Max(Long ? 64 : 1,FMath::DivideAndRoundUp(Pending,FMath::Max(1,Frames/Stages)));
     // Do not amplify a hitch by budgeting the next search from the hitch
     // duration. Throttled editor ticks still need a larger catch-up slice.
     const double Slice=FrameSeconds>.045 ? FMath::Min(.07,FrameSeconds*.22) : .0024;
-    const double Budget=Ahead->Vault ? FMath::Clamp(Batch*.00016,.002,Slice) :
+    const double Budget=Ahead->Vault ? FMath::Clamp(Batch*History.SweepCost,.002,Slice) :
         (Traffic && !Traffic->Moving.IsEmpty() ? .004 : .002);
-    const double Until=FPlatformTime::Seconds()+Budget;
+    const double Started=FPlatformTime::Seconds(),Until=Started+Budget;
     FSweepBatch Sweeps;
-    for (int I=0;I<Batch && Ahead->Checked+1<Ahead->Route.Num() && FPlatformTime::Seconds()<Until;++I)
+    int I=0;
+    for (;I<Batch && Ahead->Checked+1<Ahead->Route.Num() && FPlatformTime::Seconds()<Until;++I)
     {
         if (!Ahead->PreflightNext(Sweeps))
-        { Ahead.Reset(); break; }
+        {
+            if (!Ahead->RetryFace()) Ahead.Reset();
+            break;
+        }
     }
+    if (I>=4)
+        History.SweepCost=FMath::Lerp(History.SweepCost,FMath::Clamp((FPlatformTime::Seconds()-Started)/I,.00004,.001),.15);
     if (Depth==1 && Ahead && Ahead->Checked+1==Ahead->Route.Num())
         UE_LOG(LogTemp,Verbose,TEXT("Beholder third forecast ready at %s"),*End.GetLocation().ToString());
 }
@@ -2986,7 +3430,7 @@ bool FPlan::Bridge(FVector Direction,double Range,double Limit,int Mode,bool Rec
         RequestedPace=Mode;
         if (Cycle(Move,CruiseSpeed(1),false))
         {
-            Flow=Narrow=true;
+            Flow=Narrow=BridgeStep=true;
             UE_LOG(LogTemp,Display,TEXT("Beholder gap at %s, stride %.1f"),*Center(Route[0]).ToString(),Length);
             return true;
         }
@@ -3003,7 +3447,8 @@ FVector FPlan::StanceOffset(int K,double HalfSpan) const
     return Radial.GetSafeNormal2D()*(FMath::Sqrt(2.)*HalfSpan);
 }
 
-bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVector Rejected,bool AllowPartial)
+bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVector Rejected,bool AllowPartial,
+    FGroundSearch* Search)
 {
     const auto& Start=Route[0];
     const FVector Origin=Center(Start),Up=Start.Up();
@@ -3064,6 +3509,25 @@ bool FPlan::FindRoute(FVector Destination,FVector FinalNormal,bool OnGround,FVec
         return true;
     };
     Waypoints.Reset();
+    if (Search)
+    {
+        Width=Search->Width;
+        const double Begin=FPlatformTime::Seconds();
+        auto Open=[&](FVector A,FVector B)
+        {
+            TGuardValue<double> Wide(Width,105.);
+            return Cross(A,B) && Stand(B,Z);
+        };
+        const bool Found=Search->Advance(Stand,Cross,Open,Begin+.002);
+        Search->PeakMs=FMath::Max(Search->PeakMs,(FPlatformTime::Seconds()-Begin)*1000.);
+        if (Search->More) return false;
+        UE_LOG(LogTemp,Display,TEXT("Ground survey %s to %s: %d cells, %d expanded, %d slices, peak %.3f ms, retries %d, waypoints %d cut %.1f"),
+            Found ? TEXT("ready") : TEXT("exhausted"),*Destination.ToString(),Search->Grid.Num(),
+            Search->Visited,Search->Slices,Search->PeakMs,Search->Retry,Search->Route.Num(),Search->Cut);
+        if (!Found) return false;
+        Waypoints=MoveTemp(Search->Route);
+        return true;
+    }
     TArray<FVector> Faces;
     if (!OnGround)
     {
@@ -3224,8 +3688,9 @@ bool FPlan::DetourStep(FVector Move,double HalfSpan,int Speed)
 bool FPlan::Reroute(int Speed)
 {
     if (RetriedEdge || Waypoints.IsEmpty() || !Waypoints.Last().HalfSpan || Cursor || Route[0].Swing>=0) return false;
-    RetriedEdge=true;
     const FVector Exit=Waypoints[0].Point;
+    if ((Exit-Center(Route[0])).Size()>800.) return false;
+    RetriedEdge=true;
     const FVector Blocked=(Waypoints.Last().Point-Center(Route[0])).GetSafeNormal2D();
     Route.SetNum(1,EAllowShrinking::No);
     Checked=0;
@@ -3257,7 +3722,7 @@ bool FPlan::Follow(double Step,int Speed)
             {
                 // При раскрытии после поворота дальняя диагональ ещё
                 // держит вес. Дробим пролёт равномерно до смены опор.
-                const double Length=OnFeet() && W.TargetSpan>90. ?
+                const double Length=OnFeet() && !W.OpenExit && W.TargetSpan>90. ?
                     D.Size2D()/FMath::CeilToInt(D.Size2D()/FMath::Min(30.,Limit)) : FMath::Min(D.Size2D(),Limit);
                 // Begin pulling all four feet in on the approach, before
                 // reaching the first turn. Recover over several landings
@@ -3851,17 +4316,27 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
         Feet[X>0.][Y>0.]=K;
         Half+=.25*FMath::Abs(Y);
     }
-    struct FStrip
+    using FStrip=FGradeSurvey::FStrip;
+    using FOptions=FGradeSurvey::FOptions;
+    const double Until=FPlatformTime::Seconds()+.008;
+    if (Survey && !Survey->Grade)
     {
-        double Begin,Y,Half,Slope,Intercept;
-        bool Contour=false;
-        double Height(double X) const { return Intercept+Slope*X; }
-    };
-    TArray<FStrip> Strips;
-    const FVector Normal=Start.Feet[0].Normal;
-    Strips.Add({-105.,0.,Half,-(Normal|Direction)/Normal.Z,0.,
-        Half<56. || FMath::Abs(Normal|Side)>.02});
-    if (Entry>0.) Strips.Add({Entry,0.,Half,FMath::Tan(Pitch),-Entry*FMath::Tan(Pitch)});
+        Survey->Grade.Emplace();
+        Remaining=Range;
+        RequestedPace=Mode;
+        for (int K=0;K<4;++K) Goals[K]=Start.Feet[K];
+    }
+    FGradeSurvey ImmediateGrade;
+    auto& Draft=Survey ? Survey->Grade.GetValue() : ImmediateGrade;
+    auto& Strips=Draft.Strips;
+    if (Strips.IsEmpty())
+    {
+        const FVector Normal=Start.Feet[0].Normal;
+        Strips.Add({-105.,0.,Half,-(Normal|Direction)/Normal.Z,0.,
+            Half<56. || FMath::Abs(Normal|Side)>.02});
+        if (Entry>0.) Strips.Add({Entry,0.,Half,FMath::Tan(Pitch),-Entry*FMath::Tan(Pitch)});
+        Draft.Scan=FMath::Max(111.,Entry+6.);
+    }
     auto Point=[&](double X,double Y,double Z){ return Origin+Direction*X+Side*Y+Up*(Z-105.); };
     auto Trace=[&](const FStrip& Strip,double X,double Y,FAnchor& A)
     {
@@ -3872,13 +4347,12 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
     };
     // Find the next walkable cross-section. A deck can be offset from
     // both incoming tracks; the space between two rails can be empty.
-    auto FindStrip=[&](double Edge,FStrip& Next)
+    auto FindDeck=[&](double Edge,FStrip& Next,TArray<FAnchor>& Surface)
     {
         const auto& Last=Strips.Last();
         const double X=Edge+70.;
         struct FRun { double Lo,Hi,H,Slope; };
         TArray<FRun> Runs;
-        TArray<FAnchor> Surface;
         for (double Y=Last.Y-440.;Y<=Last.Y+440.;Y+=2.)
         {
             const FVector P=Point(X,Y,Last.Height(Edge));
@@ -3917,15 +4391,32 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
                 if (R-L>=124. && R-L<=216.) Offer((L+R)*.5,(R-L)*.5,A);
             }
         }
-        if (Best<BIG_NUMBER) return true;
+        return Best<BIG_NUMBER;
+    };
+    auto FindStrip=[&](double Edge,FStrip& Next)
+    {
+        const auto& Last=Strips.Last();
+        if (!Draft.Cross)
+        {
+            auto& Cross=Draft.Cross.Emplace();
+            if (FindDeck(Edge,Next,Cross.Surface))
+            {
+                Draft.Cross.Reset();
+                return true;
+            }
+            Cross.Tested.Init(0,Cross.Surface.Num());
+            Cross.Valid.Init(0,Cross.Surface.Num());
+            Cross.Lift.Init(FVector2D::ZeroVector,Cross.Surface.Num());
+        }
+        auto& Cross=Draft.Cross.GetValue();
+        const auto& Surface=Cross.Surface;
+        auto& Tested=Cross.Tested;
+        auto& Valid=Cross.Valid;
+        auto& Lift=Cross.Lift;
+        auto& Best=Cross.Cost;
         // No nominal deck or flat tracks. Search the sampled surface for
         // pairs with actual support for both the front and rear sockets.
         // Vertices can be on one crown, two banks or unrelated pieces.
-        TArray<uint8> Tested,Valid;
-        Tested.Init(0,Surface.Num());
-        Valid.Init(0,Surface.Num());
-        TArray<FVector2D> Lift;
-        Lift.Init(FVector2D::ZeroVector,Surface.Num());
         auto Supports=[&](int I,int Lane)
         {
             const uint8 Bit=1<<Lane;
@@ -3946,9 +4437,10 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
             }
             return (Valid[I]&Bit)!=0;
         };
-        for (int I=0;I<Surface.Num();++I)
-        for (int J=I+1;J<Surface.Num();++J)
+        for (int& I=Cross.Left;I<Surface.Num();++I,Cross.Right=I+1)
+        for (int& J=Cross.Right;J<Surface.Num();++J)
         {
+            if (Survey && FPlatformTime::Seconds()>=Until) return false;
             const auto& A=Surface[I];
             const auto& B=Surface[J];
             const double Width=.5*((B.Point-A.Point)|Side);
@@ -3969,23 +4461,32 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
             if (Cost>=Best) continue;
             const double Slope=.5*(Left+Right);
             Best=Cost;
-            Next={Edge,Y,Width,Slope,H-Slope*X,true};
+            Cross.Best={Edge,Y,Width,Slope,H-Slope*(Edge+70.),true};
         }
-        return Best<BIG_NUMBER;
+        const bool Found=Best<BIG_NUMBER;
+        if (Found) Next=Cross.Best;
+        Draft.Cross.Reset();
+        return Found;
     };
-    double Distance=0.;
-    for (double X=FMath::Max(111.,Entry+6.);X<=2600.;X+=6.)
+    auto& Distance=Draft.Distance;
+    for (double& X=Draft.Scan;!Distance && X<=2600.;X+=6.)
     {
+        if (Survey && FPlatformTime::Seconds()>=Until) return true;
         const auto& Strip=Strips.Last();
         FAnchor A,B;
-        if (!Trace(Strip,X,Strip.Y-Strip.Half,A) || !Trace(Strip,X,Strip.Y+Strip.Half,B))
+        if (Draft.Cross || !Trace(Strip,X,Strip.Y-Strip.Half,A) || !Trace(Strip,X,Strip.Y+Strip.Half,B))
         {
             const double Edge=X-3.;
             FStrip Next{};
             if (Strips.Num()>=5 || Edge-Strip.Begin<175. || !FindStrip(Edge,Next))
             {
+                if (Draft.Cross) return true;
                 UE_LOG(LogTemp,Display,TEXT("Contour stop edge %.2f after %.2f from %s"),Edge,Strip.Begin,*Origin.ToString());
-                if (Edge<470.) return Scattered(Direction,Range,Mode,Edge);
+                if (Edge<470.)
+                {
+                    if (Survey) Survey->Grade.Reset();
+                    return Scattered(Direction,Range,Mode,Edge);
+                }
                 Distance=Edge-170.;
                 ContinueGrade=true;
                 break;
@@ -4034,10 +4535,8 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
         const auto& Strip=Strips[IndexAt(X)];
         Profile.Add({X,Strip.Height(X),FMath::Atan(Strip.Slope)});
     }
-    TArray<FStation> Sites={{-105.,Start.Feet[Feet[0][0]].Point.Z-Floor,-1,true,false}};
-    struct FOptions { FAnchor Feet[4]; };
-    TArray<FOptions> Options;
-    Options.SetNum(1);
+    auto& Sites=Draft.Sites;
+    auto& Options=Draft.Options;
     auto Add=[&](double X,bool Rear,bool Front)
     {
         const int I=IndexAt(X);
@@ -4081,25 +4580,36 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
         Options.Add(MoveTemp(Option));
         return true;
     };
-    Add(-4.,true,false);
     const double Seam=Strips.Num()>1 ? Strips[1].Begin : BIG_NUMBER;
-    Add(Seam<160. ? Seam-66. : 68.,true,false);
-    const int FrontStart=Sites.Add({105.,Start.Feet[Feet[1][0]].Point.Z-Floor,0,false,false});
-    Options.AddDefaulted();
+    if (Sites.IsEmpty())
+    {
+        Sites.Add({-105.,Start.Feet[Feet[0][0]].Point.Z-Floor,-1,true,false});
+        Options.SetNum(1);
+        Add(-4.,true,false);
+        Add(Seam<160. ? Seam-66. : 68.,true,false);
+        Draft.FrontStart=Sites.Add({105.,Start.Feet[Feet[1][0]].Point.Z-Floor,0,false,false});
+        Options.AddDefaulted();
+    }
+    const int FrontStart=Draft.FrontStart;
+    int Site=0;
     for (int I=0;I<Strips.Num();++I)
     {
         const double From=I ? Strips[I].Begin+38. : FMath::Min(176.,Seam-38.);
         const double To=I+1<Strips.Num() ? Strips[I+1].Begin-38. : Distance-105.;
         if (To<From || From<=105.) continue;
-        if (To==From) { Add(From,true,true); continue; }
-        const int N=FMath::Max(1,FMath::CeilToInt((To-From)/83.));
+        const int N=To==From ? 0 : FMath::Max(1,FMath::CeilToInt((To-From)/83.));
         for (int J=0;J<=N;++J)
         {
-            const double X=FMath::Lerp(From,To,double(J)/N);
-            if (X<Distance-112.) Add(X,true,true);
+            const double X=N ? FMath::Lerp(From,To,double(J)/N) : From;
+            if (N && X>=Distance-112.) continue;
+            if (Site++<Draft.NextSite) continue;
+            if (Survey && FPlatformTime::Seconds()>=Until) return true;
+            Add(X,true,true);
+            ++Draft.NextSite;
         }
     }
     const int RearEnd=Sites.Num();
+    if (Survey && FPlatformTime::Seconds()>=Until) return true;
     if (!Add(Distance-105.,true,true) || !Add(Distance-32.,false,true) ||
         !Add(Distance+38.,false,true) || !Add(Distance+105.,false,true)) return false;
     TArray<FMove> Moves;
@@ -4177,6 +4687,7 @@ bool FPlan::Traverse(FVector Direction,double Range,int Mode,double Entry,double
         Pace=1;
         UE_LOG(LogTemp,Display,TEXT("Beholder grade: %d strips %d transfers %d poses %s -> %s"),
             Strips.Num(),Order.Num(),Route.Num(),*Origin.ToString(),*Center(Route.Last()).ToString());
+        Survey.Reset();
         return true;
     }
     UE_LOG(LogTemp,Warning,TEXT("Grade refused: %d strips %d sites %d transfers %d poses at %s"),
@@ -4262,19 +4773,39 @@ bool FPlan::FitTripod(int Swing,const FAnchor& Arrival,double Apex,FVector Direc
     return false;
 }
 
+static double MaterialLoad(const FPlan& P,const FAnchor& A);
+
 bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVector ScanOffset)
 {
     using namespace GaitScatter;
     using GaitTerrain::FKnot;
+    FScatterSurvey ImmediateSearch;
+    auto& Draft=Survey ? *Survey : ImmediateSearch;
+    using FRun=FScatterSurvey::FRun;
+    const double Until=FPlatformTime::Seconds()+.004;
     const FSample Start=Route[0];
     const FVector Origin=Center(Start),Up=FVector::UpVector,Side=Up^Direction;
     auto Local=[&](FVector P){ P-=Origin; return FVector(P|Direction,P|Side,P.Z); };
     auto World=[&](FVector P){ return Origin+Direction*P.X+Side*P.Y+Up*P.Z; };
-    TArray<FSite> Sites;
-    TArray<FAnchor> Anchors;
+    auto& Sites=Draft.Sites;
+    auto& Anchors=Draft.Anchors;
     int Slots[4]={-1,-1,-1,-1},Last=-1;
     FVector Sockets[4];
-    Sites.SetNum(4);
+    if (!Draft.Started)
+    {
+        Draft.Started=true;
+        Draft.Edge=Edge;
+        Draft.X=FMath::Fmod(ScanOffset|Direction,10.);
+        Sites.SetNum(4);
+        if (Survey)
+        {
+            Remaining=Range;
+            RequestedPace=Mode;
+            for (int K=0;K<4;++K) Goals[K]=Start.Feet[K];
+        }
+    }
+    if ((Draft.Search.IsValid() && !Draft.Search.IsReady()) || (Draft.Fit.IsValid() && !Draft.Fit.IsReady()))
+        return true;
     for (int K=0;K<4;++K)
     {
         const FVector R=Local((Roots[2*K]*Start.Body).GetLocation());
@@ -4289,12 +4820,7 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
     }
     // Inventory visible, loadable patches. Bounds are only probe seeds;
     // neither a component name nor an analytic primitive grants support.
-    struct FRun
-    {
-        FAnchor Best;
-        double First,End;
-    };
-    TArray<FRun> Runs;
+    auto& Runs=Draft.Runs;
     auto Cast=[&](double X,double Y,FAnchor& A)
     {
         return Probe(World({X,Y,0.}),World({X,Y,-540.}),A) && A.Normal.Z>.9;
@@ -4303,25 +4829,31 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
     // Preserve the sampling lattice when branching from a later stance.
     // The shell may already be on the far side of the original lane.
     const double SideOffset=ScanOffset|Side;
-    const double BeginX=FMath::Fmod(ScanOffset|Direction,10.);
-    for (double X=BeginX;X<Horizon;X+=10.)
-    for (double Y=-240.;Y<=240.;Y+=10.)
+    while (Draft.X<Horizon)
     {
-        FAnchor A;
-        if (!Cast(X,Y+SideOffset,A)) continue;
-        auto* Run=Runs.FindByPredicate([&](const FRun& B){return B.Best.Component==A.Component;});
-        if (!Run) Runs.Add({A,X,X});
-        else
+        const double X=Draft.X;
+        for (double Y=-240.;Y<=240.;Y+=10.)
         {
-            if (A.Normal.Z>Run->Best.Normal.Z) Run->Best=A;
-            Run->End=X;
+            FAnchor A;
+            if (!Cast(X,Y+SideOffset,A)) continue;
+            auto* Run=Runs.FindByPredicate([&](const FRun& B){return B.Best.Component==A.Component;});
+            if (!Run) Runs.Add({A,X,X});
+            else
+            {
+                if (A.Normal.Z>Run->Best.Normal.Z) Run->Best=A;
+                Run->End=X;
+            }
         }
+        Draft.X+=10.;
+        if (Survey && FPlatformTime::Seconds()>=Until) return true;
     }
     if (Runs.Num()<3 || Runs.Num()>96) return false;
-    double FarEdge=Edge,Lane=0.;
+    double FarEdge=Edge;
     FRun* Ground=nullptr;
     for (auto& R:Runs)
     {
+        if (!R.Best.Component.IsValid() || !R.Best.Component->GetComponentTransform().Equals(R.Best.Frame,1.e-6))
+            return false;
         if (R.End>=Horizon-11. && R.Best.Normal.Z>.9999 && R.End-R.First>365.)
         {
             if (!Ground || R.Best.Point.Z>Ground->Best.Point.Z) Ground=&R;
@@ -4350,9 +4882,10 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
         if (Valid) Sites.Add(Site);
         return Valid;
     };
-    int Exits=0;
-    for (const auto& R:Runs)
+    while (Draft.Offered<Runs.Num())
     {
+        if (Survey && FPlatformTime::Seconds()>=Until) return true;
+        const auto& R=Runs[Draft.Offered++];
         if (&R==Ground) continue;
         const auto C=Local(R.Best.Component->Bounds.Origin);
         if (R.End-R.First<65.)
@@ -4388,22 +4921,45 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
             }
             Offer(FMath::Lerp(A,B,double(J)/Count),C.Y);
         }
-        if (R.End>FarEdge-25.) { Lane+=C.Y; ++Exits; }
+        if (R.End>FarEdge-25.) { Draft.Lane+=C.Y; ++Draft.Exits; }
     }
-    if (Exits) Lane/=Exits;
-    for (int J=0;J<5;++J)
-    for (int Sign:{-1,1}) Offer(FarEdge+50.+J*72.,Lane+Sign*105.,-1,true);
+    const double Lane=Draft.Exits ? Draft.Lane/Draft.Exits : 0.;
     const double Distance=FarEdge+310.;
-    for (int I=0;I<4;++I)
-        if (!Offer(Distance+(I>=2 ? 105. : -105.),Lane+(I%2 ? 105. : -105.),I,true)) return false;
-    TArray<FTransfer> Moves;
-    UE_LOG(LogTemp,Display,TEXT("Scatter %d runs %d sites edge %.1f end %.1f"),Runs.Num(),Sites.Num(),Edge,FarEdge);
+    if (!Draft.Complete)
+    {
+        for (int J=0;J<5;++J)
+        for (int Sign:{-1,1}) Offer(FarEdge+50.+J*72.,Lane+Sign*105.,-1,true);
+        for (int I=0;I<4;++I)
+            if (!Offer(Distance+(I>=2 ? 105. : -105.),Lane+(I%2 ? 105. : -105.),I,true)) return false;
+        Draft.Complete=true;
+        UE_LOG(LogTemp,Display,TEXT("Scatter %d runs %d sites edge %.1f end %.1f"),Runs.Num(),Sites.Num(),Edge,FarEdge);
+    }
+    auto& Moves=Draft.Moves;
+    auto& Rejected=Draft.Rejected;
     double Reach=BIG_NUMBER;
     for (int K=0;K<4;++K)
         Reach=FMath::Min(Reach,37.92*Limits[2*K]*(Roots[2*K]*Start.Body).GetScale3D().X);
     const double SwingSpeed=Mode==1 ? 90. : 135.;
-    if (!Search(Sites,Last,Sockets,Reach,Moves,SwingSpeed))
+    auto Dispatch=[&]()
     {
+        // Копия содержит координаты площадок и индексы, а не ссылки на мир.
+        Draft.Search=Async(EAsyncExecution::ThreadPool,[Sites,Last,Sockets,Reach,SwingSpeed,Rejected]()
+        {
+            TArray<FTransfer> Path;
+            if (!Search(Sites,Last,Sockets,Reach,Path,SwingSpeed,Rejected)) Path.Reset();
+            return Path;
+        });
+    };
+    if (Survey && !Draft.Fit.IsValid())
+    {
+        if (!Draft.Search.IsValid()) { Dispatch(); return true; }
+        Moves=Draft.Search.Get();
+        Draft.Search={};
+    }
+    if (Survey ? Moves.IsEmpty() : !Search(Sites,Last,Sockets,Reach,Moves,SwingSpeed))
+    {
+        if (Draft.Expanded || !Rejected.IsEmpty()) return false;
+        Draft.Expanded=true;
         // Losing the centre of a lane can make the remaining crown centres
         // too far apart. Probe offsets on the measured surfaces themselves.
         // Preserve the terminal four sites and the search's byte index cap.
@@ -4421,23 +4977,41 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
             }
         }
         Sites.Append(Exit);
+        if (Survey) { Dispatch(); return true; }
         if (!Search(Sites,Last,Sockets,Reach,Moves,SwingSpeed)) return false;
     }
     TArray<FKnot> Knots;
     const FVector InitialUp=Start.Body.GetRotation().GetAxisZ();
     Knots.Add({Origin,FMath::Atan2(-(InitialUp|Direction),InitialUp.Z),0.});
     const bool FitLoads=IsTelekinesisSuppressed(Host.Get());
-    TArray<int> Order;
-    TArray<double> Peaks;
-    TArray<uint64,TInlineAllocator<3>> Rejected;
+    auto& Order=Draft.Order;
+    auto& Peaks=Draft.Peaks;
     auto Knot=[&](FVector P,double Pitch,double Duration)
     {
         const FVector C=World(P);
         const double Travel=(C-Knots.Last().Center).Size();
         Knots.Add({C,Pitch,FMath::Max3(Duration,Travel/65.,FMath::Sqrt(Travel/32.))});
     };
-    for (int K=0;K<4;++K) Goals[K]=Start.Feet[K];
-    for (int Step=0;Step<Moves.Num();)
+    const bool Returning=Draft.Fit.IsValid();
+    if (Returning)
+    {
+        auto Fit=Draft.Fit.Get();
+        Draft.Fit={};
+        if (Fit.Failed>=0)
+        {
+            if (Rejected.Num()>=3) return false;
+            Rejected.Add(Moves[Fit.Failed].Transition);
+            Landings.Reset();
+            Order.Reset();
+            Peaks.Reset();
+            for (int K=0;K<4;++K) Goals[K]=Start.Feet[K];
+            Dispatch();
+            return true;
+        }
+        Knots=MoveTemp(Fit.Knots);
+    }
+    else for (int K=0;K<4;++K) Goals[K]=Start.Feet[K];
+    for (int Step=0;!Returning && Step<Moves.Num();)
     {
         auto M=Moves[Step];
         const int K=Slots[M.Foot];
@@ -4580,7 +5154,7 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
         Knots.Last().Count=FMath::CeilToInt(124.*Length/SwingSpeed);
         Knots.Last().Yaw=M.Yaw;
         if (Entry>0.) Knots.Last().LowerAt=1.-(Peak+8.+Extra-To.Z)/Length;
-        if (FitLoads && !FitTripod(K,B,Peak+8.+Extra,Direction,Knots[0].Pitch,Knots.Last(1),Knots.Last()))
+        if (FitLoads && !Survey && !FitTripod(K,B,Peak+8.+Extra,Direction,Knots[0].Pitch,Knots.Last(1),Knots.Last()))
         {
             // В этой тройке нет допустимого отрыва. Повторяем поиск до
             // запуска фонового расчёта, не оставляя пробных посадок.
@@ -4600,6 +5174,49 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
         Goals[K]=B;
         ++Step;
     }
+    if (Survey && !SupportsCurrent(&Start)) return false;
+    if (Survey && FitLoads && !Returning)
+    {
+        // Высоты препятствий уже измерены. FitTripod меняет наклон и
+        // подъём в начале пары, но не положение на выходе из неё.
+        auto Work=MakeShared<FPlan>();
+        Work->Route.Add(Start);
+        Work->Shell=Shell;
+        Work->Landings=Landings;
+        Work->Frozen=FClockInput{ForceRate(),SpinLimit(),{},true};
+        const auto& Status=Conditions.FindChecked(Host);
+        for (int I=0;I<8;++I)
+        {
+            Work->Frozen->Health[I]=Status.Health[I];
+            Work->Roots[I]=Roots[I];
+            Work->Limits[I]=Limits[I];
+        }
+        for (int K=0;K<4;++K)
+        {
+            Work->Goals[K]=Start.Feet[K];
+            Work->Goals[K].ForecastLimit=MaterialLoad(*this,Start.Feet[K]);
+        }
+        for (auto& A:Work->Landings) A.ForecastLimit=MaterialLoad(*this,A);
+        Draft.Fit=Async(EAsyncExecution::ThreadPool,[Work,Order,Peaks,Direction,Path=MoveTemp(Knots)]() mutable
+        {
+            FScatterSurvey::FFit Result;
+            for (int J=0;J<Order.Num();++J)
+            {
+                const int K=Order[J];
+                const auto& B=Work->Landings[J];
+                const double Peak=FMath::Max(Work->Goals[K].Head().Z,B.Head().Z);
+                if (!Work->FitTripod(K,B,Peak+8.+Peaks[J],Direction,Path[0].Pitch,Path[2*J+1],Path[2*J+2]))
+                {
+                    Result.Failed=J;
+                    return Result;
+                }
+                Work->Goals[K]=B;
+            }
+            Result.Knots=MoveTemp(Path);
+            return Result;
+        });
+        return true;
+    }
     Knot({Distance,Lane,Ground->Best.Point.Z+105.-Origin.Z},0.,.45);
     ScatteredRoute=true;
     Independent=true;
@@ -4614,6 +5231,7 @@ bool FPlan::Scattered(FVector Direction,double Range,int Mode,double Edge,FVecto
     Flow=Narrow=true;
     Pace=1;
     UE_LOG(LogTemp,Display,TEXT("Scatter accepted %d transfers %d poses"),Moves.Num(),Route.Num());
+    Survey.Reset();
     return true;
 }
 
@@ -5991,7 +6609,7 @@ bool FPlan::PrepareEntry()
 
 bool FPlan::PreflightNext(FSweepBatch& Batch)
 {
-    if (!Checked && !LeanTrial.Landing) AllowTransfers();
+    if (!Checked && !TimedThrough && !LeanTrial.Landing && !ClockTask) AllowTransfers();
     Batch.Obstruction=nullptr;
     auto& Trial=LeanTrial;
     const int First=Checked+1;
@@ -6218,16 +6836,21 @@ bool FPlan::Clear(const FSample& A,const FSample& B,FSweepBatch& Batch,bool Tria
         }
         From.Reset(41);
         To.Reset(41);
+        FVector PreviousAxis=FVector::ZeroVector;
         for (int J=0; J<41; ++J)
         {
-            if (!Prechecked && J>=2)
+            if (!Prechecked && J>0)
             {
-                const auto U=(P[J-1]-P[J-2]).GetSafeNormal(),V=(P[J]-P[J-1]).GetSafeNormal();
-                if (!U.IsZero() && !V.IsZero() && FMath::RadiansToDegrees(FMath::Acos(U|V))>Bends[I])
+                // Как при публикации, короткая ненулевая секция задаёт ось.
+                const auto Link=P[J]-P[J-1];
+                const double Length=Link.Size();
+                const auto Axis=Length>0. ? Link/Length : FVector::ZeroVector;
+                if (!PreviousAxis.IsZero() && !Axis.IsZero() && FMath::RadiansToDegrees(FMath::Acos(PreviousAxis|Axis))>Bends[I])
                 {
                     if (!Trial) UE_LOG(LogTemp,Warning,TEXT("Surface bend refused slot %d at link %d"),I,J);
                     return Batch.Block(TEXT("превышен угол изгиба"),I);
                 }
+                PreviousAxis=Axis;
             }
             From.Add(FrameA.TransformPosition(A.Points[I][J]));
             To.Add(FrameB.TransformPosition(P[J]));
@@ -6266,15 +6889,25 @@ bool FPlan::Clear(const FSample& A,const FSample& B,FSweepBatch& Batch,bool Tria
                 {
                     const int K=FMath::Min(J+1,40);
                     if (J<40 && From[J]==From[K] && To[J]==To[K]) continue;
-                    const FVector U=(From[J]+To[J])*.5,V=(From[K]+To[K])*.5;
-                    const double Motion=FMath::Max((From[J]-To[J]).Size(),(From[K]-To[K]).Size());
-                    const double R=(J==40 ? Eyes[I] : Sweeps[I].Link[J])+.05+.5*Motion;
-                    const auto Shape=J==40 ? FCollisionShape::MakeSphere(R) :
-                        FCollisionShape::MakeCapsule(R,R+.5*(V-U).Size());
-                    const FQuat Q=J==40 ? FQuat::Identity : FRotationMatrix::MakeFromZ(V-U).ToQuat();
-                    if (D->GetWorld()->OverlapAnyTestByObjectType((U+V)*.5,Q,Filters[I],Shape,BoundsQuery))
+                    const double RadiusHere=(J==40 ? Eyes[I] : Sweeps[I].Link[J])+.05;
+                    const double Drift=.5*FMath::Max((From[J]-To[J]).Size(),(From[K]-To[K]).Size());
+                    auto BlockedSpan=[&](auto&& Self,double T,double Half,int Depth)->bool
                     {
-                        if (!Trial) UE_LOG(LogTemp,Warning,TEXT("Surface world slot %d at %s"),I,*To.Last().ToString());
+                        const auto U=FMath::Lerp(From[J],To[J],T),V=FMath::Lerp(From[K],To[K],T);
+                        const double R=RadiusHere+2.*Half*Drift;
+                        const auto Shape=J==40 ? FCollisionShape::MakeSphere(R) :
+                            FCollisionShape::MakeCapsule(R,R+.5*(V-U).Size());
+                        const FQuat Q=J==40 || U==V ? FQuat::Identity : FRotationMatrix::MakeFromZ(V-U).ToQuat();
+                        if (!D->GetWorld()->OverlapAnyTestByObjectType((U+V)*.5,Q,Filters[I],Shape,BoundsQuery)) return false;
+                        if (!Depth || Half*Drift<.00001) return true;
+                        Half*=.5;
+                        return Self(Self,T-Half,Half,Depth-1) || Self(Self,T+Half,Half,Depth-1);
+                    };
+                    if (BlockedSpan(BlockedSpan,.5,.5,(Emergency || A.Guided || B.Guided) ? 6 : 0))
+                    {
+                        if (Emergency) UE_LOG(LogTemp,Verbose,TEXT("Drift world %d.%d to %s radius %.3f"),I,J,*To[J].ToString(),RadiusHere);
+                        if (!Trial) UE_LOG(LogTemp,Warning,TEXT("Surface world slot %d at %s link %d from %s to %s radius %.3f"),
+                            I,*To.Last().ToString(),J,*To[J].ToString(),*To[K].ToString(),RadiusHere);
                         return Batch.Block(TEXT("препятствие на пути лапы"),I);
                     }
                 }
@@ -6289,14 +6922,35 @@ bool FPlan::Clear(const FSample& A,const FSample& B,FSweepBatch& Batch,bool Tria
         if (Reuse) Batch.LastChecked=&B;
         return true;
     }
+    if (A.Guided || B.Guided || Emergency)
+    {
+        // Одна широкая капсула при распрямлении может захватить глаз,
+        // от которого секция уходит. Доказывать зазор на всём интервале
+        // меньшими капсулами с прежней верхней границей радиуса.
+        auto Refine=[&](auto&& Self,const TArray<FVector>& X,const TArray<FVector>& Y,int Depth)->bool
+        {
+            TArray<FVector> Mid;
+            Mid.Reserve(X.Num());
+            for (int J=0;J<X.Num();++J) Mid.Add((X[J]+Y[J])*.5);
+            for (int Side=0;Side<2;++Side)
+            {
+                const auto& U=Side ? Mid : X;
+                const auto& V=Side ? Y : Mid;
+                if (GaitFilm::ClearPeers(U,V,Tubes,Eyes,Sweeps,Conflict)) continue;
+                if (!Depth || !Self(Self,U,V,Depth-1)) return false;
+            }
+            return true;
+        };
+        if (Refine(Refine,Before,After,5)) return true;
+    }
     if (!Trial) UE_LOG(LogTemp,Warning,TEXT("Surface peer refusal swing %d center %s"),B.Swing,*EndCenter.ToString());
     return Batch.Block(TEXT("Пересечение лап"),INDEX_NONE,Conflict);
 }
 
 #include "GaitBracing.inl"
 #include "GaitResponse.inl"
-#include "GaitEdges.inl"
 #include "GaitChoice.inl"
+#include "GaitEdges.inl"
 #include "GaitFaceStride.inl"
 #include "GaitArrest.inl"
 #include "GaitMelee.inl"
@@ -6308,6 +6962,34 @@ bool FPlan::Clear(const FSample& A,const FSample& B,FSweepBatch& Batch,bool Tria
 #include "GaitRecoil.inl"
 #include "GaitSlew.inl"
 #include "GaitReach.inl"
+// Компенсация поля в покое одинакова на конце прогноза и при передаче
+// управления. Не менять активную тягу, импульс и скорости кистей.
+void FPlan::BalanceField(const FSample& Pose,GaitDynamics::FForces& F) const
+{
+    const auto Gravity=FVector::UpVector*GaitDynamics::Weight;
+    auto Force=F.Field.Applied.Force+Gravity-F.Total.Force;
+    if (F.Hands.Coupled)
+    {
+        Force=FVector::UpVector*(GaitDynamics::BodyMass*GaitDynamics::Gravity)-F.Contact.Force;
+        for (int K=0;K<8;++K)
+        {
+            if (Pose.Points[FSample::Slot(K)].Last().IsZero())
+            {
+                F.Hands.Seat[K]+=F.Hands.Inertial[K];
+                F.Hands.Inertial[K]=FVector::ZeroVector;
+            }
+            Force-=F.Drive(K)+F.Hands.Seat[K]+F.Hands.Passive[K];
+        }
+    }
+    const auto Torque=F.Field.Applied.Torque-F.Total.Torque;
+    GaitDynamics::FField Hold;
+    Hold.Supply(Force,Torque,GaitDynamics::FieldLimit);
+    if (Hold.Applied.Force.Equals(Force,1.e-6) && Hold.Applied.Torque.Equals(Torque,1.e-7))
+    {
+        F.Field=Hold;
+        F.Total={Gravity};
+    }
+}
 #include "GaitVines.inl"
 
 // Replace an invalidated landing, not a second voluntary stride. Even
@@ -6621,7 +7303,7 @@ bool FPlan::Live(AActor* Body,bool CheckContacts) const
 
 bool FPlan::CanSubstep(double Dt) const
 {
-    if (!(Dt>0.) || Prescribed || Opening || !RollPath.IsEmpty() ||
+    if (!(Dt>0.) || !CanSplitDrive() || Opening ||
         Checked+1!=Route.Num() || !Route.IsValidIndex(Cursor+1) || Route[Cursor].Arrest ||
         Route[Cursor].Falling) return false;
     const auto& Next=Route[Cursor+1];
@@ -6647,6 +7329,12 @@ double FPlan::FrameBudget(double Dt,int Through) const
                 Beat+=Route[J].Seconds;
                 if (Route[J].OpenBeforeLoad) Open=Beat;
                 if (Route[J].Swing>=0) continue;
+                // Rest и Hold на тех же четырёх опорах имеют два разных
+                // расчёта усилий, но одну видимую позу. Дать им общий
+                // бюджет кадра. Касание и следующий отрыв остаются границами.
+                if (Route[J-1].Swing<0 && J<Through && Route[J+1].Swing<0 &&
+                    Route[J].Unload<0 && Route[J+1].Unload>=0 && Route[J+1].Transfer==1. &&
+                    Route[J].Body.Equals(Route[J+1].Body,1.e-8)) continue;
                 if (Open<0. || Beat-Open>=1.25*Dt)
                 {
                     // Длительность текущего кадра уже известна. Для остальных
@@ -6712,8 +7400,7 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
     // Self, peer and bend tests depend solely on the immutable preflight
     // pair. Re-query the world for every slice; Live verified its input.
     if (Next<Cursor || (Next==Cursor && Partial<=0.) || Next>Checked || !Route.IsValidIndex(Next)) return false;
-    if (Partial>0. && (Next>=Checked || StaticWorld || Prescribed ||
-        !RollPath.IsEmpty())) return false;
+    if (Partial>0. && (Next>=Checked || StaticWorld || !CanSplitDrive())) return false;
     // Только Ride передаёт отдельный фильтр неподвижных препятствий.
     // За время привязки невесомых лап нельзя второй раз учесть dt кадра.
     if (StaticWorld)
@@ -6820,26 +7507,48 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
             Partial=Frame->Seconds;
             return true;
         };
+        // С момента начала интеграции до стыка с длинным рельефом
+        // сохранять и конечную тягу, и моменты смены ускорений. Иначе
+        // разрез меняет вход уже запущенного расчёта длительностей.
+        // Без поля распор на потолке зависит от предыдущих полушагов.
+        // Сохранить их с начала подхода, а не только при втягивании пары:
+        // на коротком остатке пересчёт тяги теряет точность входа в дугу.
+        const bool Ceiling=VineForecast && VineForecast->Distance>0.;
+        bool KeepApproach=Ceiling && OnFeet();
+#if WITH_DEV_AUTOMATION_TESTS
+        if (KeepApproach && Vines::ReintegrateApproach.GetValueOnGameThread()) KeepApproach=false;
+#endif
+        const bool Exact=SettlingLoads || ExactApproach || KeepApproach ||
+            (ChangingFeet && Route[Next].Count()==8 && (EdgePass || FirstBrace || ShoreStep)) ||
+            (Vault && !Assist && Route.Num()>256) || NextEdge || (Ahead && Ahead->TerrainArrival.IsSet());
         auto ContinueSpan=[&](bool RequireMiddle)
         {
             const int J=Next+1;
             const auto& A=Route[Next];
             const auto& B=Route[J];
-            if (Next!=Cursor || !Effort.Hands.Coupled || Coasting || B.Ballistic ||
+            const auto& Prior=Steps.IsEmpty() ? Effort : Steps.Last();
+            if (!Prior.Hands.Coupled || Coasting || B.Ballistic ||
                 B.VerticalThrust) return false;
-            Pending=SpanInProgress;
+            if (Next==Cursor) Pending=SpanInProgress;
             if (!Pending)
             {
                 auto Span=MakeShared<FForceSpan>();
                 Span->Index=J;
                 Span->Ramp=!ReachLoads.IsEmpty() && A.Swing<0 && B.Swing<0;
+                Span->ExactDrive=Exact;
                 Span->Start=Actual;
                 Span->Duration=B.Seconds;
-                Span->Entry=Span->End=Effort;
-                for (int K=0;K<8;++K) Span->Wrist[K]=HandAt(A,K);
-                auto Final=Actual;
-                if (!Integrate(J,Final,Span->End,&Span->Mid) || !Span->Mid.Hands.Coupled ||
+                Span->Entry=Span->End=Prior;
+                for (int K=0;K<8;++K)
+                {
+                    Span->Wrist[K]=HandAt(A,K);
+                    if (A.FreeSeat(FSample::Slot(K))) Span->FromSeat|=1<<K;
+                }
+                Span->Finish=Actual;
+                if (!Integrate(J,Span->Finish,Span->End,&Span->Mid) || !Span->Mid.Hands.Coupled ||
                     !Span->End.Hands.Coupled) return false;
+                Span->UniformReach=!ReachLoads.IsEmpty() && !Span->Ramp &&
+                    !ReachRecoil(Actual,B,RatesOfBody[J]);
                 // Усилия обоих полушагов проверены по форме лап в B. При
                 // изгибе на полпути этот предел бывает ниже. Согласовать
                 // распор в точке смены ускорения до первого разреза: иначе
@@ -6849,9 +7558,9 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
                     const double H=.5*Span->Duration;
                     FSample Middle;
                     auto State=Actual;
-                    auto Fit=Effort;
+                    auto Fit=Prior;
                     GaitDynamics::FForces Left;
-                    if (FrameSample(J,H,Middle,State,Left,Fit,&Span.Get()) && LimitEffort(B,Effort,Fit,H))
+                    if (FrameSample(J,H,Middle,State,Left,Fit,&Span.Get()) && LimitEffort(B,Prior,Fit,H))
                     {
                         for (int K=0;K<B.Count();++K) Span->Mid.Feet[K]=Fit.Feet[K];
                     }
@@ -6862,7 +7571,7 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
             if (Pending->Index!=J) return false;
             for (double Factor:{1.,.75,.5,.25,.1})
             {
-                Last=Effort;
+                Last=Prior;
                 if (!FrameSample(J,Partial*Factor,Frame.Emplace(),Actual,First,Last,Pending.Get())) continue;
                 Partial=Frame->Seconds;
                 return true;
@@ -6878,13 +7587,23 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
         const bool CarrySwing=Next==Cursor && !SpanInProgress && OnFeet() && Flow &&
             FromPose.Count()==4 && FromPose.Swing>=0 && FromPose.Swing==ToPose.Swing &&
             FromPose.Partner<0 && ToPose.Partner<0 && ReachLoads.IsEmpty() && !Vault && !Assist;
+        // При передаче в перехват с полем не вычислять усилие повторно
+        // по разности мировых координат на долях миллисекунды. Сохранить
+        // оба полушага конечного интервала до первого разреза.
+        const bool Approach=Next+2==Route.Num() && Ceiling && !OnFeet();
         // На границе полушагов меняется ускорение. Разрез точно на ней
         // не смешивает разные усилия при повторном интегрировании.
         const double Half=.5*Route[Next+1].Seconds;
-        if ((CarrySwing && ContinueSpan(true)) || TryPart(Partial) || (Half<Partial && TryPart(Half)) ||
+        // На кромке и при подготовке следующей расстановки сохранить
+        // оба полушага: повторное решение на укороченной хорде меняет
+        // внутренний распор в конце шага даже при той же скорости.
+        if (((CarrySwing || Approach || Exact) && ContinueSpan(CarrySwing)) || TryPart(Partial) || (Half<Partial && TryPart(Half)) ||
             (Next==Cursor && (TryPart(.8*FMath::Min(Partial,Half)) ||
-                TryPart(.4*FMath::Min(Partial,Half)) || TryPart(.1*FMath::Min(Partial,Half)))) || ContinueSpan(false))
+                TryPart(.4*FMath::Min(Partial,Half)) || TryPart(.1*FMath::Min(Partial,Half)) ||
+                (!Approach && !Exact && ContinueSpan(false)))))
         {
+            if (Exact && !Pending && (NextEdge || (Ahead && Ahead->TerrainArrival)))
+                UE_LOG(LogTemp,Verbose,TEXT("Forecast split recomputed %d/%d"),Next+1,Route.Num()-1);
             Steps.Add(First);
             Steps.Add(Last);
         }
@@ -6947,9 +7666,7 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
         }
     // В UE публикуется только проинтегрированное состояние. Если сил не
     // хватило, до публикации опор и отправки импульсов дело не доходит.
-    FTransform Published(Actual.Orientation,FVector::ZeroVector,B.Body.GetScale3D());
-    Published.SetLocation(Actual.Center-(Shell*Published).GetLocation());
-    if (Ok) Ok=Apply(Body,Published,B.Points,B.Last);
+    if (Ok) Ok=Apply(Body,PublishedPose(B,Actual),B.Points,B.Last);
     if (!Ok) UE_LOG(LogTemp,Warning,TEXT("Surface pose refused"));
     int Changed=-1;
     for (int K=0;Ok && K<B.Count();++K)
@@ -7007,7 +7724,7 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
     SetFlag(Body,"BodyShiftSaved",false);
     if (PivotInsteadOfStride && Pivoting)
     {
-        Remind(Body,EMoveLimit::Facing,TEXT("Поворот с шагом не прошёл проверку. Сначала разворот на месте"));
+        UE_LOG(LogTemp,Verbose,TEXT("Facing: отдельный разворот перед последним шагом"));
         PivotInsteadOfStride=false;
     }
     if ((EdgePass || !VineAxis.IsZero()) && B.Swing<0 && Route[Cursor].Swing>=0)
@@ -7018,6 +7735,10 @@ bool FPlan::CommitChecked(AActor* Body,int Next,const FPlan* StaticWorld,double 
     Dynamics=Actual;
     Effort=Steps.Last();
     const int Previous=Cursor;
+    // Разрез в начале взмаха перезапишет последний узел с нагруженной
+    // кистью. Запомнить освобождение сейчас, после успешной публикации.
+    // В оставшейся части интервала кисть уже не нагружена.
+    if (Assist) RememberReleases(Next+(Frame ? 1 : 0),Recent);
     Cursor=Next;
     for (int J=Previous+1;!StaticWorld && J<=Next;++J)
     {
@@ -7081,31 +7802,7 @@ bool FPlan::Stance(AActor* Body)
         if (Valid && (!Running || Cursor+1==Route.Num()) && Dynamics.Velocity.IsNearlyZero() &&
             Dynamics.Omega.IsNearlyZero() && !IsTelekinesisSuppressed(Body))
         {
-            const auto Gravity=FVector::UpVector*GaitDynamics::Weight;
-            // В конце торможения приведённое уравнение ещё содержит
-            // ускорения кистей. Поле уравновешивает реальные силы гнёзд.
-            auto Force=Effort.Field.Applied.Force+Gravity-Effort.Total.Force;
-            if (Effort.Hands.Coupled)
-            {
-                Force=FVector::UpVector*(GaitDynamics::BodyMass*GaitDynamics::Gravity)-Effort.Contact.Force;
-                for (int K=0;K<8;++K)
-                {
-                    if (S.Points[FSample::Slot(K)].Last().IsZero())
-                    {
-                        Effort.Hands.Seat[K]+=Effort.Hands.Inertial[K];
-                        Effort.Hands.Inertial[K]=FVector::ZeroVector;
-                    }
-                    Force-=Effort.Drive(K)+Effort.Hands.Seat[K]+Effort.Hands.Passive[K];
-                }
-            }
-            const auto Torque=Effort.Field.Applied.Torque-Effort.Total.Torque;
-            GaitDynamics::FField Hold;
-            Hold.Supply(Force,Torque,GaitDynamics::FieldLimit);
-            if (Hold.Applied.Force.Equals(Force,1.e-6) && Hold.Applied.Torque.Equals(Torque,1.e-7))
-            {
-                Effort.Field=Hold;
-                Effort.Total={Gravity};
-            }
+            BalanceField(S,Effort);
         }
         if (Valid)
             for (int K=0;K<S.Count();++K) Reactions[K]=Effort.Feet[K]/GaitDynamics::Weight;
@@ -7126,7 +7823,7 @@ bool FPlan::Stance(AActor* Body)
 
 void FPlan::RememberReleases(int Through,TArray<FRelease>& History) const
 {
-    for (int J=1;J<=Through;++J)
+    for (int J=Cursor+1;J<=Through;++J)
     {
         const auto& Before=Route[J-1];
         for (int K:{Route[J].Swing,Route[J].Partner})
@@ -7158,10 +7855,15 @@ void FPlan::Stop(AActor* Body,int Outcome)
         Stance(Body);
     }
     Ahead.Reset();
+    if (Outcome!=2)
+    {
+        NextEdge.Reset();
+        ShoreStep.Reset();
+    }
     Baking={};
+    ClockTask.Reset();
     // A halted mid-swing keeps the exact accepted support set, not the
     // predicted landing. Drop the rest of the preflight at once.
-    if (Assist) RememberReleases(Cursor,Recent);
     FSample Held=MoveTemp(Route[Cursor]);
     SpanInProgress.Reset();
     Held.TailHands.Reset();
@@ -7246,6 +7948,7 @@ bool UBeholderGaitMathLibrary::SetGaitLegHealth(AActor* Body,int32 Slot,double F
     auto& Status=Conditions.FindOrAdd(Body);
     if (Status.Health[Slot]==Fraction) return true;
     Status.Health[Slot]=Fraction;
+    ++Status.LoadRevision;
     if (auto P=Plans.FindRef(Body))
     {
         P->SpanInProgress.Reset();
@@ -7451,6 +8154,7 @@ bool UBeholderGaitMathLibrary::SuppressTelekinesis(AActor* Body,bool Suppressed)
     auto& Condition=Conditions.FindOrAdd(Body);
     if (Condition.Suppressed==Suppressed) return true;
     Condition.Suppressed=Suppressed;
+    ++Condition.LoadRevision;
     if (auto P=Plans.FindRef(Body))
     {
         P->SpanInProgress.Reset();
@@ -7468,6 +8172,8 @@ bool UBeholderGaitMathLibrary::SuppressTelekinesis(AActor* Body,bool Suppressed)
                 P->Effort.Total.Torque-=P->Effort.Field.Applied.Torque;
                 P->Effort.Field={};
             }
+            if (InAir && P->JumpWindow && Condition.Order && Condition.Order->Method=="Jump" &&
+                Motion::Leap::Landing(*P,*Condition.Order,true)) return true;
             if (((!P->Running || P->Cursor+1==P->Route.Num() || P->Waiting) && Motion::InMotion(*P)) ||
                 !P->Suspension.IsEmpty() ||
                 (Suppressed && P->EdgePass && !InAir &&
@@ -7489,21 +8195,43 @@ bool UBeholderGaitMathLibrary::SetGaitFacing(AActor* Body,EBeholderFacing Mode,A
         Mode>EBeholderFacing::Combat || !DriverAt(Body,0)) return false;
     if (Mode==EBeholderFacing::Combat &&
         (!IsValid(Focus) || Focus==Body || Focus->GetWorld()!=Body->GetWorld())) return false;
+    auto P=Plans.FindRef(Body);
     if (Flag(Body,"GaitActive"))
     {
         const auto Previous=FacingRequests.FindRef(Body);
-        if (Previous.Mode!=Mode || (Mode==EBeholderFacing::Combat && Previous.Focus.Get()!=Focus))
-            Remind(Body,EMoveLimit::Facing,TEXT("Смена ориентации на ходу отклонена. Сохранён текущий режим"));
-        return false;
+        const bool Same=Previous.Mode==Mode && (Mode!=EBeholderFacing::Combat || Previous.Focus.Get()==Focus);
+        if (Same) return true;
+        // У навигатора ориентация относится к следующему окну. Продолжаем
+        // текущий взмах на тех же реакциях. Выданную сквозную скорость
+        // можно менять только вместе с проверкой торможения.
+        if (!P || !P->Running || !P->Flow || P->Directed || P->Opening || P->Deploying ||
+            P->Assist || P->Vault || P->Spatial || P->MovingDeck || P->StrikeSlot>=0 ||
+            !P->ReachLoads.IsEmpty() || P->Pivoting || Mode==EBeholderFacing::TurnInPlace ||
+            P->Cursor+1>=P->TravelEnd() || !P->Live(Body) || !P->Target.IsValid() ||
+            !P->Owner.IsValid() || !P->Traffic || !P->Traffic->Moving.IsEmpty())
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Facing retained: mode %d requested %d"),int(Previous.Mode),int(Mode));
+            return false;
+        }
     }
-    if (Mode==EBeholderFacing::Fixed)
+    else P.Reset();
+    if (Mode==EBeholderFacing::Fixed) FacingRequests.Remove(Body);
+    else
     {
-        FacingRequests.Remove(Body);
-        return true;
+        auto* Eyes=EyeControl(Body);
+        if (!Eyes || !Eyes->SetMainEye(0,1.)) return false;
+        FacingRequests.Add(Body,FFacingRequest{Mode,Focus});
     }
-    auto* Eyes=EyeControl(Body);
-    if (!Eyes || !Eyes->SetMainEye(0,1.)) return false;
-    FacingRequests.Add(Body,FFacingRequest{Mode,Focus});
+    if (P)
+    {
+        // Если уже начат переход между двумя окнами, сохранить его конец
+        // и перепланировать со следующего. Нельзя оборвать принятую дугу.
+        auto& Tail=P->JoinedStride && P->Ahead ? *P->Ahead : *P;
+        Tail.Ahead.Reset();
+        Tail.Previewed=Tail.TriedJoin=false;
+        UE_LOG(LogTemp,Verbose,TEXT("Facing change at %s mode %d committed %d"),
+            *P->Dynamics.Center.ToString(),int(Mode),P->JoinedStride);
+    }
     return true;
 }
 
@@ -7684,7 +8412,7 @@ int32 UBeholderGaitMathLibrary::AdvanceGaitDeployment(AActor* Controller,AActor*
     return State;
 }
 
-int32 GaitSurface::DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish)
+int32 GaitSurface::DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish,AActor* EdgeNavigator)
 {
     const double Now=Body->GetWorld()->GetTimeSeconds();
     auto Plan=Plans.FindRef(Body);
@@ -7761,6 +8489,8 @@ int32 GaitSurface::DeployStand(AActor* Controller,AActor* Body,FVector* RollFini
         return 0;
     }
     if (!P.PrepareDynamics(P.Checked)) return Reject();
+    if (EdgeNavigator && P.RollPath.IsEmpty())
+        ForecastEdge(P,nullptr,INDEX_NONE,EdgeNavigator,&P.Intent);
     P.Credit+=Dt;
     const double Available=P.Credit,Before=P.Simulated;
     double Allowance=P.RollPath.IsEmpty() ? P.Credit : P.FrameBudget(Dt,P.Checked);
@@ -7876,12 +8606,13 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         };
         auto Wait=[&]() { return Motion::HoldUntil(P,Time) ? 1 : Unstable(); };
         // На стыке скорость может быть нулевой, а усилия ещё тормозными.
-        // В таком состоянии нельзя ждать проверки следующего шага. Перебрать
-        // местные замены в этом тике, сохранив исходное состояние при отказе.
+        // В таком состоянии нельзя ждать проверки следующего шага.
+        // Без проверенного торможения замена требуется в этом же тике.
         auto ReplaceBeforeDrift=[&]()
         {
             if (!Motion::InMotion(P) || !Motion::Still(P) || P.Cursor || P.BetweenSamples ||
-                !P.OnFeet() || P.FinalSpeed || P.EdgePass || P.Pivoting || !P.Reposition(true)) return false;
+                !P.OnFeet() || P.FinalSpeed || P.EdgePass || P.Pivoting ||
+                (!BrakeBeforeSearch(P) && !P.Reposition(true))) return false;
             SetIndex(Navigator,"ActivePace",P.Pace);
             return true;
         };
@@ -7892,6 +8623,37 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             if (Motion::Recover(Body,P)) return 1;
             P.Stop(Body,-2);
             return -1;
+        }
+        if (P.ClockTask && P.ClockTask->Stroke.IsValid())
+        {
+            // Сетка до подгонки содержит лишь ориентиры. До получения
+            // результата не передавать её проверке движения или исполнителю.
+            if (!P.Live(Body))
+            {
+                if (P.Live(Body,false)) return Unstable();
+                P.Stop(Body,-1);
+                return -1;
+            }
+            if (Motion::InMotion(P)) return Unstable();
+            if (!P.ClockTask->Stroke.IsReady()) return Wait();
+            auto Task=MoveTemp(P.ClockTask);
+            if (!Task->Current(P) || P.RequestedPace!=IndexOf(Navigator,"Pace") ||
+                P.Tempo!=GaitDrive::MovementRate(Body,Navigator))
+            {
+                // Даже при неизменном положении тела могло измениться поле.
+                // Начать новый поиск из сохранённой стойки.
+                if (!Motion::HoldUntil(P,Time)) return Unstable();
+                P.Stop(Body,2);
+                return 1;
+            }
+            if (!TakeStroke(P,*Task))
+            {
+                if ((Task->ShortExchange && P.OverlapSheet(P.Intent.GetLocation(),P.EdgeRetryNormal)) ||
+                    P.RetryEdge()) return Wait();
+                P.Stop(Body,-4);
+                return -1;
+            }
+            SetIndex(Navigator,"ActivePace",P.Pace);
         }
         if (P.Baking.IsValid())
         {
@@ -7934,7 +8696,11 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             }
             P.SpanInProgress.Reset();
             P.Route[P.Cursor].TailHands.Reset();
+            P.ClockTask.Reset();
             P.TimedThrough=0;
+            P.VineForecast.Reset();
+            P.FirstBrace.Reset();
+            P.ShoreStep.Reset();
         }
         if (P.Waiting)
         {
@@ -7969,6 +8735,7 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             }
             return 1;
         }
+        if (P.ClockTask) P.CopyTerrainSlice(Time-P.LastTime);
         if (P.Checked+1<P.Route.Num() && P.Cursor>=P.EntryBrake)
         {
             // Complete the remaining checks before the first lift. Count
@@ -7981,9 +8748,10 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             {
                 if (!P.PreflightNext(Sweeps))
                 {
+                    P.ClockTask.Reset();
                     if (ReplaceBeforeDrift()) break;
                     if (Motion::InMotion(P)) return Unstable();
-                    if (P.RetryEdge())
+                    if (P.RetryLink() || P.RetryFace() || P.RetryEdge())
                     {
                         SetIndex(Navigator,"ActivePace",P.Pace);
                         return Wait();
@@ -8000,14 +8768,65 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                     P.Stop(Body,-4);
                     return -1;
                 }
+                // На входе без прогноза тоже совмещаем проверку мира с
+                // подбором времени. Дожидаемся окончательной геометрии
+                // амортизации. До полной проверки Take запрещён.
+                if (!P.ClockTask && P.Checked==(P.Assist ? 1 : FMath::Max(1,P.ArrivalEnd)) &&
+                    (P.Assist || (P.Vault && !P.CheckedRunway)) &&
+                    FClockTask::Eligible(P) && !Motion::InMotion(P))
+                    P.ClockTask=MakeShared<FClockTask>(P,false);
             } while (P.Checked+1<P.Route.Num() && (FPlatformTime::Seconds()<Until ||
                 (P.Cursor>=P.CheckedRunway && Motion::InMotion(P))));
             if (P.Checked+1<P.Route.Num() && P.Cursor>=P.CheckedRunway) return Wait();
         }
         const double Dt=Time-P.LastTime;
-        if (!P.PrepareDynamics(P.Checked) && !ReplaceBeforeDrift())
+        bool Timed=false,Attempted=false;
+        // После последнего касания скорость может уже погаснуть, а тяга
+        // ещё тормозит. Не перебирать до 36 подгонок с этой реакцией
+        // в одном тике. Сначала физически закончить передачу веса, затем
+        // вернуть проверенную сетку через штатный стык с Ahead.
+        if ((P.BridgeStep || (P.LowPass() && P.Checked>256)) && P.OnFeet() &&
+            !P.Cursor && !P.FinalSpeed && !P.ClockTask && !P.EdgePass && !P.ArrivalEnd &&
+            FClockTask::Eligible(P) && Motion::Still(P) && !Motion::Balanced(P))
+            BrakeBeforeSearch(P,true);
+        if (P.Checked+1==P.Route.Num() && FClockTask::Eligible(P))
         {
-            if (!Motion::InMotion(P) && (P.RetryEdge() || (!P.Cursor && !P.BetweenSamples && P.OnFeet() &&
+            const bool CanWait=!Motion::InMotion(P);
+            if (P.ClockTask && !P.ClockTask->Current(P))
+            {
+                if (P.ClockTask->Terrain)
+                    UE_LOG(LogTemp,Verbose,TEXT("Terrain clock stale at %s"),*P.Dynamics.Center.ToString());
+                P.ClockTask.Reset();
+            }
+            if (CanWait && !P.ClockTask) P.ClockTask=MakeShared<FClockTask>(P,false);
+            if (CanWait && P.ClockTask->Waiting()) return Wait();
+            if (P.ClockTask && !P.ClockTask->Waiting())
+            {
+                Attempted=P.ClockTask->Job.IsValid();
+                Timed=P.ClockTask->Take(P);
+                if (FClockTask::GroundTurn(P))
+                {
+                    UE_LOG(LogTemp,Verbose,TEXT("Detour clock at %s intervals %d accepted %d balanced %d"),
+                        *P.Dynamics.Center.ToString(),P.Checked,Timed,Motion::Balanced(P));
+                }
+                else if (FClockTask::NarrowStep(P))
+                {
+                    UE_LOG(LogTemp,Verbose,TEXT("Narrow clock at %s intervals %d accepted %d balanced %d"),
+                        *P.Dynamics.Center.ToString(),P.Checked,Timed,Motion::Balanced(P));
+                }
+                else if (P.BridgeStep || (P.LowPass() && P.Checked>256))
+                    UE_LOG(LogTemp,Verbose,TEXT("Local clock at %s intervals %d accepted %d balanced %d"),
+                        *P.Dynamics.Center.ToString(),P.Checked,Timed,Motion::Balanced(P));
+            }
+            if (FClockTask::LongTerrain(P) || (P.ClockTask && P.ClockTask->Terrain))
+                UE_LOG(LogTemp,Verbose,TEXT("Terrain clock at %s intervals %d accepted %d still %d balanced %d speed %s"),
+                    *P.Dynamics.Center.ToString(),P.Checked-P.Cursor,Timed,Motion::Still(P),Motion::Balanced(P),
+                    *P.Dynamics.Velocity.ToString());
+        }
+        P.ClockTask.Reset();
+        if (!(Attempted ? Timed : P.PrepareDynamics(P.Checked)) && !ReplaceBeforeDrift())
+        {
+            if (!Motion::InMotion(P) && (P.RetryLink() || P.RetryFace() || P.RetryEdge() || (!P.Cursor && !P.BetweenSamples && P.OnFeet() &&
                 !P.FinalSpeed && !P.EdgePass && P.Reposition())))
             {
                 SetIndex(Navigator,"ActivePace",P.Pace);
@@ -8017,6 +8836,14 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             Refuse(Body,TEXT("Недостаточно силы или момента для движения"));
             P.Stop(Body,-2);
             return -1;
+        }
+        P.FaceTrial.Reset();
+        P.LinkWaypoints.Reset();
+        {
+            GaitMeter::FSample ForecastTime(GaitMeter::Forecast);
+            Vines::Prepare(P,Dt);
+            ForecastBrace(P);
+            ForecastEdge(P);
         }
         P.LastTime=Time;
         // На редких кадрах обязательные позы взмаха не должны съедать
@@ -8038,7 +8865,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 P.PreviewSeconds+=Dt;
                 if (!P.Previewed || P.PreviewSeconds>=1./60.-1.e-6 || P.PreviewRevision!=P.Traffic->Revision)
                 {
-                    P.Forecast(P.PreviewSeconds);
+                    GaitMeter::FSample ForecastTime(GaitMeter::Forecast);
+                    P.Forecast(P.PreviewSeconds,P.ForecastDepth(P.PreviewSeconds));
                     P.PreviewSeconds=0.;
                 }
                 if (P.JoinedStride && Continuation!=P.Ahead)
@@ -8055,15 +8883,76 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 }
                 if (P.ReachJoin>P.Cursor && P.Ahead) Through=P.ReachJoin;
                 if (P.ReachLoads.IsEmpty() && !P.StrideTimes.IsEmpty() && !P.TriedJoin) P.JoinStride();
+                {
+                    GaitMeter::FSample ForecastTime(GaitMeter::Forecast);
+                    ForecastTerrain(P);
+                    ForecastBeyond(P);
+                }
             }
+            const int BeforeAdvance=P.Cursor;
             int Next=P.Cursor;
             const double Available=P.Credit,Before=P.Simulated;
-            const int Cap=Dt>.1 && !Settling ? FMath::Max(1,P.TravelEnd()/8) :
+            int Cap=Dt>.1 && !Settling ? FMath::Max(1,P.TravelEnd()/8) :
                 (P.GradeAxis.IsZero() && P.Tempo==1. ? 16 : 32);
+            // В ходе корпуса без переноса кистей плотность геометрической
+            // сетки не должна навязывать восемь кадров. Разрешить штатный
+            // пакет, только пока сохраняются те же неподвижные опоры.
+            if (Dt>.1 && Cap<32 && P.Spatial && P.Assist && !P.Prescribed &&
+                !P.MovingDeck && P.Traffic->Moving.IsEmpty() && P.Effort.Impacts.IsEmpty())
+            {
+                const auto& Base=P.Route[Next];
+                int J=Next;
+                while (J<Through && J-Next<32 && Base.Swing<0 && Base.Partner<0)
+                {
+                    const auto& S=P.Route[J+1];
+                    if (S.Swing>=0 || S.Partner>=0 || S.Count()!=Base.Count() || S.Missing!=Base.Missing ||
+                        S.Arrest || S.Falling || S.RimPivot || S.OpenBeforeLoad || S.MidSwing) break;
+                    bool Same=true;
+                    for (int K=0;K<S.Count();++K)
+                        if (S.Loaded(K)!=Base.Loaded(K) || (S.Loaded(K) && !S.Foot(K).SameSupport(Base.Foot(K))))
+                        { Same=false; break; }
+                    if (!Same) break;
+                    ++J;
+                }
+                Cap=FMath::Max(Cap,J-Next);
+            }
             double Budget=P.FrameBudget(Dt,Through);
             if (P.ReachJoin>=0 && Dt>.1) Budget=FMath::Min(Budget,1.5*Dt);
             const bool CanSplit=P.CanSubstep(Dt);
             const bool Flight=CanSplit && P.StrideTimes.IsValidIndex(Next+1);
+            // На редком тике между касанием и следующим взмахом успевают
+            // пройти и выход в равновесие, и разгрузка. Дать им общий
+            // бюджет с началом взмаха, если стойка уже была опубликована.
+            // Смена контакта, удар и передача команды остаются границами.
+            const auto& Stance=P.Route[Next];
+            const bool Four=!P.Assist && !P.Spatial && P.Flow && Stance.Count()==4 && !Stance.Missing;
+            // После опубликованной посадки на потолке Hold разгружает
+            // одну из четырёх верхних кистей за 0,05 с. При неизменных
+            // опорах остатка кадра хватает на начало её переноса.
+            // Отсутствие нижнего захвата определяется Tripod, а не только
+            // маской утраты лапы. На нижней грани сохраняется EdgePass.
+            const bool Overhead=P.Assist && P.Spatial && Stance.Count()==8 &&
+                Stance.Partner<0 && Stance.Up().Z<-.999 && !Stance.RimPivot &&
+                Stance.Loaded(4) && Stance.Loaded(5) && Stance.Loaded(6) && Stance.Loaded(7) &&
+                Motion::Holds(Stance)==4 &&
+                Next+2<=Through && P.Route[Next+1].Swing<0 && P.Route[Next+1].Unload>=4 &&
+                P.Route[Next+2].Swing==P.Route[Next+1].Unload && P.Route[Next+2].Partner<0 &&
+                !P.Route[Next+1].RimPivot && !P.Route[Next+2].RimPivot &&
+                P.Route[Next+1].Missing==Stance.Missing && P.Route[Next+2].Missing==Stance.Missing;
+            const bool PaidTransfer=Dt>.1 && Available>1.25*Dt && !P.OnFeet() && (Four || Overhead) &&
+                !P.Vault && !P.MovingDeck && !P.Prescribed && Stance.Swing<0 &&
+                P.Traffic->Moving.IsEmpty() && P.ReachLoads.IsEmpty() && P.Effort.Impacts.IsEmpty();
+            if (PaidTransfer && Overhead)
+                UE_LOG(LogTemp,Verbose,TEXT("Ceiling transfer at %s slot %d credit %.4f"),
+                    *P.Dynamics.Center.ToString(),FSample::Slot(P.Route[Next+1].Unload),Available);
+            if (PaidTransfer)
+            {
+                // Лимит в половину взмаха не учитывает добавленные перед
+                // ним Rest и Hold. Если время уже накоплено, дойти ровно
+                // до середины взмаха, сохранив раскрытие и посадку отдельно.
+                Budget=FMath::Min(Available,3.*Dt);
+                Cap+=2;
+            }
             bool Opened=false,Required=false;
             // A tight wrist turn on any face can take much longer than
             // one render frame. Smoothing must not starve a fully paid
@@ -8073,8 +8962,10 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 Budget=FMath::Max(Budget,P.Route[Next+1].Seconds);
             while (Next<Through && Budget+1.e-9>=P.Route[Next+1].Seconds && Next-P.Cursor<Cap)
             {
-                if (Next>P.Cursor && ((P.Route[Next].Swing<0 && P.Route[Next+1].Swing>=0) ||
-                    (Opened && P.Route[Next+1].Swing<0))) break;
+                if (Next>P.Cursor && P.Route[Next].Swing<0 && P.Route[Next+1].Swing>=0 &&
+                    !(PaidTransfer && P.Route[Next].Body.Equals(P.Route[P.Cursor].Body,1.e-8) &&
+                      P.Route[Next].Unload==P.Route[Next+1].Swing && P.Route[Next].Transfer==1.)) break;
+                if (Opened && P.Route[Next+1].Swing<0) break;
                 if (Next>P.Cursor && P.Assist)
                 {
                     bool Seat=false;
@@ -8117,7 +9008,43 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
                 P.Stop(Body,-4);
                 return -1;
             }
+            // Без продолжения можно исполнить сразу несколько уже проверенных
+            // интервалов. Обслужить пройденные метки, не расходуя новый кадр
+            // на каждую и не возвращая интегратор к пропущенной позе.
+            while (P.ReachJoin>=0 && P.ReachJoin<P.Cursor && !P.Ahead)
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Reach crossing %d -> %d join %d exit %d ahead 0"),
+                    BeforeAdvance,P.Cursor,P.ReachJoin,P.ReachExit);
+                P.ReachJoin=P.ReachJoin<P.ReachExit ? P.ReachExit : INDEX_NONE;
+                P.Previewed=false;
+            }
+            if (P.ReachJoin>=0 && P.Cursor==P.ReachJoin)
+                UE_LOG(LogTemp,Verbose,TEXT("Reach node %d -> %d join %d exit %d ahead %d"),
+                    BeforeAdvance,P.Cursor,P.ReachJoin,P.ReachExit,P.Ahead.IsValid());
             if (P.Cursor+1<P.Route.Num() && P.Cursor!=P.Handoff && P.Cursor!=P.ReachJoin) return 1;
+            GaitMeter::FSample TransferTime(GaitMeter::Handoff);
+            if (P.RetryLocal)
+            {
+                if (Motion::InMotion(P) || !Motion::HoldUntil(P,Time)) return Unstable();
+                auto Local=P.Continuation(P.Route.Last());
+                Local->Dynamics=P.Dynamics;
+                Local->Serial=P.Serial;
+                Local->Running=true;
+                Local->LastTime=Time;
+                Local->Reactions=P.Reactions;
+                Local->SearchPass=P.SearchPass;
+                Local->DesiredDrop=P.DesiredDrop;
+                if (!Local->Reposition() || !Local->Live(Body)) return Unstable();
+                SetIndex(Navigator,"ActivePace",Local->Pace);
+                Plans.Add(Body,Local);
+                return 1;
+            }
+            // Проверенная геометрия следующего подвесного шага ещё не
+            // гарантирует допустимую тягу. Сначала закончить торможение
+            // текущего. Тогда можно проверить и другие порядки переноса
+            // без срыва с четырёх захватов при отказе первой пробы.
+            if (P.Ahead && (P.Ahead->FaceTrial || LongApproach(P)) &&
+                !Motion::Balanced(P) && SettleSurface(P)) return 1;
             // A late traffic revision can leave a new cycle with only
             // one frame of runway. Finish its sweeps here if possible;
             // missing the window means stopping in the crossing itself.
@@ -8134,7 +9061,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             }
             // Пока рельеф проверен лишь частично, разрешена только
             // проверенная амортизация на четырёх уже принятых опорах.
-            if (P.Ahead && !P.Ahead->Baking.IsValid() && (P.Ahead->Vault || P.Ahead->Checked+1==P.Ahead->Route.Num()) &&
+            if (P.Ahead && !P.Ahead->Survey && !P.Ahead->Baking.IsValid() &&
+                (P.Ahead->Vault || P.Ahead->Checked+1==P.Ahead->Route.Num()) &&
                 (P.Handoff<0 || (P.Cursor==P.Handoff && P.Ahead->ArrivalEnd && P.Ahead->Checked>=P.Ahead->ArrivalEnd)) &&
                 P.Ahead->FocusCurrent() && Goal->GetActorTransform().Equals(P.Intent,.001) &&
                 P.Ahead->Tempo==GaitDrive::MovementRate(Body,Navigator) &&
@@ -8175,9 +9103,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
             if (P.Cursor==P.Handoff || (P.JoinedStride && P.StrideSpeed>0.))
             {
                 if (P.Ahead && (P.Ahead->Baking.IsValid() || P.Ahead->Checked+1<P.Ahead->Route.Num()))
-                    Remind(Body,EMoveLimit::Forecast,P.JoinedStride ?
-                        TEXT("Прогноз не готов к смене шага. Запрошено восстановление") :
-                        TEXT("Прогноз не готов к смене шага. Оставлена амортизация на опорах"));
+                    UE_LOG(LogTemp,Display,TEXT("Прогноз не готов к смене шага: %s"),
+                        P.JoinedStride ? TEXT("запрошено восстановление") : TEXT("оставлена амортизация на опорах"));
                 P.Ahead.Reset();
                 if (P.JoinedStride)
                 {
@@ -8252,7 +9179,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
     TSharedPtr<FPlan> Plan;
     if (const auto* Status=Conditions.Find(Body); Old && Status && Status->Order && Status->Order->Navigator==Navigator)
     {
-        if (!Motion::Select(*Old,*Status->Order,Plan)) return -1;
+        if (!Motion::Select(*Old,*Status->Order,Plan))
+            return Status->Order->FinishSquare || Old->Detour || (Old->FirstBrace && Old->FirstBrace->More) ? 1 : -1;
     }
     else
     {
@@ -8262,6 +9190,8 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
     }
     auto& P=*Plan;
     P.Serial=IndexOf(Body,"GaitCommandSerial")+1;
+    // Принятая серия перехватов передаёт незаконченный выбор выхода.
+    if (P.FirstBrace && !P.VineAxis.IsZero()) P.FirstBrace->Start->Serial=P.Serial;
     if (Old && Motion::InMotion(*Old)) P.Credit=Old->Credit+FMath::Max(0.,Time-Old->LastTime);
     P.LastTime=Time;
     SetIndex(Body,"GaitCommandSerial",P.Serial);
@@ -8276,6 +9206,15 @@ int32 UBeholderGaitMathLibrary::AdvanceSurfaceGait(AActor* Navigator,AActor* Bod
         if (!Invoke(D.Get(),"CaptureWalkCommand")) { P.Stop(Body,-1); return -1; }
     }
     if (!P.Stance(Body)) { P.Stop(Body,-2); return -1; }
+    // Готовая серия стартует с фактических тормозных усилий. В этом
+    // случае HoldUntil выше не расходовал время: первый оплаченный
+    // интервал передаём исполнителю сейчас, а не на следующем тике.
+    if ((!P.VineAxis.IsZero() || P.SettlingLoads) && Old && Motion::InMotion(*Old) && Old->LastTime<Time)
+    {
+        P.Credit=Old->Credit;
+        P.LastTime=Old->LastTime;
+        return AdvanceSurfaceGait(Navigator,Body,Goal);
+    }
     return 1;
 }
 
@@ -8320,9 +9259,79 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
     Plan=MakeShared<FPlan>();
     auto& P=*Plan;
     if (Old) P.Traffic=Old->Traffic;
+    if (Old && !Old->Running && Old->Effort.Hands.Coupled && Old->Effort.Impacts.IsEmpty() &&
+        !Motion::InMotion(*Old) && P.Traffic && P.Traffic->Moving.IsEmpty()) P.LinkAttempt=0;
     P.Owner=Navigator;
     P.Target=Goal;
     P.Intent=Goal->GetActorTransform();
+    // Только в доказанном равновесии между окнами. Перед каждым вызовом
+    // HoldUntil уже проверил привязки и проинтегрировал время с реакциями.
+    const bool CanSurvey=Old && !Old->Running && Old->Effort.Hands.Coupled && !Motion::InMotion(*Old) &&
+        Old->Effort.Impacts.IsEmpty() && !Old->MovingDeck && !Explicit && !SeekClimb && !CurrentDrop &&
+        Old->Traffic && Old->Traffic->Moving.IsEmpty() && Range>800. && TravelLimit>20.;
+    auto Survey=[&]()
+    {
+        auto& Job=Old->Detour;
+        if (!P.Route.IsEmpty())
+        {
+            // После неудачного Follow/Terrain в пробе могут остаться
+            // кандидаты посадки, маски переноса и частичная траектория.
+            P=FPlan();
+            P.Owner=Navigator;
+            P.Target=Goal;
+            P.Intent=Goal->GetActorTransform();
+            P.Traffic=Old->Traffic;
+        }
+        if (!P.Init(Body,&Old->Route[0]) || P.MovingDeck || !P.Traffic->Moving.IsEmpty())
+        {
+            Job.Reset();
+            return -1;
+        }
+        if (Old->Target==Goal && Old->Intent.Equals(P.Intent,.001)) P.Recent=Old->Recent;
+        const auto Start=P.Center(P.Route[0]);
+        const auto End=Start+Delta.GetSafeNormal2D()*FMath::Min(Range,4800.);
+        const uint32 Revision=Conditions.FindChecked(Body).LoadRevision;
+        const int Serial=IndexOf(Body,"GaitCommandSerial");
+        if (!Job || Job->Start!=Start || Job->Goal!=End || !Job->Pose.Equals(P.Route[0].Body,.00001) ||
+            Job->Revision!=Revision || Job->Serial!=Serial || Job->Owner!=Navigator || Job->Target!=Goal ||
+            !Job->Intent.Equals(P.Intent,.001))
+        {
+            Job=MakeShared<FGroundSearch>();
+            Job->Start=Start;
+            Job->Goal=End;
+            Job->Pose=P.Route[0].Body;
+            Job->Intent=P.Intent;
+            Job->Owner=Navigator;
+            Job->Target=Goal;
+            Job->Revision=Revision;
+            Job->Serial=Serial;
+            Job->Restart();
+        }
+        const bool Found=P.FindRoute(End,FVector::UpVector,true,FVector::ZeroVector,false,Job.Get());
+        if (Job->More) return 0;
+        Job.Reset();
+        if (!Found)
+        {
+            const auto Exit=Start+Delta.GetSafeNormal2D()*600.;
+            // Потолок и стена требуют графа граней. Не принимать прямую
+            // через преграду, если граф не сменил ни одной нормали.
+            if (!(P.FindRoute(Exit,FVector::UpVector,false) &&
+                    Algo::AnyOf(P.Waypoints,[](const FWaypoint& W){return W.Normal.Z<.999;})) &&
+                !P.FindRoute(Exit,FVector::UpVector,true,FVector::ZeroVector,true))
+            {
+                return Refuse(Body,TEXT("Достигнута граница прохода: нет безопасного обхода"));
+            }
+        }
+        if (!P.Follow(Step,Speed)) return Refuse(Body,TEXT("Дальний обход: первый шаг недоступен"));
+        return P.Flow || P.Assist || P.Build(2.*(Speed==1 ? .9 : Speed==2 ? .65 : Speed==4 ? .36 : .45)) ? 1 : -1;
+    };
+    if (Old && Old->Detour)
+    {
+        auto& Job=Old->Detour;
+        if (!CanSurvey || Job->Owner!=Navigator || Job->Target!=Goal || !Job->Intent.Equals(P.Intent,.001))
+            Job.Reset();
+        else return Survey();
+    }
     bool Routed=false;
     const auto* Previous=Old ? &Old->Route[0] : nullptr;
     const FFacingRequest Facing=FacingRequests.FindRef(Body);
@@ -8335,11 +9344,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
             return Refuse(Body,TEXT("Для разворота нужна ровная опора и направление"));
         const double Angle=HeadingError(Body->GetActorForwardVector(),Delta);
         if (FMath::Abs(Angle)<.005) return Old->Stance(Body) ? 3 : -1;
-        if (!P.PivotStep(Angle,Speed))
-        {
-            Remind(Body,EMoveLimit::Facing,TEXT("Нет безопасной перестановки лап для разворота. Манёвр отклонён"));
-            return Refuse(Body,TEXT("Нет безопасного шага для разворота"));
-        }
+        if (!P.PivotStep(Angle,Speed)) return Refuse(Body,TEXT("Нет безопасного шага для разворота"));
         Routed=true;
     }
     if (Old && Old->Target.Get()==Goal && Old->Intent.Equals(P.Intent,.001))
@@ -8350,8 +9355,10 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
     if (Previous && !Previous->Missing && Previous->Swing<0 && Previous->Partner<0 &&
         (Switched || Previous->Upper.IsEmpty()))
         for (int K=0;K<Previous->Count();++K) EdgeFeet+=Previous->Loaded(K);
+    const bool ResumeRim=EdgeOrder && Previous && Motion::Suspension::AcrossRim(*Previous) &&
+        !Motion::InMotion(*Old) && Motion::Holds(*Previous)==4;
     const bool EdgeReady=EdgeFeet==4;
-    if (EdgeOrder && !EdgeReady)
+    if (EdgeOrder && !EdgeReady && !ResumeRim)
         return Refuse(Body,TEXT("Для перехвата нужна устойчивая исходная стойка"));
     if (!Routed && Previous && !Explicit && Old->NewStance && Body->GetActorUpVector().Z>.99999)
     {
@@ -8387,7 +9394,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
     const bool TryEdge=!Dummy && Direct>=200. && Direct<=600. &&
         (Explicit || SeekClimb || (Body->GetActorLocation().Z-P.Intent.GetLocation().Z>=32. &&
             Body->GetActorLocation().Z-P.Intent.GetLocation().Z<=155.));
-    if (!Routed && EdgeReady && (EdgeOrder || TryEdge))
+    if (!Routed && (ResumeRim || (EdgeReady && (EdgeOrder || TryEdge))))
     {
         FPlan Candidate;
         Candidate.Owner=P.Owner;
@@ -8395,9 +9402,13 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
         Candidate.Intent=P.Intent;
         Candidate.Traffic=P.Traffic;
         Candidate.Assist=Candidate.EdgePass=true;
+        Candidate.StageSheet=EdgeOrder && Old && !Motion::InMotion(*Old);
         Candidate.Pace=1;
         Candidate.RequestedPace=Speed;
-        if (Candidate.Init(Body,Previous) && (Candidate.CrossEdge(P.Intent.GetLocation(),
+        if (Candidate.Init(Body,Previous) && (ResumeRim ?
+            Edge::FPlanner(Candidate,true).ResumeSheet(P.Intent.GetLocation(),Face) :
+            (Old && (EdgeOrder || !TerminalNormal.IsZero()) && AcceptEdge(Candidate,*Old,Face)) ||
+            Candidate.CrossEdge(P.Intent.GetLocation(),
             Manual ? Face : Auto ? Candidate.TerminalFace(P.Intent.GetLocation()) : FVector::UpVector)
             || Candidate.RetryEdge()))
         {
@@ -8448,7 +9459,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
         if (Range<=Scalar(Navigator,"Acceptance")) return !Previous->Missing && Old->Stance(Body) ? 3 : -1;
         P.Assist=true;
         P.Pace=1;
-        const double Distance=FMath::Min3(60.,TravelLimit,Range);
+        const double Distance=BraceDistance(Range,TravelLimit,Scalar(Navigator,"Acceptance"));
         bool Unbrace=!Previous->Missing && !Previous->Upper.IsEmpty() && !Goal->ActorHasTag("BeholderAssist") &&
             Range>Distance && !Old->NeedsBraces(Delta.GetSafeNormal(),Range);
         if (Unbrace)
@@ -8495,9 +9506,70 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
             return false;
         };
         if (!P.Init(Body,Previous)) return Refuse(Body,TEXT("Не удалось определить положение опор"));
-        auto Swing=Vines::Candidate(P,Delta.GetSafeNormal(),Range,TravelLimit);
-        const bool Walking=Choose() || Fallback();
-        if (Swing && (!Walking || Vines::Prefer(*Swing,P)))
+        TOptional<FWindowScore> SwingScore;
+        bool Compared=false;
+        const bool Expected=Old->VineForecast && Old->VineForecast->Selected>=0;
+        auto Swing=Vines::Candidate(*Old,P,Compared,SwingScore);
+        // Даже после сверки в конце подхода Init заново прочитал мир.
+        // Если серия отпала именно сейчас, исполнить торможение вместо
+        // полного синхронного перебора из неуравновешенной стойки.
+        if (Expected && !Swing && Motion::InMotion(*Old) && SettleSurface(P))
+        {
+            Old->FirstBrace.Reset();
+            return 1;
+        }
+        // Дробить поиск только в равновесии: каждый тик до PlanSurface
+        // уже провёл HoldUntil с реакциями всех фактических захватов.
+        const bool Split=!Swing && !Old->Running && !Motion::InMotion(*Old) &&
+            Old->Effort.Hands.Coupled && Old->Effort.Impacts.IsEmpty() && !P.MovingDeck &&
+            P.Traffic->Moving.IsEmpty() && !Goal->ActorHasTag("BeholderReserve");
+        bool Walking=false;
+        if (Split)
+        {
+            auto& Search=Old->FirstBrace;
+            if (Search && Search->Preview)
+            {
+                if (Search->Matches(P,Travel))
+                {
+                    // При редких кадрах перебор может не успеть до прихода.
+                    // Продолжить на той же копии в равновесии, сохранив
+                    // уже проверенные ветви. Передача всё равно через Install.
+                    if (Search->More)
+                    {
+                        auto Start=Search->Start;
+                        AdvanceBrace(*Start,Range,*Search);
+                        if (Search->More) return 0;
+                    }
+                    Walking=Search->Install(P);
+                }
+                if (Walking)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Grip choice at %s candidates %d rejected %d changes %.0f time %.3f forecast"),
+                        *P.Dynamics.Center.ToString(),Search->Compared,Search->Rejected,Search->Best.Changes,Search->Best.Time);
+                }
+                else
+                {
+                    UE_LOG(LogTemp,Verbose,TEXT("Grip forecast discarded at %s ready %d compared %d"),
+                        *P.Dynamics.Center.ToString(),Search->Ready,Search->Compared);
+                }
+                Search.Reset();
+            }
+            if (!Walking)
+            {
+                if (!Search || !Search->Matches(P,Travel)) Search=MakeShared<FSupportSearch>(P,Travel);
+                Walking=AdvanceBrace(P,Range,*Search);
+                if (Search->More) return 0;
+                Search.Reset();
+            }
+            if (Walking && !P.SupportsCurrent(&P.Route[0])) return -1;
+        }
+        else
+        {
+            Old->FirstBrace.Reset();
+            if (!Compared) Walking=Choose();
+        }
+        if (!Walking && !Compared) Walking=Fallback();
+        if (Swing && (!Walking || Vines::Prefer(*Swing,*SwingScore,P)))
         {
             P=MoveTemp(*Swing);
             UE_LOG(LogTemp,Display,TEXT("Brachiation at %s distance %.1f grips %d"),
@@ -8558,6 +9630,11 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
         Routed=P.Follow(Step,Speed);
         if (!Routed && !P.Waypoints.IsEmpty())
         {
+            if (CanSurvey && P.Waypoints.Last().HalfSpan>0.)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Ground survey replanning at %s"),*P.Dynamics.Center.ToString());
+                return Survey();
+            }
             if (!P.Reroute(Speed)) return -1;
             Routed=true;
         }
@@ -8657,6 +9734,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
             }
             else if (!Fits && TravelLimit>20. && !P.LowPass())
             {
+                if (CanSurvey) return Survey();
                 // The nominal local exit can itself be inside a wall.
                 // Try a point beyond it, but never turn a failed bypass
                 // into a straight stride or a search for a gap in the floor.
@@ -8676,8 +9754,6 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
                     !SurfaceBypass() &&
                     !(Range>800. && P.FindRoute(Exit,FVector::UpVector,true,FVector::ZeroVector,true)))
                 {
-                    if (Range>800.)
-                        Remind(Body,EMoveLimit::Forecast,TEXT("Обход не найден в пределах поиска. Маршрут отклонён"));
                     return Refuse(Body,TEXT("Достигнута граница прохода: нет безопасного обхода"));
                 }
                 if (!P.Follow(Step,Speed) && !P.Reroute(Speed))
@@ -8701,6 +9777,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
         UE_LOG(LogTemp,Warning,TEXT("Surface initial contact or driver refused"));
         return -1;
     }
+    const bool ApproachShore=Old && Old->ShoreStep && !Routed && !P.Flow && !Explicit;
     const bool Found=Routed || P.Flow || (SeekClimb && Explicit) ||
         (Auto ? P.SelectFace(Step) : Explicit ? P.Surface(P.Intent.GetLocation(),Face,Step) : P.Approach(Move,Lift,Speed));
     if (!Found && (Explicit || !P.Reposition()))
@@ -8708,6 +9785,7 @@ static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TShared
         UE_LOG(LogTemp,Warning,TEXT("No reachable surface placement"));
         return Refuse(Body,TEXT("Нет доступного места для лапы"));
     }
+    if (ApproachShore && Found) AcceptShore(P,*Old);
     const double Seconds=(Speed==1 ? .9 : Speed==2 ? .65 : Speed==4 ? .36 : .45)*(Explicit ? 2. : 1.);
     if (!P.Waiting && !P.Flow && !P.Assist && !P.Build(Seconds) && (Explicit || !P.Reposition()))
     {

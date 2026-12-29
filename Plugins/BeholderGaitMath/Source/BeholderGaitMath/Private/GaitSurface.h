@@ -19,13 +19,15 @@ bool Arch(const TArray<FVector>& Seed, FVector Shift, FVector Terminal, FVector 
 bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Points, const FQuat* Terminal);
 void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
+double JumpInterval(AActor* Body,double LookAhead,bool& NearFlight);
 struct FMovementNotice
 {
     double Until;
     FString Text;
 };
 TConstArrayView<FMovementNotice> MovementNotices(AActor* Body);
-int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr);
+int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr,AActor* EdgeNavigator=nullptr);
+void PreviewReturn(AActor* Body,AActor* Navigator,AActor* Marker,const FTransform& Destination);
 // Одно желание с обязательной опорой. Preview не является запасной целью.
 bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,
     int Index,const FBeholderMotionGoal* Preview);

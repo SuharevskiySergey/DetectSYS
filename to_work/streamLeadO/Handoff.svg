@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1398" viewBox="0 0 1440 1398" role="img" aria-labelledby="title desc">
+<title id="title">Бехолдер: передача управления на потолке</title>
+<desc id="desc">Повтор одного подхода без поля на L. Время Surface и интервалы кадров. Профили с отрисовкой приведены отдельно.</desc>
+<g font-family="Segoe UI, sans-serif" style="font-variant-numeric: tabular-nums">
+<rect x="0" y="0" width="1440" height="1398" rx="0" fill="#0e1c29"/>
+<text x="48" y="65" font-size="38" font-weight="600" fill="#f1f6fc" text-anchor="start">Бехолдер   /   Первый перехват</text>
+<text x="1390" y="61" font-size="22" font-weight="400" fill="#aec8dd" text-anchor="end">UE 5.9    ·    L    ·    без поля</text>
+<text x="50" y="124" font-size="27" font-weight="600" fill="#f1f6fc" text-anchor="start">Один подход от 1,80 до 2,40 м</text>
+<text x="1390" y="122" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">711 одинаковых интервалов мира    ·    без отрисовки</text>
+<text x="50" y="172" font-size="20" font-weight="400" fill="#aec8dd" text-anchor="start">Затраты Surface в кадре передачи и следующих 24 кадрах, мс. Высота столбцов ограничена 50 мс.</text>
+<text x="62" y="230" font-size="23" font-weight="600" fill="#ffb484" text-anchor="start">streamLeadM</text>
+<text x="62" y="267" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Шаг за один кадр</text>
+<text x="62" y="312" font-size="21" font-weight="400" fill="#ffb484" text-anchor="start">Пик: 560,49 мс</text>
+<rect x="410" y="340" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="346.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">0</text>
+<rect x="410" y="285" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="291.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">25</text>
+<rect x="410" y="230" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="236.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">50</text>
+<rect x="419" y="230" width="25" height="110" rx="2" fill="#ffb484"/>
+<text x="431" y="222" font-size="15" font-weight="600" fill="#ffb484" text-anchor="middle">560,5</text>
+<rect x="458" y="230" width="25" height="110" rx="2" fill="#ffb484"/>
+<text x="470" y="204" font-size="15" font-weight="600" fill="#ffb484" text-anchor="middle">101,3</text>
+<rect x="497" y="332.519" width="25" height="7.4811" rx="2" fill="#ffb484"/>
+<rect x="536" y="330.157" width="25" height="9.84346" rx="2" fill="#ffb484"/>
+<rect x="575" y="331.161" width="25" height="8.83938" rx="2" fill="#ffb484"/>
+<rect x="614" y="330.195" width="25" height="9.80452" rx="2" fill="#ffb484"/>
+<rect x="653" y="331.999" width="25" height="8.00096" rx="2" fill="#ffb484"/>
+<rect x="692" y="332.868" width="25" height="7.1324" rx="2" fill="#ffb484"/>
+<rect x="731" y="332.115" width="25" height="7.88458" rx="2" fill="#ffb484"/>
+<rect x="770" y="332.994" width="25" height="7.00568" rx="2" fill="#ffb484"/>
+<rect x="809" y="326.715" width="25" height="13.2854" rx="2" fill="#ffb484"/>
+<rect x="848" y="328.905" width="25" height="11.0946" rx="2" fill="#ffb484"/>
+<rect x="887" y="332.916" width="25" height="7.084" rx="2" fill="#ffb484"/>
+<rect x="926" y="332.804" width="25" height="7.1962" rx="2" fill="#ffb484"/>
+<rect x="965" y="332.387" width="25" height="7.6131" rx="2" fill="#ffb484"/>
+<rect x="1004" y="337.657" width="25" height="2.34278" rx="2" fill="#ffb484"/>
+<rect x="1043" y="333.837" width="25" height="6.16264" rx="2" fill="#ffb484"/>
+<rect x="1082" y="335.279" width="25" height="4.72142" rx="2" fill="#ffb484"/>
+<rect x="1121" y="335.906" width="25" height="4.0942" rx="2" fill="#ffb484"/>
+<rect x="1160" y="331.443" width="25" height="8.5569" rx="2" fill="#ffb484"/>
+<rect x="1199" y="330.921" width="25" height="9.07852" rx="2" fill="#ffb484"/>
+<rect x="1238" y="331.153" width="25" height="8.84708" rx="2" fill="#ffb484"/>
+<rect x="1277" y="324.049" width="25" height="15.9507" rx="2" fill="#ffb484"/>
+<rect x="1316" y="326.407" width="25" height="13.5931" rx="2" fill="#ffb484"/>
+<rect x="1355" y="331.391" width="25" height="8.60882" rx="2" fill="#ffb484"/>
+<text x="62" y="412" font-size="23" font-weight="600" fill="#71e4c4" text-anchor="start">streamLeadO</text>
+<text x="62" y="449" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Серия перехватов</text>
+<text x="62" y="494" font-size="21" font-weight="400" fill="#71e4c4" text-anchor="start">Пик: 34,65 мс</text>
+<rect x="410" y="522" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="528.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">0</text>
+<rect x="410" y="467" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="473.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">25</text>
+<rect x="410" y="412" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="418.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">50</text>
+<rect x="419" y="514.45" width="25" height="7.5504" rx="2" fill="#71e4c4"/>
+<rect x="458" y="445.761" width="25" height="76.2392" rx="2" fill="#71e4c4"/>
+<rect x="497" y="508.564" width="25" height="13.4361" rx="2" fill="#71e4c4"/>
+<rect x="536" y="508.372" width="25" height="13.6283" rx="2" fill="#71e4c4"/>
+<rect x="575" y="506.641" width="25" height="15.3593" rx="2" fill="#71e4c4"/>
+<rect x="614" y="506.362" width="25" height="15.638" rx="2" fill="#71e4c4"/>
+<rect x="653" y="506.853" width="25" height="15.1472" rx="2" fill="#71e4c4"/>
+<rect x="692" y="501.491" width="25" height="20.5093" rx="2" fill="#71e4c4"/>
+<rect x="731" y="506.374" width="25" height="15.6257" rx="2" fill="#71e4c4"/>
+<rect x="770" y="456.509" width="25" height="65.4909" rx="2" fill="#71e4c4"/>
+<rect x="809" y="504.183" width="25" height="17.8169" rx="2" fill="#71e4c4"/>
+<rect x="848" y="505.197" width="25" height="16.8034" rx="2" fill="#71e4c4"/>
+<rect x="887" y="504.065" width="25" height="17.9353" rx="2" fill="#71e4c4"/>
+<rect x="926" y="505.517" width="25" height="16.4831" rx="2" fill="#71e4c4"/>
+<rect x="965" y="505.521" width="25" height="16.4791" rx="2" fill="#71e4c4"/>
+<rect x="1004" y="505.713" width="25" height="16.2868" rx="2" fill="#71e4c4"/>
+<rect x="1043" y="512.652" width="25" height="9.34802" rx="2" fill="#71e4c4"/>
+<rect x="1082" y="452.636" width="25" height="69.3645" rx="2" fill="#71e4c4"/>
+<rect x="1121" y="504.908" width="25" height="17.0916" rx="2" fill="#71e4c4"/>
+<rect x="1160" y="504.565" width="25" height="17.4348" rx="2" fill="#71e4c4"/>
+<rect x="1199" y="502.985" width="25" height="19.0148" rx="2" fill="#71e4c4"/>
+<rect x="1238" y="502.884" width="25" height="19.1165" rx="2" fill="#71e4c4"/>
+<rect x="1277" y="502.96" width="25" height="19.0399" rx="2" fill="#71e4c4"/>
+<rect x="1316" y="506.937" width="25" height="15.0634" rx="2" fill="#71e4c4"/>
+<rect x="1355" y="515.979" width="25" height="6.02118" rx="2" fill="#71e4c4"/>
+<text x="62" y="594" font-size="23" font-weight="600" fill="#7bb7ed" text-anchor="start">streamLeadO   /   отказ</text>
+<text x="62" y="631" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Поиск шага по частям</text>
+<text x="62" y="676" font-size="21" font-weight="400" fill="#7bb7ed" text-anchor="start">Пик: 11,83 мс</text>
+<rect x="410" y="704" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="710.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">0</text>
+<rect x="410" y="649" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="655.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">25</text>
+<rect x="410" y="594" width="970" height="1" rx="0" fill="#33475a"/>
+<text x="392" y="600.0" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="end">50</text>
+<rect x="419" y="700.397" width="25" height="3.60294" rx="2" fill="#7bb7ed"/>
+<text x="431" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,000 с</text>
+<rect x="458" y="677.964" width="25" height="26.0359" rx="2" fill="#7bb7ed"/>
+<rect x="497" y="688.746" width="25" height="15.2544" rx="2" fill="#7bb7ed"/>
+<rect x="536" y="695.825" width="25" height="8.17476" rx="2" fill="#7bb7ed"/>
+<rect x="575" y="688.76" width="25" height="15.2396" rx="2" fill="#7bb7ed"/>
+<text x="587" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,125 с</text>
+<rect x="614" y="689.289" width="25" height="14.7112" rx="2" fill="#7bb7ed"/>
+<rect x="653" y="702.269" width="25" height="1.73074" rx="2" fill="#7bb7ed"/>
+<rect x="692" y="701.173" width="25" height="2.82678" rx="2" fill="#7bb7ed"/>
+<rect x="731" y="702.311" width="25" height="1.68872" rx="2" fill="#7bb7ed"/>
+<text x="743" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,250 с</text>
+<rect x="770" y="702.275" width="25" height="1.7248" rx="2" fill="#7bb7ed"/>
+<rect x="809" y="702.163" width="25" height="1.83656" rx="2" fill="#7bb7ed"/>
+<rect x="848" y="702.262" width="25" height="1.73778" rx="2" fill="#7bb7ed"/>
+<rect x="887" y="679.471" width="25" height="24.5287" rx="2" fill="#7bb7ed"/>
+<text x="899" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,375 с</text>
+<rect x="926" y="682.067" width="25" height="21.9333" rx="2" fill="#7bb7ed"/>
+<rect x="965" y="695.442" width="25" height="8.55844" rx="2" fill="#7bb7ed"/>
+<rect x="1004" y="701.65" width="25" height="2.34982" rx="2" fill="#7bb7ed"/>
+<rect x="1043" y="700.423" width="25" height="3.57654" rx="2" fill="#7bb7ed"/>
+<text x="1055" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,500 с</text>
+<rect x="1082" y="700.672" width="25" height="3.32794" rx="2" fill="#7bb7ed"/>
+<rect x="1121" y="701.935" width="25" height="2.0647" rx="2" fill="#7bb7ed"/>
+<rect x="1160" y="701.772" width="25" height="2.22794" rx="2" fill="#7bb7ed"/>
+<rect x="1199" y="702.124" width="25" height="1.87594" rx="2" fill="#7bb7ed"/>
+<text x="1211" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,625 с</text>
+<rect x="1238" y="700.504" width="25" height="3.4958" rx="2" fill="#7bb7ed"/>
+<rect x="1277" y="702.124" width="25" height="1.87572" rx="2" fill="#7bb7ed"/>
+<rect x="1316" y="702.026" width="25" height="1.97384" rx="2" fill="#7bb7ed"/>
+<rect x="1355" y="701.854" width="25" height="2.14632" rx="2" fill="#7bb7ed"/>
+<text x="1367" y="733" font-size="16" font-weight="400" fill="#aec8dd" text-anchor="middle">0,750 с</text>
+<text x="50" y="822" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">В средней строке сохранены усилия полушагов. В нижней включён прежний пересчёт тяги: после расхождения на лапе 1</text>
+<text x="50" y="852" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">исполнитель проверил торможение и заново выбрал шаг. В обоих случаях время интегратора продвигалось на каждом такте.</text>
+<text x="50" y="926" font-size="27" font-weight="600" fill="#f1f6fc" text-anchor="start">Полные проходы с профилировщиком UE</text>
+<text x="1390" y="924" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">1280 × 720    ·    переменный шаг    ·    пики в миллисекундах</text>
+<text x="307" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Сборка</text>
+<text x="519" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Журнал</text>
+<text x="659" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Дуги</text>
+<text x="839" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Surface</text>
+<text x="996" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Slate</text>
+<text x="1181" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">GameThread</text>
+<text x="1370" y="978" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">GPU</text>
+<rect x="46" y="992" width="1348" height="45" rx="5" fill="#192e44"/>
+<text x="67" y="1024" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">streamLeadM</text>
+<text x="519" y="1024" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">Подробный</text>
+<text x="659" y="1024" font-size="21" font-weight="400" fill="#71e4c4" text-anchor="end">17</text>
+<text x="839" y="1024" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">60,14</text>
+<text x="996" y="1024" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">74,59</text>
+<text x="1181" y="1024" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">74,07</text>
+<text x="1370" y="1024" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">70,06</text>
+<text x="67" y="1072" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">streamLeadM</text>
+<text x="519" y="1072" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">Краткий</text>
+<text x="659" y="1072" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">0</text>
+<text x="839" y="1072" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">543,09</text>
+<text x="996" y="1072" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">557,20</text>
+<text x="1181" y="1072" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">556,61</text>
+<text x="1370" y="1072" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">35,81</text>
+<rect x="46" y="1088" width="1348" height="45" rx="5" fill="#192e44"/>
+<text x="67" y="1120" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">streamLeadO</text>
+<text x="519" y="1120" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">Подробный</text>
+<text x="659" y="1120" font-size="21" font-weight="400" fill="#71e4c4" text-anchor="end">17</text>
+<text x="839" y="1120" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">77,20</text>
+<text x="996" y="1120" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">1 723,48</text>
+<text x="1181" y="1120" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">117,15</text>
+<text x="1370" y="1120" font-size="21" font-weight="400" fill="#ffb484" text-anchor="end">912,06</text>
+<text x="67" y="1168" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="start">streamLeadO</text>
+<text x="519" y="1168" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="end">Краткий</text>
+<text x="659" y="1168" font-size="21" font-weight="400" fill="#71e4c4" text-anchor="end">17</text>
+<text x="839" y="1168" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">80,12</text>
+<text x="996" y="1168" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">136,14</text>
+<text x="1181" y="1168" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">95,49</text>
+<text x="1370" y="1168" font-size="21" font-weight="400" fill="#f1f6fc" text-anchor="end">110,10</text>
+<text x="50" y="1234" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Проход без дуг отклонён: под потолком выполнена ходьба вместо перехватов, наблюдатель завершил запись до проверки покоя.</text>
+<text x="50" y="1270" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Столбцы показывают отдельные максимумы от первой стойки до конца записи. Они могут относиться к разным кадрам.</text>
+<text x="50" y="1328" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Эти дополнительные прогоны не входят в число штатных проверок. Данные: comparison.json → diagnostics.</text>
+</g></svg>

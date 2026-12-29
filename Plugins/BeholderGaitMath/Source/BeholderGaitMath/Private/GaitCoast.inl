@@ -1,5 +1,6 @@
 #include "GaitImpact.inl"
 #include "GaitLanding.inl"
+#include "GaitTether.inl"
 
 // Уменьшаем остаточный изгиб относительно хорды ровно настолько, чтобы
 // хватало каждой секции. У захвата сохраняем крайние звенья. Свободная
@@ -31,6 +32,39 @@ static bool FitBow(TArray<FVector>& Chain,const TArray<FVector>& Seed,double Lim
     return true;
 }
 
+// У неподвижной кисти задано направление последнего звена, но не его
+// длина. Ближайшая к гнезду точка допустимого отрезка оставляет максимум
+// места остальным секциям. Концевой запас нужен только для округления
+// координат и сохранения оси ненулевого звена.
+static double WristSpan(FVector Ray,FVector Axis,double Link)
+{
+    return FMath::Clamp(Ray|Axis,1.e-6,Link-1.e-8);
+}
+
+static bool ExtendGrip(TArray<FVector>& Chain,const TArray<FVector>& Seed,FVector Axis,double Limit)
+{
+    const int N=Chain.Num()-1;
+    if (N<3) return false;
+    const auto Tip=Chain[N];
+    const auto Base=Tip-Axis*WristSpan(Tip,Axis,Limit);
+    const auto Straight=Base/(N-1);
+    if (Straight.Size()>Limit) return false;
+    // Пока возможно, оставляем форму у гнезда. Ещё до исчерпания
+    // внутренних секций начинаем выпрямлять первое звено вместе с ними.
+    const double Room=(N-2)*Limit-(Chain[N-1]-Seed[1]).Size();
+    const double Weight=FMath::Clamp(1.-Room/Limit,0.,1.);
+    Chain[N-1]=FMath::Lerp(Chain[N-1],Base,Weight);
+    Chain[1]=FMath::Lerp(Seed[1],Straight,Weight);
+    if (FitBow(Chain,Seed,Limit)) return true;
+    // У предельной хорды доля старого изгиба может быть меньше
+    // точности вычитания соседних точек. Проверить и саму прямую
+    // до основания кисти. Кисть и пределы длин остаются прежними.
+    for (int J=1;J<N;++J) Chain[J]=Straight*J;
+    for (int J=1;J<=N;++J)
+        if ((Chain[J]-Chain[J-1]).Size()>Limit) return false;
+    return true;
+}
+
 // После прямой интеграции положения обоих концов уже заданы. У короткой
 // свободной лапы перенос прежнего изгиба может сложить секции в петлю.
 // При конфликте двух лап сначала исправляем свободную. У закреплённой
@@ -57,7 +91,7 @@ static bool ClearDrift(const FPlan& P,const FSample& A,FSample& B,FSweepBatch& S
     if (P.AvoidSlot>=0)
     {
         const int I=P.AvoidSlot,K=I/2+4*(I%2);
-        if (K<B.Count() && A.Loaded(K) && B.Loaded(K) && !(B.InterceptMask&(1<<K)))
+        if (K<B.Count() && A.Loaded(K) && B.Loaded(K) && !((B.InterceptMask|B.Guided)&(1<<K)))
         {
             auto& Chain=B.Points[I];
             const auto Saved=Chain;
@@ -82,7 +116,7 @@ static bool ClearDrift(const FPlan& P,const FSample& A,FSample& B,FSweepBatch& S
         for (int K=0;K<B.Count() && !Progress;++K)
         {
             const int I=FSample::Slot(K);
-            if (!(Candidates&(1<<I)) || B.Loaded(K)!=bool(Held) || (B.InterceptMask&(1<<K))) continue;
+            if (!(Candidates&(1<<I)) || B.Loaded(K)!=bool(Held) || ((B.InterceptMask|B.Guided)&(1<<K))) continue;
             auto& Points=B.Points[I];
             const auto& Seed=Original.Points[I];
             const int N=Seed.Num()-1;
@@ -172,6 +206,51 @@ static bool ClearDrift(const FPlan& P,const FSample& A,FSample& B,FSweepBatch& S
     return false;
 }
 
+// На паре с почти горизонтальной осью под центром можно подвести гнёзда
+// под шар. Само положение гнёзд ещё ничего не говорит о наличии пола.
+static bool LowerPivot(const FPlan& P,const FSample& S,FVector Center,FVector& Axis,FVector& Middle)
+{
+    FVector R[2];
+    int N=0;
+    for (int K=0;K<S.Count();++K)
+        if (S.Loaded(K))
+        {
+            if (N==2) return false;
+            R[N++]=((P.Roots[FSample::Slot(K)]*S.Body).GetLocation()-Center)*.01;
+        }
+    if (N!=2) return false;
+    Axis=(R[1]-R[0]).GetSafeNormal();
+    Middle=(R[0]+R[1])*.5;
+    return Middle.Z<-.32 && !Axis.IsZero() && FMath::Abs(Axis.Z)<.1;
+}
+
+// Над краем кистям нужно следовать за гнёздами. Тормозить их в мире
+// можно, если под шаром продолжается опорная грань, в том числе в
+// расчётной точке падения. Проба не создаёт реакции: удар решает SolveImpacts.
+static bool OverLanding(const FPlan& P,const FSample& S,const GaitDynamics::FState& State)
+{
+    double Floor=State.Center.Z;
+    for (int K=0;K<S.Count();++K)
+        if (S.Loaded(K))
+        {
+            const auto& Site=S.Foot(K);
+            if (Site.Normal.Z<.999) return false;
+            Floor=FMath::Min(Floor,Site.Point.Z);
+        }
+    const double Gap=State.Center.Z-Floor-P.Radius;
+    if (Gap<-.1) return false;
+    const double G=100.*GaitDynamics::Gravity;
+    const double V=State.Velocity.Z;
+    const double Time=(V+FMath::Sqrt(V*V+2.*G*FMath::Max(0.,Gap)))/G;
+    auto Deck=[&](FVector At)
+    {
+        FPatch Hit;
+        return P.Probe(At,FVector(At.X,At.Y,Floor-1.),Hit) &&
+            Hit.Normal.Z>=.999 && FMath::Abs(Hit.Point.Z-Floor)<.1;
+    };
+    return Deck(State.Center) && Deck(State.Center+FVector(State.Velocity.X,State.Velocity.Y,0.)*Time);
+}
+
 // Исполнимый аварийный шаг без заданной конечной позы. Сначала интегрируем
 // скорости девяти тел, затем восстанавливаем геометрию секций. Вторая
 // интеграция при публикации проверяет результат из живого состояния.
@@ -207,6 +286,11 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     FWrench W=BalanceField ? FWrench{} : Field.Applied;
     W.Force+=Down*BodyMass;
     const double Rate=LegForceRate.GetValueOnGameThread();
+    const bool Swinging=P.SwingRecovery() && !A.Falling && !Status.Neutralized() &&
+        !InterceptMask && A.Count()==8 && FMath::CountBits(uint32(A.Missing)&255u)>=6;
+    FVector PivotAxis,PivotMiddle;
+    const bool Supported=Swinging && Status.Suppressed && LowerPivot(P,A,State.Center,PivotAxis,PivotMiddle) &&
+        OverLanding(P,A,State);
     for (int K=0;K<8;++K)
     {
         const int I=FSample::Slot(K);
@@ -233,6 +317,61 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
             H.Anchored ? Prior : Seat ? FVector::ZeroVector :
             Command && (!P.Emergency || (!A.Falling && !Status.Neutralized())) ?
                 (Down+H.Velocity*.12)*HeadMass : Drift*(6.*HeadMass);
+        if (Swinging && !H.Anchored && !Seat)
+        {
+            // Над обрывом остановка кисти в мире разгоняет её относительно
+            // падающего гнезда. Гасить именно этот ход; по мере сближения
+            // выносить кисть наружу по своей стороне вращающегося корпуса.
+            const auto Arm=H.Socket-State.Center;
+            const auto Rest=Arm.GetSafeNormal()*FMath::Min(.4*H.Reach,(H.Position-H.Socket).Size());
+            // Drift уже вычитает вращение в самой точке кисти.
+            // Перенести скорость в точку желаемого выноса ровно один раз.
+            const auto Error=(H.Position-H.Socket-Rest)*.01;
+            const auto Relative=Drift+(State.Omega^Error);
+            // Если пара уже под шаром и вылета хватает для торможения,
+            // поддержать вес кисти и гасить её скорость в мире. Пружина
+            // к вращающемуся гнезду здесь продолжала разгонять маятник
+            // даже после удара оболочки о пол.
+            const auto Speed=H.Velocity-State.Velocity-(State.Omega^Arm);
+            const double Slack=H.Reach-(H.Position-H.Socket).Size();
+            if (Supported && Rate>0. && Slack>Speed.Size()*(1./12.+Prior.Size()/Rate))
+                Goal=(Down+H.Velocity*.12)*HeadMass;
+            else
+                Goal=(Relative*12.+Error*36.)*HeadMass;
+            // На предельном вылете поперечная скорость V поворачивает
+            // хорду с частотой V/L. Оставить половину темпа на изменение
+            // величины тяги, чтобы успевать поворачивать её вместе с хордой.
+            // Используем полную скорость: до натяжения часть продольного
+            // хода также может перейти в поперечный при ударе.
+            if (Speed.Size()>0.) Goal=Goal.GetClampedToMaxSize(.5*Rate*H.Reach/Speed.Size());
+            // При встречном ходе кисти и гнезда плечо может расти быстрее,
+            // чем привод сбрасывает тягу. Повернуть её в сторону увеличения
+            // запаса Fмакс(F)−|F|, не дожидаясь исчерпания усилия.
+            if (Rate>0. && Prior.Size()>Rate*Dt && H.Reach>0.)
+            {
+                const auto Ray=H.Position-H.Socket;
+                const double Lead=FMath::Max(Dt,.25*Prior.Size()/Rate);
+                const auto Future=(Ray+Speed*Lead).GetClampedToMaxSize(H.Reach);
+                const auto Unit=Prior.GetSafeNormal();
+                const auto Side=FVector::VectorPlaneProject(Ray,Unit);
+                const double Peak=FMath::Max(Side.Size(),(Future^Unit).Size());
+                const double Full=LegLimit*Status.Health[I];
+                if (Prior.Size()+Rate*Dt>Full*(1.-Peak/H.Reach))
+                    Goal=Side.GetSafeNormal()*((Ray|Unit)*Full/H.Reach);
+            }
+        }
+        if (P.Emergency && P.LowerStep && P.LowerStep->Foot==K && !H.Anchored && !Seat &&
+            !A.Falling && !Status.Neutralized())
+        {
+            // Поднять кончики над уцелевшей кромкой, погасить боковой
+            // ход, затем опустить до фактического контакта в LowerGrip.
+            // Привод тянет корпус; на кисть действует обратная сила.
+            const auto& Step=*P.LowerStep;
+            auto Target=Step.Site.Head();
+            Target.Z=FMath::Lerp(Target.Z-1.,Step.ClearanceZ,Smooth(((Target-H.Position).Size2D()-.5)/2.5));
+            const auto Accel=((Target-H.Position)*100.-H.Velocity*20.).GetClampedToMaxSize(600.);
+            Goal=(Down-Accel*.01)*HeadMass;
+        }
         const bool OnShell=P.Coasting && A.Falling && Loads.Contact.Force.Z>0.;
         if (OnShell && !H.Anchored && !Seat && !Reach && !Status.Neutralized())
         {
@@ -283,7 +422,35 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     }
     State.Velocity+=W.Force*(100.*Dt/BodyMass);
     State.Omega+=W.Torque*(Dt/Inertia);
-    ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,Dt,Seated);
+    Tether::FGuides Guides;
+    Tether::FSeatGuides Internal;
+    FVector Wrist[8]{};
+    if (Seated && (P.Coasting || !P.Suspension.IsEmpty()))
+        Internal.Find(P,A,MakeArrayView(Hands),Seated);
+    for (int K=0;K<A.Count();++K)
+    {
+        auto& H=Hands[K];
+        if (!H.Anchored) continue;
+        H.Reach-=1.e-8;
+        const auto End=State.Center+State.Velocity*Dt+
+            FQuat::MakeFromRotationVector(State.Omega*Dt).RotateVector(H.Socket-State.Center);
+        if (P.SwingRecovery())
+        {
+            // И прямая, и обход заканчиваются у основания последней
+            // секции. Сама секция не может отдать неиспользованную
+            // длину предыдущим. Кисть неподвижна в мире.
+            const int I=FSample::Slot(K);
+            const double Link=P.Limits[I]*(P.Roots[I]*A.Body).GetScale3D().X;
+            const auto Axis=A.Foot(K).Rotation.GetAxisZ();
+            Wrist[K]=Axis*WristSpan(H.Position-End,Axis,Link);
+            H.Position-=Wrist[K];
+            H.Reach-=Link;
+        }
+        Guides.Find(P,A,K,H,End);
+    }
+    auto* Path=Guides.Mask ? Guides.Path : nullptr;
+    auto* Applied=Path ? Guides.Applied : nullptr;
+    ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,Dt,Seated,Path,Applied);
     FForces Out;
     B=A;
     B.TailHands.Reset();
@@ -300,7 +467,7 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
             H.Anchored=true;
         }
     }
-    if (!SolveImpacts(P,A,Dt,State,MakeArrayView(Hands),Seated,Out,FreeTime)) return false;
+    if (!SolveImpacts(P,A,Dt,State,MakeArrayView(Hands),Seated,Out,FreeTime,Path,Applied,Internal.Mask)) return false;
     State.Center+=State.Velocity*Dt;
     State.Orientation=(FQuat::MakeFromRotationVector(State.Omega*Dt)*State.Orientation).GetNormalized();
     B.InterceptMask=InterceptMask;
@@ -314,7 +481,8 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
     {
         const int I=FSample::Slot(K);
         auto& H=Hands[K];
-        H.Socket=(P.Roots[I]*B.Body).GetLocation();
+        const auto Frame=P.Roots[I]*B.Body;
+        H.Socket=Internal.Mask&(1<<K) ? Frame.TransformPosition(Internal.Local[K]) : Frame.GetLocation();
         if (H.Anchored) { B.Falling=false; continue; }
         H.Position=Seated&(1<<K) ? H.Socket : H.Position+H.Velocity*Dt;
         if ((H.Position-H.Socket).Size()>H.Reach+1.e-6)
@@ -329,14 +497,33 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         Foot.Point+=H.Position-Foot.Head();
         if (Seated&(1<<K)) Foot.Rotation=(P.Roots[I]*B.Body).GetRotation()*B.Last[I];
     }
-    ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,0.,Seated);
-    // MOV-04. Решатель троса знает только прямую связь. Изгиб ненатянутой
-    // лапы допустим; импульс по хорде сквозь твёрдое тело применять нельзя.
+    ConstrainHands(MakeArrayView(Hands),State.Center,State.Velocity,State.Omega,0.,Seated,Path);
+    B.Guided=0;
+    // MOV-04 остаётся для неподтверждённого огибания. Импульс по хорде
+    // сквозь твёрдое тело применять нельзя.
     for (int K=0;K<A.Count();++K)
     {
         const auto& H=Hands[K];
-        if (!A.Loaded(K) || H.TensionImpulse<=0.) continue;
+        if (Internal.Mask&(1<<K))
+        {
+            if (!Tether::Shape(P,B,K,H,H.Socket)) return false;
+            continue;
+        }
+        if (!A.Loaded(K)) continue;
         const int Slot=FSample::Slot(K);
+        if (Guides.Mask&(1<<K))
+        {
+            FVector Point;
+            if (Guides.Path[K].Path(H.Socket,H.Position,Point)>0.)
+            {
+                if (Guides.Fit(P,B,K,H,Dt,Out)) continue;
+                if (BlockedTether) *BlockedTether=Slot;
+                return false;
+            }
+            if (!Guides.Path[K].EdgeImpulse.IsNearlyZero(1.e-10) ||
+                !Guides.Path[K].LowerImpulse.IsNearlyZero(1.e-10)) return false;
+        }
+        if (H.TensionImpulse<=0.) continue;
         const auto StartSocket=(P.Roots[Slot]*A.Body).GetLocation();
         auto* World=P.Host->GetWorld();
         if (World->LineTraceTestByChannel(StartSocket,H.Position,ECC_Visibility,P.ContactQuery) ||
@@ -346,27 +533,35 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
             return false;
         }
     }
-    if (!Arrest::Fit(P,A,B,P.Emergency))
+    for (int K=0;K<A.Count();++K)
+        if (!Wrist[K].IsZero()) Hands[K].Position=P.HandAt(A,K);
+    const bool Fitted=Arrest::Fit(P,A,B,P.SwingRecovery());
+    if (!Fitted || P.SwingRecovery())
     {
         // Изначальный изгиб мог исчерпать длину одной секции, хотя
         // запас общей длины ещё есть. Перераспределяем его между
         // внутренними звеньями, оставив последнюю касательную у кисти.
         for (int K=0;K<B.Count();++K)
         {
-            if ((Seated|InterceptMask)&(1<<K)) continue;
+            if ((Seated|InterceptMask|B.Guided)&(1<<K)) continue;
             const int I=FSample::Slot(K);
             const auto Root=P.Roots[I]*B.Body;
             auto& Chain=B.Points[I];
             const auto& Seed=A.Points[I];
             const int N=Chain.Num()-1;
+            if (Fitted && (Wrist[K].IsZero() || (Chain[N-1]-Seed[1]).Size()<=(N-3)*P.Limits[I])) continue;
             Chain[N]=Root.InverseTransformPosition(Hands[K].Position);
             B.Last[I]=(Root.GetRotation().Inverse()*B.Foot(K).Rotation).GetNormalized();
             Chain[N-1]=Chain[N]-B.Last[I].GetAxisZ()*(Seed[N]-Seed[N-1]).Size();
+            if (!Wrist[K].IsZero() && ExtendGrip(Chain,Seed,B.Last[I].GetAxisZ(),P.Limits[I])) continue;
             if (FitBow(Chain,Seed,P.Limits[I])) continue;
             if (Hands[K].Anchored || !FitBow(Chain,Seed,P.Limits[I],true))
             {
-                UE_LOG(LogTemp,Verbose,TEXT("Coast span slot %d reach %.10f of %.10f held %d"),
-                    I,Chain[N].Size(),N*P.Limits[I],Hands[K].Anchored);
+                const auto Axis=B.Last[I].GetAxisZ();
+                const auto Base=Chain[N]-Axis*WristSpan(Chain[N],Axis,P.Limits[I]);
+                UE_LOG(LogTemp,Verbose,TEXT("Coast span slot %d reach %.10f of %.10f held %d room %.12g solved %.12g wrist %.9f impulse %.9f"),
+                    I,Chain[N].Size(),N*P.Limits[I],Hands[K].Anchored,(N-1)*P.Limits[I]-Base.Size(),
+                    Hands[K].Reach-(Hands[K].Position-Wrist[K]-Hands[K].Socket).Size(),Wrist[K].Size(),Hands[K].TensionImpulse);
                 return false;
             }
             const auto Axis=(Chain[N]-Chain[N-1]).GetSafeNormal();
@@ -399,7 +594,10 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         if (!(InterceptMask&(1<<K)) && H.Drive.Size()>Status.Health[I]*GaitDynamics::Capacity(B.Points[I],P.Limits[I]*(B.Points[I].Num()-1),
             Root.GetRotation().UnrotateVector(H.Drive))+1.e-6)
         {
-            UE_LOG(LogTemp,Verbose,TEXT("Coast cap slot %d drive %.4f"),I,H.Drive.Size());
+            UE_LOG(LogTemp,Verbose,TEXT("Coast cap slot %d drive %.4f %s root %s hand %s guided %d cap %.4f"),I,
+                H.Drive.Size(),*H.Drive.ToString(),*H.Socket.ToString(),*H.Position.ToString(),B.Guided,
+                Status.Health[I]*GaitDynamics::Capacity(B.Points[I],P.Limits[I]*(B.Points[I].Num()-1),
+                    Root.GetRotation().UnrotateVector(H.Drive)));
             return false;
         }
     }

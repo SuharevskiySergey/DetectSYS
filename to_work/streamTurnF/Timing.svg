@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="2020" viewBox="0 0 1440 2020" role="img" aria-labelledby="title desc">
+<title id="title">Бехолдер   /   Ожидание расчёта и отставание физики</title>
+<desc id="desc">Серые полосы — streamStepC, голубые — streamTurnF. В таблицах: прежнее значение → новое. Рост затрат выделен оранжевым.</desc>
+<g font-family="Segoe UI, sans-serif" style="font-variant-numeric: tabular-nums">
+<rect x="0" y="0" width="1440" height="2020" rx="0" fill="#0e1c29"/>
+<text x="48" y="66" font-size="38" font-weight="600" fill="#f1f6fc" text-anchor="start">Ожидание расчёта и отставание физики</text>
+<text x="1392" y="60" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="end">UE 5.9   ·   streamTurnF</text>
+<text x="50" y="111" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="start">Серые полосы — streamStepC, голубые — streamTurnF. В таблицах: прежнее значение → новое. Рост затрат выделен оранжевым.</text>
+<text x="52" y="187" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Неподвижная стойка без поля, с мира   /   3 Гц</text>
+<text x="1380" y="187" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">По кадрам с нулевой скоростью без переноса</text>
+<text x="62" y="266" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   X = 0 см</text>
+<rect x="290" y="238" width="891" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="252" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">32,00</text>
+<rect x="290" y="269" width="658.969" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="283" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">23,67</text>
+<text x="62" y="342" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   X = 1320 см</text>
+<rect x="290" y="314" width="222.75" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="328" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">8,00</text>
+<rect x="290" y="345" width="27.8438" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="359" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">1,00</text>
+<text x="62" y="418" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   X = 1440 см</text>
+<rect x="290" y="390" width="83.5312" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="404" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">3,00</text>
+<rect x="290" y="421" width="37.125" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="435" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">1,33</text>
+<text x="62" y="494" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4   /   X = 0 см</text>
+<rect x="290" y="466" width="872.438" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="480" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">31,33</text>
+<rect x="290" y="497" width="649.688" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="511" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">23,33</text>
+<text x="62" y="570" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4   /   X = 720 см</text>
+<rect x="290" y="542" width="222.75" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="556" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">8,00</text>
+<rect x="290" y="573" width="27.8438" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="587" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">1,00</text>
+<text x="62" y="646" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4   /   X = 840 см</text>
+<rect x="290" y="618" width="92.8125" height="16" rx="4" fill="#aec8dd"/>
+<text x="1363" y="632" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">3,33</text>
+<rect x="290" y="649" width="37.125" height="16" rx="4" fill="#8fc5ff"/>
+<text x="1363" y="663" font-size="18" font-weight="400" fill="#8fc5ff" text-anchor="end">1,33</text>
+<text x="52" y="750" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Физические часы   /   3 Гц</text>
+<text x="65" y="802" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Стенд</text>
+<text x="565" y="802" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Отставание, с</text>
+<text x="836" y="802" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Макс. шаг, мс</text>
+<text x="1114" y="802" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Финиш, с мира</text>
+<text x="1365" y="802" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Переносы</text>
+<rect x="46" y="822" width="1348" height="49" rx="4" fill="#192e44"/>
+<text x="65" y="856" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9   /   поле включено</text>
+<text x="565" y="856" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">1,794 → 0,349</text>
+<text x="836" y="856" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">2 127,13 → 658,95</text>
+<text x="1114" y="856" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">117,67 → 116,00</text>
+<text x="1365" y="856" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">32 → 32</text>
+<text x="65" y="909" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   без поля</text>
+<text x="565" y="909" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">0,550 → 0,550</text>
+<text x="836" y="909" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">883,12 → 883,12</text>
+<text x="1114" y="909" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">228,67 → 211,67</text>
+<text x="1365" y="909" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">76 → 76</text>
+<rect x="46" y="928" width="1348" height="49" rx="4" fill="#192e44"/>
+<text x="65" y="962" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4   /   без поля</text>
+<text x="565" y="962" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">0,550 → 0,550</text>
+<text x="836" y="962" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">883,12 → 883,12</text>
+<text x="1114" y="962" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">192,67 → 176,00</text>
+<text x="1365" y="962" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">56 → 56</text>
+<text x="52" y="1045" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Отрисовка в реальном времени   /   интервалы Slate, мс</text>
+<text x="65" y="1091" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Стенд</text>
+<text x="565" y="1091" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">p95</text>
+<text x="836" y="1091" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Максимум</text>
+<text x="1114" y="1091" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Число &gt; 100 мс</text>
+<text x="1365" y="1091" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Пик Surface, мс</text>
+<rect x="46" y="1111" width="1348" height="48" rx="4" fill="#192e44"/>
+<text x="65" y="1145" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L</text>
+<text x="565" y="1145" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">17,44 → 20,04</text>
+<text x="836" y="1145" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">49,14 → 249,45</text>
+<text x="1114" y="1145" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">0 → 4</text>
+<text x="1365" y="1145" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">33,06 → 237,43</text>
+<text x="65" y="1196" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">4</text>
+<text x="565" y="1196" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">18,20 → 21,62</text>
+<text x="836" y="1196" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">114,26 → 667,61</text>
+<text x="1114" y="1196" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">2 → 7</text>
+<text x="1365" y="1196" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">50,91 → 5 200,58</text>
+<rect x="46" y="1213" width="1348" height="48" rx="4" fill="#192e44"/>
+<text x="65" y="1247" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9   /   без поля</text>
+<text x="565" y="1247" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">17,12 → 21,38</text>
+<text x="836" y="1247" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">54,00 → 79,01</text>
+<text x="1114" y="1247" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">0 → 0</text>
+<text x="1365" y="1247" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">8,80 → 11,05</text>
+<text x="65" y="1298" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9   /   поле</text>
+<text x="565" y="1298" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">18,80 → 18,55</text>
+<text x="836" y="1298" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">52,69 → 265,94</text>
+<text x="1114" y="1298" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">0 → 5</text>
+<text x="1365" y="1298" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">15,34 → 248,26</text>
+<rect x="46" y="1315" width="1348" height="48" rx="4" fill="#192e44"/>
+<text x="65" y="1349" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9   /   без поля, тихий</text>
+<text x="565" y="1349" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">17,15 → 20,26</text>
+<text x="836" y="1349" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">57,05 → 66,11</text>
+<text x="1114" y="1349" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">0 → 0</text>
+<text x="1365" y="1349" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">9,44 → 10,48</text>
+<text x="65" y="1400" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">9   /   поле, тихий</text>
+<text x="565" y="1400" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">16,82 → 20,52</text>
+<text x="836" y="1400" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">42,14 → 67,75</text>
+<text x="1114" y="1400" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">0 → 0</text>
+<text x="1365" y="1400" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">14,70 → 20,55</text>
+<rect x="46" y="1417" width="1348" height="48" rx="4" fill="#192e44"/>
+<text x="65" y="1451" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   Default</text>
+<text x="565" y="1451" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">19,43 → 23,29</text>
+<text x="836" y="1451" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">102,83 → 140,20</text>
+<text x="1114" y="1451" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">1 → 2</text>
+<text x="1365" y="1451" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">52,62 → 52,88</text>
+<text x="65" y="1502" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   Precreated</text>
+<text x="565" y="1502" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">21,98 → 22,77</text>
+<text x="836" y="1502" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">61,47 → 131,57</text>
+<text x="1114" y="1502" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">0 → 1</text>
+<text x="1365" y="1502" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">41,22 → 71,95</text>
+<rect x="46" y="1519" width="1348" height="48" rx="4" fill="#192e44"/>
+<text x="65" y="1553" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">L   /   RenderThread</text>
+<text x="565" y="1553" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">19,48 → 22,60</text>
+<text x="836" y="1553" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">53,88 → 309,89</text>
+<text x="1114" y="1553" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">0 → 1</text>
+<text x="1365" y="1553" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">38,85 → 61,29</text>
+<text x="55" y="1624" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Три дополнительных профиля L учитываются отдельно. Пики Slate и Surface могут относиться к разным кадрам.</text>
+<text x="55" y="1664" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">На стенде 4 пик Surface пришёлся на первый отсчёт, до первого полного интервала Slate.</text>
+<text x="55" y="1701" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Отдельный повтор с профилированием: пик Surface 94,96 мс, пик Slate 117,39 мс.</text>
+<text x="52" y="1798" font-size="25" font-weight="600" fill="#f1f6fc" text-anchor="start">Трасса T   /   206 м   ·   8 Гц   ·   27 команд</text>
+<text x="65" y="1843" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Поле</text>
+<text x="565" y="1843" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Время мира, с</text>
+<text x="836" y="1843" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Реальное время, с</text>
+<text x="1114" y="1843" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Переносы</text>
+<text x="1365" y="1843" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">p95 Surface, мс</text>
+<rect x="46" y="1863" width="1348" height="50" rx="4" fill="#192e44"/>
+<text x="65" y="1897" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Выключено</text>
+<text x="565" y="1897" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">7 065,250 → 7 059,250</text>
+<text x="836" y="1897" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">825,12 → 886,27</text>
+<text x="1114" y="1897" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">1 301 → 1 301</text>
+<text x="1365" y="1897" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">4,24 → 4,89</text>
+<text x="65" y="1952" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">Включено</text>
+<text x="565" y="1952" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">3 779,625 → 3 783,250</text>
+<text x="836" y="1952" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">445,79 → 491,06</text>
+<text x="1114" y="1952" font-size="19" font-weight="400" fill="#8fc5ff" text-anchor="end">1 477 → 1 477</text>
+<text x="1365" y="1952" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">4,88 → 5,53</text>
+</g></svg>

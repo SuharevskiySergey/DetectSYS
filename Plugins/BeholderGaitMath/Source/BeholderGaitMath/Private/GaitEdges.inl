@@ -2,12 +2,13 @@
 // along the edge are independent of the order of the sockets on the shell.
 namespace Edge
 {
-struct FPlanner
+// Данные уже измеренных граней и ориентиров. Без ссылки на живой план:
+// подгонка числовой кривой может закончиться после отмены команды.
+struct FStroke
 {
-    FPlan& P;
     FVector From,To,N,M,D,Side,Lip,Far;
     const FSample Initial;
-    int Lead[2],Rear[2],Hands[2],FarHands[2];
+    int Lead[2]{},Rear[2]{},Hands[2]{},FarHands[2]{};
     double Thickness=0.,Angle=0.,Rise=0.;
     bool Reverse=false,Thin=false,Inside=false,Flip=false;
     // Each guide belongs to a contact event, not to a frame of the game.
@@ -26,6 +27,8 @@ struct FPlanner
     bool Launching=false;
     bool Vault=false;
     bool Overlap=false;
+    TOptional<FQuat> RimFrame;
+    double ResumeDistance=0.,ResumeRoll=0.;
     int StartPush=0;
     double Takeoff=0.,Runout=0.,LandingCarry=0.;
     static constexpr double Degree=UE_DOUBLE_PI/180.;
@@ -36,7 +39,14 @@ struct FPlanner
     static constexpr double ExitInset=105.;
     FVector ArcOrigin=FVector::ZeroVector;
     int Prepared=0;
-    explicit FPlanner(FPlan& Plan,bool Continuous=false):P(Plan),Initial(P.Route.Last())
+    explicit FStroke(const FSample& Start):Initial(Start) {}
+};
+
+struct FPlanner : FStroke
+{
+    FPlan& P;
+    FPlanner(FPlan& Plan,FStroke&& Path):FStroke(MoveTemp(Path)),P(Plan) {}
+    explicit FPlanner(FPlan& Plan,bool Continuous=false):FStroke(Plan.Route.Last()),P(Plan)
     {
         if (Continuous) Guides.Add({P.Route.Num()-1,P.Center(Initial),0.});
     }
@@ -312,9 +322,31 @@ struct FPlanner
             // the entire displacement in the last two links.
             const auto& Old=Start.Points[I];
             const FVector Shift=Points[40]-Old[40];
+            const bool Planted=RimFrame && Start.Loaded(K) && S.Loaded(K);
+            const auto Turn=S.Last[I]*Start.Last[I].Inverse();
+            const double WristLength=Planted ? FMath::Lerp((Old[38]-Old[39]).Size(),
+                (Points[38]-Points[39]).Size(),Blend) : 0.;
             for (int J=1;J<39;++J)
-                Points[J]=FMath::Lerp(Old[J]+Shift*(J/40.),Points[J],Blend);
+            {
+                // После проседания сохранить концевую касательную старого
+                // изгиба в мире. Сдвиг по номеру секции ломал её у кисти
+                // при подъёме гнезда над неподвижным захватом.
+                const auto Seed=Planted ? FMath::Lerp(Old[J],Points[40]+Turn.RotateVector(Old[J]-Old[40]),
+                    Smooth((J-1)/35.)) : Old[J]+Shift*(J/40.);
+                Points[J]=FMath::Lerp(Seed,Points[J],Blend);
+            }
             Points[39]=Points[40]-S.Last[I].GetAxisZ()*FMath::Lerp((Old[40]-Old[39]).Size(),Step/Scale,Blend);
+            if (WristLength>0.)
+            {
+                // Длину звена перед кистью менять отдельно от направления.
+                // Хорда между изгибами короче обоих звеньев: при развороте
+                // вокруг захвата она подтягивала ствол к последней секции.
+                const auto Link=Points[38]-Points[39];
+                const double Chord=Link.Size();
+                if (!(Chord>0.)) return false;
+                const auto Offset=Link*((WristLength-Chord)/Chord);
+                for (int J=2;J<=38;++J) Points[J]+=Offset*Smooth((J-1)/37.);
+            }
         }
         for (int J=1;J<=40;++J)
             if ((Points[J]-Points[J-1]).Size()>P.Limits[I]) return false;
@@ -412,7 +444,13 @@ struct FPlanner
                     // Guide the wrist sideways between the planted shafts.
                     const auto Outward=Side*FMath::Sign(((Extend ? Target.Head() : Old.Head())-Lip)|Side);
                     const auto Bend=FQuat::FindBetweenNormals(Foot.Rotation.GetAxisZ(),Outward);
-                    Foot.Rotation=FQuat::Slerp(FQuat::Identity,Bend,Smooth((FMath::Min(T,1.-T)-.22)/.16))*Foot.Rotation;
+                    // При восстановлении после короткого перехвата верхние
+                    // кисти ближе к торцу. Развернуть их наружу до прохода
+                    // над углом, иначе конец лапы загибается обратно в ствол.
+                    const bool NearRim=RimFrame && Fold && !Via.IsZero() && ((Lip-Old.Point)|D)<45.;
+                    const double Spread=NearRim && T<.5 ? Smooth((T-.18)/.12) :
+                        Smooth((FMath::Min(T,1.-T)-.22)/.16);
+                    Foot.Rotation=FQuat::Slerp(FQuat::Identity,Bend,Spread)*Foot.Rotation;
                 }
                 if (Thin && !Via.IsZero() && !Extend && !Fold)
                 {
@@ -597,7 +635,7 @@ struct FPlanner
     {
         // Preserve the sign of the continuous quaternion at one revolution
         // without carrying sin(pi) roundoff into the next walking stance.
-        const FQuat Start=Initial.Body.GetRotation();
+        const FQuat Start=RimFrame ? RimFrame.GetValue() : Initial.Body.GetRotation();
         return Turn==2.*UE_DOUBLE_PI ? Start*-1. : FQuat(Side,Turn)*Start;
     }
     bool Move(FVector Point,double Turn=0.)
@@ -754,6 +792,34 @@ struct FPlanner
     void RollSheet(FSample& S,double At,int Section) const
     {
         const auto& Begin=Guides[ArcStart];
+        if (RimFrame && Section<ArcGrip)
+        {
+            // Начинаем в фактической стойке на двух гранях. Плавно убрать
+            // смещение после торможения, выйти на общую дугу с касательной
+            // пары, которая ещё только готовится занять дальнюю грань.
+            const double Duration=Guides[ArcGrip-1].Time;
+            const double T=FMath::Clamp(At/Duration,0.,1.);
+            const double Hand=Guides[ArcGrip].Time-Duration;
+            const double Omega=21.*Degree/GripWindow();
+            const double Speed=GripSpeed();
+            const double W=Smooth(T),Exit=Duration*T*T*T*(1.-T)*(4.-3.*T);
+            const double Travel=FMath::Lerp(ResumeDistance,GripDistance-Hand*Speed,W)-Speed*Exit;
+            const double Turn=FMath::Lerp(ResumeRoll,Angle-Hand*Omega,W)-Omega*Exit;
+            const auto Tilt=Initial.Body.GetRotation()*Orientation(ResumeRoll).Inverse();
+            const auto Offset=From-OnArc(ResumeDistance);
+            auto Center=OnArc(Travel)+Offset*(1.-W);
+            // При потере поля на подъёме шар может осесть почти на грань.
+            // Сначала вернуть запас под выходящими из гнёзд секциями:
+            // при смене изгиба их касательная ещё направлена к плите.
+            const double Sag=Offset|N;
+            if (Sag>0. && (From-Far|M)>0. && ResumeRoll>Angle)
+            {
+                const double Raised=Smooth(FMath::Min(1.,At/Guides[1].Time));
+                Center-=N*(Sag*(Raised-W));
+            }
+            P.Orient(S,(FQuat::Slerp(Tilt,FQuat::Identity,W)*Orientation(Turn)).GetNormalized(),Center);
+            return;
+        }
         if (Section<=ArcStart)
         {
             const auto& ReleaseAt=Guides[ArcStart-2];
@@ -834,9 +900,69 @@ struct FPlanner
         P.Orient(S,Orientation(Roll),Center);
     }
 
+    // При повороте звена больше чем на прямой угол хорда между двумя
+    // формами может сложить изгиб даже при свободных крайних позах.
+    // Заложить запас длины в ОБА узла до расчёта сил. Тогда и середины
+    // двух частей при любом дроблении используют одну и ту же кривую.
+    static bool OpenBend(TArray<FVector>& A,TArray<FVector>& B,double Limit)
+    {
+        FVector Left[40],Right[40];
+        Left[1]=Right[1]=FVector::ZeroVector;
+        bool Changed=false;
+        for (int J=2;J<40;++J)
+        {
+            Left[J]=Left[J-1];
+            Right[J]=Right[J-1];
+            const FVector X=A[J]-A[J-1],Y=B[J]-B[J-1];
+            if ((X|Y)>=0.) continue;
+            const double L=X.Size(),R=Y.Size(),Chord=(X+Y).Size();
+            if (!(Chord>0.)) return false;
+            // В середине стремимся получить среднюю длину вместо
+            // длины среднего вектора. Ограничение общее для обоих узлов.
+            const double Extra=FMath::Min((L+R)/Chord,Limit/FMath::Max(L,R))-1.;
+            if (Extra<=0.) continue;
+            Left[J]+=X*Extra;
+            Right[J]+=Y*Extra;
+            Changed=true;
+        }
+        if (!Changed) return true;
+        // Распределить обратный сдвиг вдоль ствола. Ни крайние секции,
+        // ни траектории навершия и гнезда не смещаются.
+        for (int J=2;J<39;++J)
+        {
+            const double T=Smooth((J-1)/38.);
+            A[J]+=Left[J]-Left[39]*T;
+            B[J]+=Right[J]-Right[39]*T;
+        }
+        for (int J=2;J<40;++J)
+            if ((A[J]-A[J-1]).Size()>Limit || (B[J]-B[J-1]).Size()>Limit) return false;
+        return true;
+    }
+
     bool CarryThrough()
     {
         if (Guides.Num()<2) return true;
+        // После измерения уступа Mantle тоже заканчивается одной кривой.
+        // Составной обход толстой грани требует ещё одной пробы в мире.
+        if (P.StageSheet && (Thin || Rise>0.) && Thickness<240. && Guides[0].Index==0 && FClockTask::Eligible(P))
+        {
+            auto Task=MakeShared<FClockTask>(P);
+            auto Work=Task->Snapshot(P);
+            if (!Work) return false;
+            Task->ShortExchange=Vault;
+            Task->Stroke=Async(EAsyncExecution::ThreadPool,
+                [Work,Path=MoveTemp(static_cast<FStroke&>(*this))]() mutable -> TSharedPtr<FPlan>
+                {
+                    const double Start=FPlatformTime::Seconds();
+                    FPlanner Fit(*Work,MoveTemp(Path));
+                    const bool Fits=Fit.CarryThrough();
+                    UE_LOG(LogTemp,Verbose,TEXT("Edge worker %d poses %.3f ms fit %d"),
+                        Work->Route.Num(),(FPlatformTime::Seconds()-Start)*1000.,Fits);
+                    return Fits ? Work : nullptr;
+                });
+            P.ClockTask=MoveTemp(Task);
+            return true;
+        }
         auto& Route=P.Route;
         const int Start=Guides[0].Index,End=Route.Num()-1;
         if (Guides.Last().Index!=End) return false;
@@ -937,6 +1063,19 @@ struct FPlanner
                 }
             }
         }
+        if (Thin && Thickness<240.)
+            for (int I=Start+2;I<=End;++I)
+            {
+                auto& A=Route[I-1];
+                auto& B=Route[I];
+                for (int K:{B.Swing,B.Partner})
+                {
+                    if (K<0 || (K!=A.Swing && K!=A.Partner)) continue;
+                    const int Slot=FSample::Slot(K);
+                    if (!OpenBend(A.Points[Slot],B.Points[Slot],P.Limits[Slot]))
+                        return Fail(TEXT("stroke bend"),K,I);
+                }
+            }
         // One uniform dilation preserves the shape and its derivatives.
         // Test the actual load through lift, flight and touchdown, including
         // neighbours on opposite sides of each old beat boundary.
@@ -960,7 +1099,9 @@ struct FPlanner
                     const GaitDynamics::FWrench Demand{
                         (FVector::UpVector+S.Acceleration/980.)*GaitDynamics::Weight,
                         S.Moment*(GaitDynamics::Weight*.01)};
-                    Fits=(!S.RimPivot || RimContacts(S)) &&
+                    // В фоновой пробе не разыменовывать компоненты. Все
+                    // шесть кончиков проверяются при приёме кривой в мире.
+                    Fits=(!S.RimPivot || P.Frozen.IsSet() || RimContacts(S)) &&
                         P.Coupled(Route[I-1],S,Demand,{},Reactions,0,nullptr);
                     if (Fits && S.RimPivot)
                         for (int K=0;K<S.Count();++K)
@@ -1079,7 +1220,29 @@ struct FPlanner
                 else Seat.Rotation=(FQuat::FindBetweenNormals(Q.GetAxisZ(),Axis)*Q).GetNormalized();
             }
         }
-        return TogetherOrSingle(Targets);
+        const int FirstFree=P.Route.Num();
+        if (!TogetherOrSingle(Targets)) return false;
+        if (Overlap && !Guides.IsEmpty() && P.Route[FirstFree].Partner>=0)
+        {
+            // Между касанием новой пары и снятием старой провести вес
+            // по дуге на шести захватах. Иначе AllowTransfers вставляет
+            // неподвижные копии касания, обнуляя касательную у 180°.
+            const auto Grip=P.Route[FirstFree-1];
+            const int Lift=P.Route[FirstFree].Swing;
+            constexpr int Steps=4;
+            const double HandTime=FMath::Min(Grip.Seconds,P.Route[FirstFree].Seconds);
+            for (int J=0;J<Steps;++J)
+            {
+                auto Relay=Grip;
+                Relay.Seconds=HandTime;
+                Relay.RelayLeft=Steps-1-J;
+                Relay.Transfer=double(J+1)/Steps;
+                Relay.Unload=Lift;
+                P.Route.Insert(MoveTemp(Relay),FirstFree+J);
+                SocketBias.Insert(0.,FirstFree-1-Guides[0].Index+J);
+            }
+        }
+        return true;
     }
 
     bool DoublePivot(FVector Mid)
@@ -1143,7 +1306,7 @@ struct FPlanner
         const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
         const bool SetRear=NeedGrip || ((Lip-Initial.Foot(Rear[0]).Point)|D)>225. ||
             ((Lip-Initial.Foot(Rear[1]).Point)|D)>225.;
-        const bool Bare=IsTelekinesisSuppressed(P.Host.Get());
+        const bool Bare=P.OnFeet();
         if (SetRear)
         {
             // Set the thrust pair first so it can load while the two
@@ -1205,6 +1368,12 @@ struct FPlanner
             Guide(Pose.Key,Pose.Value);
         }
 
+        return FinishSheet(Bare);
+    }
+
+    bool FinishSheet(bool Bare)
+    {
+        const double Quarter=Angle*.5;
         // At half a turn, seat the other two free sockets underneath
         // before the old lip pair gives up its grip and folds away.
         if (!Pair(FarHands,Far-D*(Bare ? 53. : 71.),M,Bare ? 86. : 105.,true)) return false;
@@ -1232,6 +1401,94 @@ struct FPlanner
         Guide(To,Full);
         P.Route.Last().SupportNormal=(P.Route.Last().Body.GetRotation().GetAxisZ()|M)>.99999 ? FVector::ZeroVector : M;
         return CarryThrough();
+    }
+
+    // После торможения исходная плоскость корпуса уже не указывает на
+    // опору. Восстанавливаем базис по двум парам захватов и грани цели.
+    // Старые интервалы, посадки и расчётные реакции не переносим.
+    bool ResumeSheet(FVector Destination,FVector Normal)
+    {
+        if (Initial.Count()!=8 || Initial.Swing>=0 || Initial.Partner>=0 ||
+            FMath::Abs(Normal.Z)<.99999 || Guides.IsEmpty()) return false;
+        From=P.Center(Initial);
+        To=Destination+(From-Initial.Body.GetLocation());
+        FPatch Goal;
+        if (!P.Probe(To,To-Normal*148.,Goal) || (Goal.Normal|Normal)<.99999) return false;
+        M=Goal.Normal;
+        N=-M;
+        FVector Near=FVector::ZeroVector;
+        int NearCount=0,FarCount=0;
+        for (int K=0;K<8;++K)
+        {
+            if (!Initial.Loaded(K))
+            {
+                if (!Initial.FreeSeat(FSample::Slot(K))) return false;
+                continue;
+            }
+            const auto& A=Initial.Foot(K);
+            if (A.Component!=Goal.Component || !P.Current(A) || A.SplitGrip() || A.Grip<=0.) return false;
+            if ((A.Normal|N)>.99999) { Near+=A.Point; ++NearCount; }
+            else if ((A.Normal|M)>.99999) ++FarCount;
+            else return false;
+        }
+        if (NearCount!=2 || FarCount!=2) return false;
+        Thickness=(Near*.5-Goal.Point)|N;
+        if (Thickness<3. || Thickness>72.) return false;
+        const FVector Mid=Goal.Point+N*(Thickness*.5);
+        const auto Outside=FVector::VectorPlaneProject(From-Mid,N).GetSafeNormal();
+        FHitResult Rim;
+        if (!P.Host->GetWorld()->LineTraceSingleByChannel(Rim,Mid+Outside*240.,Mid,ECC_Visibility,P.ContactQuery) ||
+            Rim.GetComponent()!=Goal.Component.Get() || (Outside|Rim.ImpactNormal)<.99) return false;
+        D=Rim.ImpactNormal;
+        Side=(N^D).GetSafeNormal();
+        const double Inset=(Rim.Location-Mid)|D;
+        if (Inset<120. || Inset>190. || !Side.IsUnit() || FMath::Abs((From-To)|Side)>4.) return false;
+        Far=Goal.Point+D*Inset;
+        Lip=Far+N*Thickness;
+        Thin=Flip=Overlap=P.ChangingFeet=true;
+        Angle=UE_DOUBLE_PI;
+        const auto Q=Initial.Body.GetRotation();
+        const auto Up=Q.GetAxisZ();
+        ResumeRoll=FMath::Atan2((Up|D)*N.Z,Up.Z);
+        if (ResumeRoll<0.) ResumeRoll+=2.*Angle;
+        const auto Aligned=FQuat(Side,-ResumeRoll)*Q;
+        RimFrame=(FQuat::FindBetweenNormals(Aligned.GetAxisZ(),FVector::UpVector)*Aligned).GetNormalized();
+        for (int J=0;J<2;++J)
+        {
+            Lead[J]=Hands[J]=FarHands[J]=-1;
+            for (int K=0;K<8;++K)
+            {
+                const auto Radial=RimFrame->RotateVector(P.Roots[FSample::Slot(K)].GetLocation().GetSafeNormal());
+                if ((Radial|Side)*(J ? 1. : -1.)<.25) continue;
+                if (!Initial.Loaded(K))
+                {
+                    if ((Radial|D)<-.25 && (Radial|N)>.25) FarHands[J]=K;
+                }
+                else if ((Initial.Foot(K).Normal|N)>.999) Lead[J]=K;
+                else Hands[J]=K;
+            }
+            if (Lead[J]<0 || Hands[J]<0 || FarHands[J]<0) return false;
+        }
+        InsetArc=.38*P.Radius;
+        const double Depth=FMath::Min(Thickness*.5+72.,102.-Thickness*.5);
+        ArcRadius=FMath::Sqrt(FMath::Square(InsetArc+37.)+Depth*Depth);
+        ArcOrigin=(Lip+Far)*.5-D*InsetArc;
+        GripDistance=ArcRadius*(Angle-FMath::Atan2(InsetArc+37.,Depth));
+        ResumeDistance=ArcRadius*FMath::Atan2((From-ArcOrigin)|D,(From-ArcOrigin)|N);
+        if (!(ResumeDistance>0.) || !P.PrepareUpperRigs()) return false;
+        // У свободных гнёзд нет треножника. Их пустота уже проверена;
+        // далее изменения контакта задаются постановкой и отрывом.
+        P.Route[0].Missing=0;
+        P.Route[0].Guided=P.Route[0].InterceptMask=0;
+        if (!Move(From,ResumeRoll)) return false;
+        Guide(From,ResumeRoll);
+        if (!Move(OnArc(GripDistance-5.),Angle)) return false;
+        Guide(OnArc(GripDistance-5.),Angle);
+        if (!FinishSheet(true)) return false;
+        P.End=P.Route.Last().Body;
+        UE_LOG(LogTemp,Display,TEXT("Edge resumed at %s roll %.2f thickness %.2f poses %d"),
+            *From.ToString(),ResumeRoll/Degree,Thickness,P.Route.Num());
+        return true;
     }
 
     bool TurnOver()
@@ -1463,7 +1720,7 @@ bool FPlan::PrepareUpperRigs() const
 bool FPlan::CrossEdge(FVector Destination,FVector Normal,bool Continuous)
 {
     Edge::FPlanner Planner(*this,Continuous);
-    if (!Planner.Detect(Destination,Normal) || !PrepareUpperRigs()) return false;
+    if (!Planner.Detect(Destination,Normal) || (PreviewNormal.IsZero() && !PrepareUpperRigs())) return false;
     if (Continuous && (!Planner.Guides.IsEmpty() || Planner.Thickness>=240.))
     {
         EdgeRetryNormal=Normal;
@@ -1486,14 +1743,21 @@ bool FPlan::CrossEdge(FVector Destination,FVector Normal,bool Continuous)
         // Если узкая смена опор не проходит, заново проверить вариант
         // с более ранним зацепом и длительным удержанием прежней пары.
         if (!Continuous || !Planner.Thin || !Planner.Vault || Cursor) return false;
-        Route.SetNum(1,EAllowShrinking::No);
-        Landings.Reset();
-        Checked=TimedThrough=0;
-        ChangingFeet=false;
-        Edge::FPlanner Overlap(*this,true);
-        if (!Overlap.Detect(Destination,Normal) || !Overlap.Move(Center(Route[0])) ||
-            !Overlap.RoundSheet(false)) return false;
+        return OverlapSheet(Destination,Normal);
     }
+    End=Route.Last().Body;
+    return true;
+}
+
+bool FPlan::OverlapSheet(FVector Destination,FVector Normal)
+{
+    Route.SetNum(1,EAllowShrinking::No);
+    Landings.Reset();
+    Checked=TimedThrough=0;
+    ChangingFeet=false;
+    Edge::FPlanner Overlap(*this,true);
+    if (!Overlap.Detect(Destination,Normal) || !Overlap.Move(Center(Route[0])) ||
+        !Overlap.RoundSheet(false)) return false;
     End=Route.Last().Body;
     return true;
 }

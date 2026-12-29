@@ -1,0 +1,6276 @@
+{
+ "previous": "vineE",
+ "build": "streamA",
+ "dll": "44f6a57f440bb6bdea5c80cc03c7fd7027decddc218ec933a1ded6ba33d5a6a4",
+ "gait": {
+  "frames": 245950,
+  "swings": 5375,
+  "repeats": 0,
+  "rate": 3500.0000001797866,
+  "slip": 0.0,
+  "fieldPeak": 6820.8,
+  "worstDelay": 0.0
+ },
+ "routes": {
+  "vinebare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 0.44322969536187884,
+   "lagGoalIndex": 8,
+   "maxSampledLead": 1.3005774235352874e-10,
+   "finishLag": 0.006250343133615388,
+   "total": {
+    "through": 26,
+    "seconds": 7657.0,
+    "integrated": 7656.993749656866,
+    "swings": 1458,
+    "transfers": 1519
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894057996,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 260.875,
+     "integrated": 260.8750000000014,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 132.75,
+     "integrated": 132.75000000005446,
+     "swings": 32,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 210.75,
+     "integrated": 210.7500000000034,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 698.25,
+     "integrated": 698.2500000000098,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 625.25,
+     "integrated": 625.2500000000091,
+     "swings": 90,
+     "transfers": 98
+    },
+    {
+     "through": 21,
+     "seconds": 933.25,
+     "integrated": 933.2500000000337,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 579.25,
+     "integrated": 579.1726833316061,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 352.0,
+     "integrated": 351.9853522751332,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 707.625,
+     "integrated": 707.6881435005503,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 617.5,
+     "integrated": 617.5183259760433,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2329.125,
+     "integrated": 2329.1292445734216,
+     "swings": 343,
+     "transfers": 343
+    }
+   ]
+  },
+  "streambare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": 9.094947017729282e-13,
+   "maxSampledLag": 0.4432296953641526,
+   "lagGoalIndex": 8,
+   "maxSampledLead": 1.8189894035458565e-10,
+   "finishLag": 0.19610586175440403,
+   "total": {
+    "through": 26,
+    "seconds": 7636.625,
+    "integrated": 7636.428894138246,
+    "swings": 1458,
+    "transfers": 1519
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894057996,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 260.375,
+     "integrated": 260.3750000000014,
+     "swings": 53,
+     "transfers": 64
+    },
+    {
+     "through": 6,
+     "seconds": 132.5,
+     "integrated": 132.500000000054,
+     "swings": 32,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 210.375,
+     "integrated": 210.3750000000016,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 696.75,
+     "integrated": 696.7500000000073,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 612.875,
+     "integrated": 612.8750000000061,
+     "swings": 94,
+     "transfers": 102
+    },
+    {
+     "through": 21,
+     "seconds": 936.875,
+     "integrated": 936.8750000000073,
+     "swings": 136,
+     "transfers": 148
+    },
+    {
+     "through": 22,
+     "seconds": 578.75,
+     "integrated": 578.748821906016,
+     "swings": 140,
+     "transfers": 140
+    },
+    {
+     "through": 23,
+     "seconds": 350.625,
+     "integrated": 350.6179543395797,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 24,
+     "seconds": 705.375,
+     "integrated": 705.2698199349597,
+     "swings": 236,
+     "transfers": 236
+    },
+    {
+     "through": 25,
+     "seconds": 617.875,
+     "integrated": 617.8801574762938,
+     "swings": 204,
+     "transfers": 204
+    },
+    {
+     "through": 26,
+     "seconds": 2323.875,
+     "integrated": 2323.7871404813186,
+     "swings": 339,
+     "transfers": 339
+    }
+   ]
+  },
+  "vinecourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 5.093360250995147,
+   "lagGoalIndex": 7,
+   "maxSampledLead": 5.6843418860808015e-11,
+   "finishLag": 0.6320491517935807,
+   "total": {
+    "through": 26,
+    "seconds": 3872.75,
+    "integrated": 3872.1179508482064,
+    "swings": 1521,
+    "transfers": 1565
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 97.0,
+     "integrated": 97.00000000000045,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 91.75,
+     "integrated": 91.74999999996498,
+     "swings": 39,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 70.5,
+     "integrated": 70.50000000000216,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 308.375,
+     "integrated": 308.375000000006,
+     "swings": 96,
+     "transfers": 104
+    },
+    {
+     "through": 16,
+     "seconds": 155.125,
+     "integrated": 155.12500000001035,
+     "swings": 82,
+     "transfers": 90
+    },
+    {
+     "through": 21,
+     "seconds": 440.625,
+     "integrated": 440.62500000000887,
+     "swings": 112,
+     "transfers": 112
+    },
+    {
+     "through": 22,
+     "seconds": 228.875,
+     "integrated": 228.81966874652858,
+     "swings": 164,
+     "transfers": 164
+    },
+    {
+     "through": 23,
+     "seconds": 244.625,
+     "integrated": 244.6250560956978,
+     "swings": 120,
+     "transfers": 120
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.4354352773123,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.0196014653484,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1561.875,
+     "integrated": 1562.093189263327,
+     "swings": 335,
+     "transfers": 335
+    }
+   ]
+  },
+  "streamcourse": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": 0.007761429345691795,
+   "maxSampledLag": 3.611548363089611,
+   "lagGoalIndex": 1,
+   "maxSampledLead": 9.868017514236271e-11,
+   "finishLag": 0.6946828802992968,
+   "total": {
+    "through": 26,
+    "seconds": 3771.375,
+    "integrated": 3770.6803171197007,
+    "swings": 1432,
+    "transfers": 1477
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473197,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 93.25,
+     "integrated": 93.25000000000028,
+     "swings": 45,
+     "transfers": 56
+    },
+    {
+     "through": 6,
+     "seconds": 89.375,
+     "integrated": 89.37499999996493,
+     "swings": 38,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 59.75,
+     "integrated": 59.75000000000159,
+     "swings": 46,
+     "transfers": 46
+    },
+    {
+     "through": 13,
+     "seconds": 293.75,
+     "integrated": 293.75000000001705,
+     "swings": 84,
+     "transfers": 92
+    },
+    {
+     "through": 16,
+     "seconds": 155.125,
+     "integrated": 155.12500000001046,
+     "swings": 82,
+     "transfers": 90
+    },
+    {
+     "through": 21,
+     "seconds": 438.75,
+     "integrated": 438.7500000000076,
+     "swings": 112,
+     "transfers": 112
+    },
+    {
+     "through": 22,
+     "seconds": 186.875,
+     "integrated": 186.8363445067132,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.26831626675857,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.75,
+     "integrated": 229.40049923366155,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 229.5,
+     "integrated": 229.01958416704247,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1556.25,
+     "integrated": 1556.4055729455235,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  }
+ },
+ "roadSteps": {
+  "vinebare": {
+   "22": {
+    "transfers": 140,
+    "firstEight": [
+     0,
+     6,
+     4,
+     2,
+     0,
+     6,
+     4,
+     2
+    ],
+    "firstStarts": [
+     1100.0,
+     1120.0,
+     1140.0
+    ],
+    "intervalsCm": {
+     "20.000": 3,
+     "38.000": 11,
+     "52.000": 20
+    }
+   },
+   "23": {
+    "transfers": 68,
+    "firstEight": [
+     2,
+     6,
+     0,
+     4,
+     2,
+     6,
+     0,
+     4
+    ],
+    "firstStarts": [
+     3294.0,
+     3685.875,
+     3717.875
+    ],
+    "intervalsCm": {
+     "391.875": 1,
+     "32.000": 1,
+     "52.000": 4,
+     "38.000": 2,
+     "29.063": 1
+    }
+   }
+  },
+  "streambare": {
+   "22": {
+    "transfers": 140,
+    "firstEight": [
+     0,
+     6,
+     4,
+     2,
+     0,
+     6,
+     4,
+     2
+    ],
+    "firstStarts": [
+     1100.0,
+     1120.0,
+     1140.0
+    ],
+    "intervalsCm": {
+     "20.000": 3,
+     "38.000": 11,
+     "52.000": 20
+    }
+   },
+   "23": {
+    "transfers": 68,
+    "firstEight": [
+     2,
+     6,
+     0,
+     4,
+     2,
+     6,
+     0,
+     4
+    ],
+    "firstStarts": [
+     3294.0,
+     3685.875,
+     3717.875
+    ],
+    "intervalsCm": {
+     "391.875": 1,
+     "32.000": 1,
+     "38.000": 4,
+     "52.000": 3
+    }
+   }
+  },
+  "vinecourse": {
+   "22": {
+    "transfers": 164,
+    "firstEight": [
+     0,
+     6,
+     2,
+     4,
+     0,
+     6,
+     4,
+     2
+    ],
+    "firstStarts": [
+     1100.0,
+     1132.0,
+     1170.0
+    ],
+    "intervalsCm": {
+     "32.000": 1,
+     "38.000": 36,
+     "52.000": 2,
+     "28.000": 1
+    }
+   },
+   "23": {
+    "transfers": 120,
+    "firstEight": [
+     0,
+     6,
+     4,
+     2,
+     0,
+     6,
+     4,
+     2
+    ],
+    "firstStarts": [
+     2660.0,
+     2698.0,
+     2736.0
+    ],
+    "intervalsCm": {
+     "38.000": 16,
+     "28.875": 1,
+     "389.000": 1,
+     "32.000": 1,
+     "52.000": 6
+    }
+   }
+  },
+  "streamcourse": {
+   "22": {
+    "transfers": 124,
+    "firstEight": [
+     0,
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4
+    ],
+    "firstStarts": [
+     1100.0,
+     1132.0,
+     1184.0
+    ],
+    "intervalsCm": {
+     "32.000": 1,
+     "52.000": 29
+    }
+   },
+   "23": {
+    "transfers": 100,
+    "firstEight": [
+     0,
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4
+    ],
+    "firstStarts": [
+     2660.0,
+     2712.0,
+     2764.0
+    ],
+    "intervalsCm": {
+     "52.000": 18,
+     "401.875": 1,
+     "32.000": 1
+    }
+   }
+  }
+ },
+ "parts": [
+  {
+   "name": "Прямая",
+   "through": 1,
+   "vinebare": 128.25,
+   "streambare": 128.25,
+   "vinecourse": 122.5,
+   "streamcourse": 122.5
+  },
+  {
+   "name": "Низкие ступени",
+   "through": 2,
+   "vinebare": 82.125,
+   "streambare": 82.125,
+   "vinecourse": 92.25,
+   "streamcourse": 92.25
+  },
+  {
+   "name": "Потолок и ворота",
+   "through": 5,
+   "vinebare": 260.875,
+   "streambare": 260.375,
+   "vinecourse": 97.0,
+   "streamcourse": 93.25
+  },
+  {
+   "name": "Разрыв",
+   "through": 6,
+   "vinebare": 132.75,
+   "streambare": 132.5,
+   "vinecourse": 91.75,
+   "streamcourse": 89.375
+  },
+  {
+   "name": "Плитка",
+   "through": 8,
+   "vinebare": 210.75,
+   "streambare": 210.375,
+   "vinecourse": 70.5,
+   "streamcourse": 59.75
+  },
+  {
+   "name": "Толстый блок",
+   "through": 13,
+   "vinebare": 698.25,
+   "streambare": 696.75,
+   "vinecourse": 308.375,
+   "streamcourse": 293.75
+  },
+  {
+   "name": "Тонкая плита",
+   "through": 16,
+   "vinebare": 625.25,
+   "streambare": 612.875,
+   "vinecourse": 155.125,
+   "streamcourse": 155.125
+  },
+  {
+   "name": "Высокие уступы",
+   "through": 21,
+   "vinebare": 933.25,
+   "streambare": 936.875,
+   "vinecourse": 440.625,
+   "streamcourse": 438.75
+  },
+  {
+   "name": "Подход к дороге",
+   "through": 22,
+   "vinebare": 579.25,
+   "streambare": 578.75,
+   "vinecourse": 228.875,
+   "streamcourse": 186.875
+  },
+  {
+   "name": "Подъём",
+   "through": 23,
+   "vinebare": 352.0,
+   "streambare": 350.625,
+   "vinecourse": 244.625,
+   "streamcourse": 224.25
+  },
+  {
+   "name": "Низкий проход",
+   "through": 24,
+   "vinebare": 707.625,
+   "streambare": 705.375,
+   "vinecourse": 229.75,
+   "streamcourse": 229.75
+  },
+  {
+   "name": "Обход стены",
+   "through": 25,
+   "vinebare": 617.5,
+   "streambare": 617.875,
+   "vinecourse": 229.5,
+   "streamcourse": 229.5
+  },
+  {
+   "name": "Склоны, сферы и трубы",
+   "through": 26,
+   "vinebare": 2329.125,
+   "streambare": 2323.875,
+   "vinecourse": 1561.875,
+   "streamcourse": 1556.25
+  }
+ ],
+ "totals": {
+  "vinebare": 7657.0,
+  "streambare": 7636.625,
+  "vinecourse": 3872.75,
+  "streamcourse": 3771.375
+ },
+ "timings": {
+  "gapfield90": {
+   "world": 91.85555777978152,
+   "integrated": 91.85555777977271,
+   "maxLag": 0.7710250339233937,
+   "endLag": 8.810729923425242e-12,
+   "unchangedElapsed": 3,
+   "repeatedAtWorld": [
+    106.71111369505525,
+    106.96666925679892,
+    107.2222248185426
+   ],
+   "handoff": [
+    42.94444548431784,
+    34.67777861747892
+   ],
+   "firstAir": [
+    44.33333440683782,
+    36.05574290319274
+   ],
+   "probeMs": 5.38,
+   "forecastWorld": 33.366667,
+   "approach": 9.569,
+   "diagonal": 0,
+   "readyWorld": 34.511112,
+   "readyElapsed": 26.23,
+   "readyWall": 1.132,
+   "marginWall": 5.65,
+   "marginWorld": 8.433333484317842,
+   "marginElapsed": 8.447778617478921,
+   "beforeAirWorld": 9.822222406837824
+  },
+  "gaprealview": {
+   "world": 144.76115595549345,
+   "integrated": 144.75963968426964,
+   "maxLag": 0.38005795109073226,
+   "endLag": 0.0015162712238065978,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 9769,
+    "mean": 3.8522519694953425,
+    "p95": 5.3203,
+    "maximum": 693.0396,
+    "over100": 14,
+    "over500": 7
+   },
+   "slowFrames": [
+    {
+     "world": 15.872077,
+     "ms": 346.97559,
+     "gripChoices": [],
+     "callbackMs": 362.7846000017598
+    },
+    {
+     "world": 16.235663,
+     "ms": 590.3387,
+     "gripChoices": [],
+     "callbackMs": 609.2197999969358
+    },
+    {
+     "world": 16.635663,
+     "ms": 379.3648,
+     "gripChoices": [],
+     "callbackMs": 399.00210000632796
+    },
+    {
+     "world": 17.035063,
+     "ms": 511.5012,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ],
+     "callbackMs": 529.1851999936625
+    },
+    {
+     "world": 17.435063,
+     "ms": 103.5521,
+     "gripChoices": [],
+     "callbackMs": 121.27870000404073
+    },
+    {
+     "world": 30.010042,
+     "ms": 504.7354,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ],
+     "callbackMs": 518.4630000003381
+    },
+    {
+     "world": 39.823022,
+     "ms": 580.3772,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ],
+     "callbackMs": 593.0202000017744
+    },
+    {
+     "world": 52.072977,
+     "ms": 601.668,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ],
+     "callbackMs": 614.27150000236
+    },
+    {
+     "world": 53.808998,
+     "ms": 441.27,
+     "gripChoices": [
+      [
+       3660.0,
+       1
+      ]
+     ],
+     "callbackMs": 453.77239999652375
+    },
+    {
+     "world": 55.225399,
+     "ms": 201.4008,
+     "gripChoices": [
+      [
+       3660.0,
+       1
+      ]
+     ],
+     "callbackMs": 213.68939999956638
+    },
+    {
+     "world": 91.718507,
+     "ms": 693.0396,
+     "gripChoices": [
+      [
+       3660.0,
+       4
+      ]
+     ],
+     "callbackMs": 702.0506999979261
+    },
+    {
+     "world": 103.922088,
+     "ms": 271.8996,
+     "gripChoices": [
+      [
+       3720.0,
+       2
+      ]
+     ],
+     "callbackMs": 284.59229999862146
+    },
+    {
+     "world": 113.543913,
+     "ms": 587.9505,
+     "gripChoices": [
+      [
+       3780.0,
+       4
+      ]
+     ],
+     "callbackMs": 596.9387000004645
+    },
+    {
+     "world": 113.943913,
+     "ms": 108.8171,
+     "gripChoices": [],
+     "callbackMs": 126.98850000015227
+    }
+   ],
+   "peakWorld": 91.718507,
+   "surfaceWorld": [
+    15.872077,
+    159.149896
+   ],
+   "callbackMs": {
+    "count": 9886,
+    "mean": 14.785295245802091,
+    "p95": 18.040800001472235,
+    "maximum": 702.0506999979261,
+    "over100": 16,
+    "over500": 7
+   },
+   "callbackPeakWorld": 91.718507,
+   "callbackAtSurfacePeakMs": 702.0506999979261,
+   "wall": 146.16742879999947,
+   "handoff": [
+    65.14417915418744,
+    56.4381007101429
+   ],
+   "unloaded": [
+    66.50595365464687,
+    57.80610071014243
+   ],
+   "firstAir": [
+    66.5201963558793,
+    57.81606499585671
+   ],
+   "useWorld": 65.144179,
+   "useMs": 5.4866,
+   "approachMs": {
+    "count": 3035,
+    "mean": 5.361679535420099,
+    "p95": 6.0923,
+    "maximum": 601.668,
+    "over100": 10,
+    "over500": 5
+   },
+   "callbackAtUseMs": 14.816000002610963,
+   "probeMs": 4.46,
+   "forecastWorld": 52.472977,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 55.225399,
+   "readyElapsed": 46.498,
+   "readyWall": 2.914,
+   "marginWall": 9.728,
+   "marginWorld": 9.918780154187438,
+   "marginElapsed": 9.9401007101429,
+   "beforeAirWorld": 11.294797355879304,
+   "workers": [
+    [
+     2665,
+     63.438
+    ],
+    [
+     2665,
+     64.601
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 114,
+    "mean": 14.387102631578948,
+    "p95": 27.4836,
+    "maximum": 441.27,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "vinefield3": {
+   "world": 131.00000390410423,
+   "integrated": 131.0000039041072,
+   "maxLag": 4.748803006496075,
+   "endLag": -2.9558577807620168e-12,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 391,
+    "mean": 12.996740664961637,
+    "p95": 86.482,
+    "maximum": 497.0398,
+    "over100": 10,
+    "over500": 0
+   },
+   "slowFrames": [
+    {
+     "world": 19.000001,
+     "ms": 193.9016,
+     "gripChoices": []
+    },
+    {
+     "world": 19.333334,
+     "ms": 199.2384,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 27.666667,
+     "ms": 210.1872,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 32.333334,
+     "ms": 301.8012,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 37.333334,
+     "ms": 421.8409,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 42.333335,
+     "ms": 116.8201,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 44.333335,
+     "ms": 119.5762,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 108.333337,
+     "ms": 480.3351,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 118.000004,
+     "ms": 113.9618,
+     "gripChoices": [
+      [
+       4320.0,
+       3
+      ]
+     ]
+    },
+    {
+     "world": 122.66667,
+     "ms": 497.0398,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    }
+   ],
+   "peakWorld": 122.66667,
+   "surfaceWorld": [
+    19.000001,
+    149.000004
+   ],
+   "handoff": [
+    45.66666802763939,
+    34.33333435654639
+   ],
+   "unloaded": [
+    47.33333474397659,
+    35.70133435654592
+   ],
+   "firstAir": [
+    47.666668087244034,
+    36.32908435654572
+   ],
+   "useWorld": 45.666668,
+   "useMs": 6.1598,
+   "approachMs": {
+    "count": 80,
+    "mean": 35.033173749999996,
+    "p95": 193.9016,
+    "maximum": 421.8409,
+    "over100": 7,
+    "over500": 0
+   },
+   "probeMs": 4.17,
+   "forecastWorld": 37.666668,
+   "approach": 8.203,
+   "diagonal": 0,
+   "readyWorld": 44.333335,
+   "readyElapsed": 32.643,
+   "readyWall": 1.429,
+   "marginWall": 0.063,
+   "marginWorld": 1.3333330276393909,
+   "marginElapsed": 1.690334356546387,
+   "beforeAirWorld": 3.3333330872440357,
+   "workers": [
+    [
+     6275,
+     133.0
+    ],
+    [
+     6275,
+     131.735
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 21,
+    "mean": 59.334228571428575,
+    "p95": 116.8201,
+    "maximum": 119.5762,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "vinefield90": {
+   "world": 128.37778088636696,
+   "integrated": 128.37778088637035,
+   "maxLag": 0.7710250342097993,
+   "endLag": -3.382183422218077e-12,
+   "unchangedElapsed": 3,
+   "repeatedAtWorld": [
+    142.7333367895335,
+    142.98889235127717,
+    143.24444791302085
+   ],
+   "surfaceMs": {
+    "count": 11509,
+    "mean": 2.306906820748979,
+    "p95": 2.9295,
+    "maximum": 516.3551,
+    "over100": 9,
+    "over500": 1
+   },
+   "slowFrames": [
+    {
+     "world": 15.433334,
+     "ms": 101.7548,
+     "gripChoices": []
+    },
+    {
+     "world": 15.455556,
+     "ms": 104.0931,
+     "gripChoices": []
+    },
+    {
+     "world": 23.677778,
+     "ms": 205.3505,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 28.211112,
+     "ms": 316.6571,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 33.255556,
+     "ms": 493.8413,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 36.033334,
+     "ms": 113.972,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 105.544447,
+     "ms": 475.1778,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 115.266669,
+     "ms": 110.8764,
+     "gripChoices": [
+      [
+       4320.0,
+       3
+      ]
+     ]
+    },
+    {
+     "world": 119.800003,
+     "ms": 516.3551,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    }
+   ],
+   "peakWorld": 119.800003,
+   "surfaceWorld": [
+    15.433334,
+    143.300003
+   ],
+   "handoff": [
+    42.955556595698,
+    34.68888972885908
+   ],
+   "unloaded": [
+    44.33333440683782,
+    36.056889728858614
+   ],
+   "firstAir": [
+    44.34444551821798,
+    36.0668540145729
+   ],
+   "useWorld": 42.955557,
+   "useMs": 1.1587,
+   "approachMs": {
+    "count": 2477,
+    "mean": 2.8609895034315707,
+    "p95": 4.1788,
+    "maximum": 493.8413,
+    "over100": 6,
+    "over500": 0
+   },
+   "probeMs": 5.65,
+   "forecastWorld": 33.377779,
+   "approach": 9.569,
+   "diagonal": 0,
+   "readyWorld": 36.033334,
+   "readyElapsed": 27.752,
+   "readyWall": 2.495,
+   "marginWall": 4.733,
+   "marginWorld": 6.9222225956979955,
+   "marginElapsed": 6.936889728859082,
+   "beforeAirWorld": 8.311111518217977,
+   "workers": [
+    [
+     6275,
+     120.024
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 240,
+    "mean": 4.946247916666667,
+    "p95": 5.114,
+    "maximum": 113.972,
+    "over100": 1,
+    "over500": 0
+   }
+  },
+  "vinerealview": {
+   "world": 182.61373786255717,
+   "integrated": 182.61249666533286,
+   "maxLag": 0.3798616357426017,
+   "endLag": 0.0012411972243171476,
+   "unchangedElapsed": 1,
+   "repeatedAtWorld": [
+    65.40145184099674
+   ],
+   "surfaceMs": {
+    "count": 12385,
+    "mean": 3.638469745660073,
+    "p95": 5.1264,
+    "maximum": 648.7014,
+    "over100": 16,
+    "over500": 6
+   },
+   "slowFrames": [
+    {
+     "world": 15.871629,
+     "ms": 190.7826,
+     "gripChoices": [],
+     "callbackMs": null
+    },
+    {
+     "world": 16.074153,
+     "ms": 444.7376,
+     "gripChoices": [],
+     "callbackMs": 462.605300002906
+    },
+    {
+     "world": 16.474153,
+     "ms": 423.4795,
+     "gripChoices": [],
+     "callbackMs": 443.16450000042096
+    },
+    {
+     "world": 16.874153,
+     "ms": 648.7014,
+     "gripChoices": [],
+     "callbackMs": 668.3383999989019
+    },
+    {
+     "world": 17.274153,
+     "ms": 112.4387,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ],
+     "callbackMs": 129.62519999564392
+    },
+    {
+     "world": 17.403845,
+     "ms": 102.5914,
+     "gripChoices": [],
+     "callbackMs": 120.3425000057905
+    },
+    {
+     "world": 30.248936,
+     "ms": 502.553,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ],
+     "callbackMs": 513.2087000019965
+    },
+    {
+     "world": 40.078662,
+     "ms": 578.2779,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ],
+     "callbackMs": 590.5446999968262
+    },
+    {
+     "world": 52.329031,
+     "ms": 593.3039,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ],
+     "callbackMs": 606.295700003102
+    },
+    {
+     "world": 55.780821,
+     "ms": 420.4101,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ],
+     "callbackMs": 432.8949999980978
+    },
+    {
+     "world": 57.556091,
+     "ms": 195.5999,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ],
+     "callbackMs": 208.7316999968607
+    },
+    {
+     "world": 127.949054,
+     "ms": 588.7243,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ],
+     "callbackMs": 597.6319999972475
+    },
+    {
+     "world": 128.349054,
+     "ms": 101.9486,
+     "gripChoices": [],
+     "callbackMs": 120.10710000322433
+    },
+    {
+     "world": 142.300607,
+     "ms": 273.4024,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ],
+     "callbackMs": 287.7154000016162
+    },
+    {
+     "world": 151.502506,
+     "ms": 574.9357,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ],
+     "callbackMs": 588.0618000010145
+    },
+    {
+     "world": 151.902506,
+     "ms": 107.897,
+     "gripChoices": [],
+     "callbackMs": 126.85839999903692
+    }
+   ],
+   "peakWorld": 16.874153,
+   "surfaceWorld": [
+    15.871629,
+    197.027183
+   ],
+   "callbackMs": {
+    "count": 12508,
+    "mean": 14.687638959066204,
+    "p95": 17.833799996878952,
+    "maximum": 668.3383999989019,
+    "over100": 19,
+    "over500": 6
+   },
+   "callbackPeakWorld": 16.874153,
+   "callbackAtSurfacePeakMs": 668.3383999989019,
+   "wall": 183.71298810000008,
+   "handoff": [
+    65.40145184099674,
+    56.67136373207453
+   ],
+   "unloaded": [
+    66.74405303969979,
+    58.039363732074065
+   ],
+   "firstAir": [
+    66.75565084069967,
+    58.04932801778835
+   ],
+   "useWorld": 65.401452,
+   "useMs": 5.1932,
+   "approachMs": {
+    "count": 3049,
+    "mean": 5.388257625450968,
+    "p95": 6.2795,
+    "maximum": 648.7014,
+    "over100": 11,
+    "over500": 4
+   },
+   "callbackAtUseMs": 17.571999997016974,
+   "probeMs": 4.35,
+   "forecastWorld": 52.729031,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 57.556091,
+   "readyElapsed": 48.829,
+   "readyWall": 4.963,
+   "marginWall": 7.659,
+   "marginWorld": 7.84536084099674,
+   "marginElapsed": 7.842363732074531,
+   "beforeAirWorld": 9.19955984069967,
+   "workers": [
+    [
+     6275,
+     169.462
+    ],
+    [
+     6275,
+     177.947
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 206,
+    "mean": 12.48769708737864,
+    "p95": 29.9427,
+    "maximum": 420.4101,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "vineview": {
+   "world": 183.4166721329093,
+   "integrated": 183.41293939690533,
+   "maxLag": 0.126964857359269,
+   "endLag": 0.0037327360039682844,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 2183,
+    "mean": 6.9275744388456255,
+    "p95": 11.0603,
+    "maximum": 632.6339,
+    "over100": 14,
+    "over500": 7
+   },
+   "slowFrames": [
+    {
+     "world": 16.166667,
+     "ms": 375.3513,
+     "gripChoices": []
+    },
+    {
+     "world": 16.25,
+     "ms": 623.0227,
+     "gripChoices": []
+    },
+    {
+     "world": 16.333334,
+     "ms": 414.7901,
+     "gripChoices": []
+    },
+    {
+     "world": 16.416667,
+     "ms": 513.4603,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.500001,
+     "ms": 503.7541,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 39.333335,
+     "ms": 578.2601,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.166668,
+     "ms": 632.6339,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.250002,
+     "ms": 132.5417,
+     "gripChoices": []
+    },
+    {
+     "world": 56.666668,
+     "ms": 198.3226,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 64.833335,
+     "ms": 277.0705,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 128.833337,
+     "ms": 599.4105,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 143.333338,
+     "ms": 304.1384,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 152.333338,
+     "ms": 579.7318,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 152.416671,
+     "ms": 118.8935,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 51.166668,
+   "surfaceWorld": [
+    16.166667,
+    198.000006
+   ],
+   "handoff": [
+    66.33333531022072,
+    57.34750564892442
+   ],
+   "unloaded": [
+    67.66666868329048,
+    58.71550564892395
+   ],
+   "firstAir": [
+    67.75000201910734,
+    58.805184220352494
+   ],
+   "useWorld": 66.333335,
+   "useMs": 7.6906,
+   "approachMs": {
+    "count": 602,
+    "mean": 12.965841196013288,
+    "p95": 13.536,
+    "maximum": 632.6339,
+    "over100": 10,
+    "over500": 5
+   },
+   "probeMs": 5.54,
+   "forecastWorld": 51.250002,
+   "approach": 15.157,
+   "diagonal": 0,
+   "readyWorld": 64.833335,
+   "readyElapsed": 55.83,
+   "readyWall": 4.964,
+   "marginWall": 0.361,
+   "marginWorld": 1.5000003102207131,
+   "marginElapsed": 1.5175056489244199,
+   "beforeAirWorld": 2.9166670191073365,
+   "workers": [
+    [
+     6275,
+     208.985
+    ],
+    [
+     6275,
+     210.869
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 164,
+    "mean": 14.133698780487803,
+    "p95": 15.4077,
+    "maximum": 277.0705,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "vineSolo": {
+   "world": 183.4166721329093,
+   "integrated": 183.41293939690533,
+   "maxLag": 0.126964857359269,
+   "endLag": 0.0037327360039682844,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 2183,
+    "mean": 6.046673110398534,
+    "p95": 9.8066,
+    "maximum": 619.9409,
+    "over100": 14,
+    "over500": 6
+   },
+   "slowFrames": [
+    {
+     "world": 16.083334,
+     "ms": 339.6782,
+     "gripChoices": []
+    },
+    {
+     "world": 16.166667,
+     "ms": 573.1808,
+     "gripChoices": []
+    },
+    {
+     "world": 16.25,
+     "ms": 373.2832,
+     "gripChoices": []
+    },
+    {
+     "world": 16.333334,
+     "ms": 500.1108,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.416668,
+     "ms": 497.6988,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 39.250001,
+     "ms": 550.7511,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.083335,
+     "ms": 619.9409,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.166668,
+     "ms": 129.081,
+     "gripChoices": []
+    },
+    {
+     "world": 56.583335,
+     "ms": 193.2769,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 64.750002,
+     "ms": 281.2739,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 128.750004,
+     "ms": 582.895,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 143.250004,
+     "ms": 269.1693,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 152.250005,
+     "ms": 588.5808,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 152.333338,
+     "ms": 110.7855,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 51.083335,
+   "surfaceWorld": [
+    16.083334,
+    197.916673
+   ],
+   "handoff": [
+    66.25000197440386,
+    57.34750564892442
+   ],
+   "unloaded": [
+    67.58333534747362,
+    58.71550564892395
+   ],
+   "firstAir": [
+    67.66666868329048,
+    58.805184220352494
+   ],
+   "useWorld": 66.250002,
+   "useMs": 6.408,
+   "approachMs": {
+    "count": 602,
+    "mean": 11.807771262458472,
+    "p95": 12.2162,
+    "maximum": 619.9409,
+    "over100": 10,
+    "over500": 4
+   },
+   "probeMs": 5.48,
+   "forecastWorld": 51.166668,
+   "approach": 15.157,
+   "diagonal": 0,
+   "readyWorld": 64.750002,
+   "readyElapsed": 55.83,
+   "readyWall": 3.947,
+   "marginWall": 0.266,
+   "marginWorld": 1.4999999744038632,
+   "marginElapsed": 1.5175056489244199,
+   "beforeAirWorld": 2.9166666832904866,
+   "workers": [
+    [
+     6275,
+     137.188
+    ],
+    [
+     6275,
+     138.504
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 164,
+    "mean": 13.072912195121953,
+    "p95": 14.7132,
+    "maximum": 281.2739,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "vine": {
+   "world": 183.4166721329093,
+   "integrated": 183.41293939690533,
+   "maxLag": 0.126964857359269,
+   "endLag": 0.0037327360039682844,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 2183,
+    "mean": 6.954847457627119,
+    "p95": 11.1704,
+    "maximum": 700.3569,
+    "over100": 14,
+    "over500": 7
+   },
+   "slowFrames": [
+    {
+     "world": 16.166667,
+     "ms": 392.967,
+     "gripChoices": []
+    },
+    {
+     "world": 16.25,
+     "ms": 658.8154,
+     "gripChoices": []
+    },
+    {
+     "world": 16.333334,
+     "ms": 439.4239,
+     "gripChoices": []
+    },
+    {
+     "world": 16.416667,
+     "ms": 698.3262,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.500001,
+     "ms": 584.0558,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 39.333335,
+     "ms": 622.0844,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.166668,
+     "ms": 700.3569,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.250002,
+     "ms": 141.0711,
+     "gripChoices": []
+    },
+    {
+     "world": 56.750002,
+     "ms": 216.7438,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 64.833335,
+     "ms": 326.839,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 128.833337,
+     "ms": 677.4691,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 143.333338,
+     "ms": 305.0083,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 152.333338,
+     "ms": 672.8343,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 152.416671,
+     "ms": 121.3439,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 51.166668,
+   "surfaceWorld": [
+    16.166667,
+    198.000006
+   ],
+   "handoff": [
+    66.33333531022072,
+    57.34750564892442
+   ],
+   "unloaded": [
+    67.66666868329048,
+    58.71550564892395
+   ],
+   "firstAir": [
+    67.75000201910734,
+    58.805184220352494
+   ],
+   "useWorld": 66.333335,
+   "useMs": 7.0937,
+   "approachMs": {
+    "count": 602,
+    "mean": 13.63225049833887,
+    "p95": 13.797,
+    "maximum": 700.3569,
+    "over100": 10,
+    "over500": 5
+   },
+   "probeMs": 6.18,
+   "forecastWorld": 51.250002,
+   "approach": 15.157,
+   "diagonal": 0,
+   "readyWorld": 64.833335,
+   "readyElapsed": 55.83,
+   "readyWall": 4.399,
+   "marginWall": 0.289,
+   "marginWorld": 1.5000003102207131,
+   "marginElapsed": 1.5175056489244199,
+   "beforeAirWorld": 2.9166670191073365,
+   "workers": [
+    [
+     6275,
+     152.482
+    ],
+    [
+     6275,
+     156.291
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 164,
+    "mean": 14.590784146341463,
+    "p95": 15.7049,
+    "maximum": 326.839,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "gapfield3": {
+   "world": 93.00000277161598,
+   "integrated": 93.00000277160737,
+   "maxLag": 5.005163027404151,
+   "endLag": 8.611777957412414e-12,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    47.00000140070915,
+    34.33333435654639
+   ],
+   "firstAir": [
+    49.0000014603138,
+    36.32908435654572
+   ],
+   "probeMs": 4.72,
+   "forecastWorld": 39.000001,
+   "approach": 8.203,
+   "diagonal": 0,
+   "readyWorld": 42.333335,
+   "readyElapsed": 29.085,
+   "readyWall": 0.868,
+   "marginWall": 0.273,
+   "marginWorld": 4.666666400709154,
+   "marginElapsed": 5.248334356546387,
+   "beforeAirWorld": 6.666666460313799
+  },
+  "gapfield": {
+   "world": 89.00000265240669,
+   "integrated": 89.0000026523982,
+   "maxLag": 0.5821362192293407,
+   "endLag": 8.498091119690798e-12,
+   "unchangedElapsed": 2,
+   "repeatedAtWorld": [
+    104.75000312179327,
+    105.00000312924385
+   ],
+   "handoff": [
+    42.41666793078184,
+    33.416667662560926
+   ],
+   "firstAir": [
+    43.916667975485325,
+    34.884310519703284
+   ],
+   "probeMs": 6.4,
+   "forecastWorld": 34.250001,
+   "approach": 8.203,
+   "diagonal": 0,
+   "readyWorld": 41.000001,
+   "readyElapsed": 31.882,
+   "readyWall": 1.902,
+   "marginWall": 0.26,
+   "marginWorld": 1.4166669307818438,
+   "marginElapsed": 1.5346676625609241,
+   "beforeAirWorld": 2.9166669754853274
+  },
+  "gaprecover30": {
+   "world": 147.9000077135861,
+   "integrated": 147.90000771359246,
+   "maxLag": 0.04981675105553052,
+   "endLag": -6.366462912410498e-12,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    67.23333683982491,
+    58.74519813453968
+   ],
+   "firstAir": [
+    68.6333369128406,
+    60.15305527739634
+   ],
+   "probeMs": 4.74,
+   "forecastWorld": 54.66667,
+   "approach": 12.61,
+   "diagonal": 0,
+   "readyWorld": 62.800003,
+   "readyElapsed": 54.299,
+   "readyWall": 5.274,
+   "marginWall": 2.069,
+   "marginWorld": 4.433333839824918,
+   "marginElapsed": 4.446198134539678,
+   "beforeAirWorld": 5.833333912840608
+  },
+  "gaprecover": {
+   "world": 149.58333779126406,
+   "integrated": 149.5833377912722,
+   "maxLag": 0.09904546360573363,
+   "endLag": -8.15703060652595e-12,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    70.25000209361315,
+    61.32893282336506
+   ],
+   "firstAir": [
+    71.75000213831663,
+    62.79657568050742
+   ],
+   "probeMs": 6.4,
+   "forecastWorld": 55.250002,
+   "approach": 15.124,
+   "diagonal": 0,
+   "readyWorld": 68.083335,
+   "readyElapsed": 59.072,
+   "readyWall": 3.491,
+   "marginWall": 0.404,
+   "marginWorld": 2.1666670936131425,
+   "marginElapsed": 2.256932823365055,
+   "beforeAirWorld": 3.666667138316626
+  },
+  "gap": {
+   "world": 146.1666710227728,
+   "integrated": 146.1368041518852,
+   "maxLag": 0.11210006209134349,
+   "endLag": 0.029866870887587993,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    66.41666864603758,
+    57.34750564892442
+   ],
+   "firstAir": [
+    67.8333353549242,
+    58.805184220352494
+   ],
+   "probeMs": 5.92,
+   "forecastWorld": 51.333335,
+   "approach": 15.157,
+   "diagonal": 0,
+   "readyWorld": 64.000002,
+   "readyElapsed": 54.905,
+   "readyWall": 3.676,
+   "marginWall": 0.478,
+   "marginWorld": 2.4166666460375836,
+   "marginElapsed": 2.442505648924417,
+   "beforeAirWorld": 3.833333354924207
+  },
+  "gap3": {
+   "world": 144.00000429153442,
+   "integrated": 143.80634670812844,
+   "maxLag": 0.489691558479322,
+   "endLag": 0.1936575834059795,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    68.00000202655792,
+    56.34535480534303
+   ],
+   "firstAir": [
+    69.66666874289513,
+    58.33114051962808
+   ],
+   "probeMs": 4.26,
+   "forecastWorld": 55.000002,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 62.333335,
+   "readyElapsed": 50.5,
+   "readyWall": 1.371,
+   "marginWall": 0.258,
+   "marginWorld": 5.666667026557924,
+   "marginElapsed": 5.845354805343028,
+   "beforeAirWorld": 7.333333742895128
+  },
+  "gap90": {
+   "world": 144.43333683069795,
+   "integrated": 144.43271086731923,
+   "maxLag": 0.018446594803705807,
+   "endLag": 0.0006259633787237817,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "handoff": [
+    63.71111265383661,
+    55.445046543051156
+   ],
+   "firstAir": [
+    65.08889046497643,
+    56.82301082876497
+   ],
+   "probeMs": 4.32,
+   "forecastWorld": 50.655557,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 53.133335,
+   "readyElapsed": 44.866,
+   "readyWall": 3.619,
+   "marginWall": 10.304,
+   "marginWorld": 10.577777653836606,
+   "marginElapsed": 10.579046543051156,
+   "beforeAirWorld": 11.955555464976428
+  },
+  "vine3": {
+   "world": 182.33333876729012,
+   "integrated": 180.97729172183713,
+   "maxLag": 1.356047045452982,
+   "endLag": 1.356047045452982,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 539,
+    "mean": 18.67351500927644,
+    "p95": 87.0454,
+    "maximum": 788.8436,
+    "over100": 16,
+    "over500": 8
+   },
+   "slowFrames": [
+    {
+     "world": 18.666667,
+     "ms": 363.8426,
+     "gripChoices": []
+    },
+    {
+     "world": 19.000001,
+     "ms": 621.5075,
+     "gripChoices": []
+    },
+    {
+     "world": 19.333334,
+     "ms": 408.7913,
+     "gripChoices": []
+    },
+    {
+     "world": 19.666667,
+     "ms": 558.8668,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 20.000001,
+     "ms": 115.7724,
+     "gripChoices": []
+    },
+    {
+     "world": 32.666668,
+     "ms": 610.8533,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 42.666668,
+     "ms": 589.3244,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 54.333335,
+     "ms": 634.3845,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 54.666668,
+     "ms": 113.6342,
+     "gripChoices": []
+    },
+    {
+     "world": 59.666668,
+     "ms": 522.2427,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 62.000002,
+     "ms": 215.1116,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 130.000004,
+     "ms": 746.3551,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 130.333337,
+     "ms": 128.0471,
+     "gripChoices": []
+    },
+    {
+     "world": 144.666671,
+     "ms": 403.01679,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 153.666671,
+     "ms": 788.8436,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 154.000005,
+     "ms": 106.5864,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 153.666671,
+   "surfaceWorld": [
+    18.666667,
+    198.000006
+   ],
+   "handoff": [
+    67.66666868329048,
+    56.34535480534303
+   ],
+   "unloaded": [
+    69.00000205636024,
+    57.71335480534256
+   ],
+   "firstAir": [
+    69.33333539962769,
+    58.33114051962808
+   ],
+   "useWorld": 67.666669,
+   "useMs": 7.2943,
+   "approachMs": {
+    "count": 147,
+    "mean": 42.88970612244898,
+    "p95": 363.8426,
+    "maximum": 634.3845,
+    "over100": 11,
+    "over500": 6
+   },
+   "probeMs": 4.32,
+   "forecastWorld": 54.666668,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 62.000002,
+   "readyElapsed": 50.5,
+   "readyWall": 2.234,
+   "marginWall": 0.278,
+   "marginWorld": 5.6666666832904795,
+   "marginElapsed": 5.845354805343028,
+   "beforeAirWorld": 7.3333333996276835,
+   "workers": [
+    [
+     6275,
+     137.401
+    ],
+    [
+     6275,
+     136.126
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 23,
+    "mean": 86.35861304347826,
+    "p95": 215.1116,
+    "maximum": 522.2427,
+    "over100": 3,
+    "over500": 1
+   }
+  },
+  "vine90": {
+   "world": 178.3222265401855,
+   "integrated": 178.32000337088596,
+   "maxLag": 0.016432362476905382,
+   "endLag": 0.0022231692995546837,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 15919,
+    "mean": 3.378665751617564,
+    "p95": 5.4756,
+    "maximum": 1103.868,
+    "over100": 17,
+    "over500": 5
+   },
+   "slowFrames": [
+    {
+     "world": 15.422223,
+     "ms": 197.9162,
+     "gripChoices": []
+    },
+    {
+     "world": 15.433334,
+     "ms": 164.7599,
+     "gripChoices": []
+    },
+    {
+     "world": 15.444445,
+     "ms": 307.6966,
+     "gripChoices": []
+    },
+    {
+     "world": 15.455556,
+     "ms": 305.1723,
+     "gripChoices": []
+    },
+    {
+     "world": 15.466667,
+     "ms": 144.1155,
+     "gripChoices": []
+    },
+    {
+     "world": 15.477778,
+     "ms": 257.4235,
+     "gripChoices": []
+    },
+    {
+     "world": 15.488889,
+     "ms": 419.1313,
+     "gripChoices": []
+    },
+    {
+     "world": 15.5,
+     "ms": 119.7104,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 28.566667,
+     "ms": 617.4152,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 38.400001,
+     "ms": 666.0258,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 50.644446,
+     "ms": 658.874,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 50.655557,
+     "ms": 113.0076,
+     "gripChoices": []
+    },
+    {
+     "world": 53.544446,
+     "ms": 290.5212,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 56.333335,
+     "ms": 223.8796,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 126.288892,
+     "ms": 1103.868,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 138.611114,
+     "ms": 334.5269,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 147.811115,
+     "ms": 640.4412,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    }
+   ],
+   "peakWorld": 126.288892,
+   "surfaceWorld": [
+    15.422223,
+    192.288894
+   ],
+   "handoff": [
+    63.71111265383661,
+    55.445046543051156
+   ],
+   "unloaded": [
+    65.07777935359627,
+    56.81304654305069
+   ],
+   "firstAir": [
+    65.08889046497643,
+    56.82301082876497
+   ],
+   "useWorld": 63.711113,
+   "useMs": 6.8831,
+   "approachMs": {
+    "count": 4346,
+    "mean": 4.759964450069028,
+    "p95": 6.8219,
+    "maximum": 666.0258,
+    "over100": 14,
+    "over500": 3
+   },
+   "probeMs": 4.91,
+   "forecastWorld": 50.655557,
+   "approach": 13.071,
+   "diagonal": 0,
+   "readyWorld": 56.333335,
+   "readyElapsed": 48.061,
+   "readyWall": 7.236,
+   "marginWall": 7.063,
+   "marginWorld": 7.37777765383661,
+   "marginElapsed": 7.384046543051156,
+   "beforeAirWorld": 8.755555464976432,
+   "workers": [
+    [
+     6275,
+     143.262
+    ],
+    [
+     6275,
+     144.225
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 512,
+    "mean": 7.572915234375,
+    "p95": 8.459,
+    "maximum": 290.5212,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "vinefield": {
+   "world": 127.16667045652866,
+   "integrated": 127.16667045653097,
+   "maxLag": 0.5821362156520422,
+   "endLag": -2.3021584638627246e-12,
+   "unchangedElapsed": 2,
+   "repeatedAtWorld": [
+    142.66667091846466,
+    142.91667092591524
+   ],
+   "surfaceMs": {
+    "count": 1520,
+    "mean": 5.706078289473684,
+    "p95": 12.0873,
+    "maximum": 595.6333,
+    "over100": 10,
+    "over500": 2
+   },
+   "slowFrames": [
+    {
+     "world": 16.5,
+     "ms": 215.745,
+     "gripChoices": []
+    },
+    {
+     "world": 16.583334,
+     "ms": 220.509,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 24.833334,
+     "ms": 235.3304,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.333334,
+     "ms": 379.8663,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 34.333334,
+     "ms": 483.2077,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 37.416668,
+     "ms": 140.6711,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 41.416668,
+     "ms": 130.8166,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 105.250003,
+     "ms": 559.4117,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 115.000003,
+     "ms": 124.6496,
+     "gripChoices": [
+      [
+       4320.0,
+       3
+      ]
+     ]
+    },
+    {
+     "world": 119.500004,
+     "ms": 595.6333,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    }
+   ],
+   "peakWorld": 119.500004,
+   "surfaceWorld": [
+    16.5,
+    143.083338
+   ],
+   "handoff": [
+    42.66666793823242,
+    33.416667662560926
+   ],
+   "unloaded": [
+    44.083334647119045,
+    34.78466766256046
+   ],
+   "firstAir": [
+    44.166667982935905,
+    34.884310519703284
+   ],
+   "useWorld": 42.666668,
+   "useMs": 10.634,
+   "approachMs": {
+    "count": 314,
+    "mean": 12.069171974522293,
+    "p95": 27.1646,
+    "maximum": 483.2077,
+    "over100": 7,
+    "over500": 0
+   },
+   "probeMs": 5.82,
+   "forecastWorld": 34.500001,
+   "approach": 8.203,
+   "diagonal": 0,
+   "readyWorld": 41.416668,
+   "readyElapsed": 32.064,
+   "readyWall": 2.575,
+   "marginWall": 0.275,
+   "marginWorld": 1.2499999382324205,
+   "marginElapsed": 1.3526676625609255,
+   "beforeAirWorld": 2.749999982935904,
+   "workers": [
+    [
+     6275,
+     148.561
+    ],
+    [
+     6275,
+     153.165
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 84,
+    "mean": 18.803619047619048,
+    "p95": 36.4074,
+    "maximum": 140.6711,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "vine_1d3284b5": {
+   "world": 183.16667212545872,
+   "integrated": 183.16293938953552,
+   "maxLag": 0.12696485729884444,
+   "endLag": 0.0037327359231937862,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 2180,
+    "mean": 7.529150091743119,
+    "p95": 5.1407,
+    "maximum": 3690.9054,
+    "over100": 10,
+    "over500": 7
+   },
+   "slowFrames": [
+    {
+     "world": 16.166667,
+     "ms": 1921.339,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.250001,
+     "ms": 556.4311,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 39.083334,
+     "ms": 606.0705,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 50.916668,
+     "ms": 682.4297,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.000002,
+     "ms": 131.6288,
+     "gripChoices": []
+    },
+    {
+     "world": 66.083335,
+     "ms": 3690.9054,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ],
+      [
+       4260.0,
+       4
+      ],
+      [
+       3240.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 128.583337,
+     "ms": 642.8458,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 143.083338,
+     "ms": 296.4321,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 152.083338,
+     "ms": 622.5754,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 152.166671,
+     "ms": 115.5797,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 66.083335,
+   "surfaceWorld": [
+    16.166667,
+    197.750006
+   ],
+   "handoff": [
+    66.08333530277014,
+    57.09750564147383
+   ],
+   "unloaded": [
+    67.4166686758399,
+    58.465505641473364
+   ],
+   "firstAir": [
+    67.50000201165676,
+    58.55518421290191
+   ],
+   "useWorld": 66.083335,
+   "useMs": 3690.9054,
+   "approachMs": {
+    "count": 599,
+    "mean": 10.37275141903172,
+    "p95": 5.5509,
+    "maximum": 1921.339,
+    "over100": 5,
+    "over500": 4
+   },
+   "synchronousMs": [
+    2862.539,
+    619.595,
+    205.773
+   ],
+   "branchesMs": [
+    {
+     "geometry": 143.614,
+     "sweep": 389.597,
+     "dynamics": 91.925,
+     "score": 91.279,
+     "landing": 658.403
+    },
+    {
+     "geometry": 139.463,
+     "sweep": 381.675,
+     "dynamics": 89.507,
+     "score": 87.674,
+     "landing": 786.038
+    }
+   ],
+   "host": "stride59_streamB",
+   "tag": "vine_1d3284b5",
+   "dll": "ace39ce658b5e4088ed209d44989cf4c0e9c4b9a8d55f222bd4de761f5901f9b",
+   "report": "2ec4c9a18c0b19714eddc1ec30f4440bc81372327e558e2956c06eefb86f9d24",
+   "trace": "450da5210f7ab9a32fdf773a9e4f6f7b087c9d767d6aca88a6015b38f7fd00d9"
+  },
+  "vine_254822d6": {
+   "world": 183.16667212545872,
+   "integrated": 183.16293938945458,
+   "maxLag": 0.12696485735943952,
+   "endLag": 0.0037327360041388147,
+   "unchangedElapsed": 0,
+   "repeatedAtWorld": [],
+   "surfaceMs": {
+    "count": 2180,
+    "mean": 6.419548944954129,
+    "p95": 8.0498,
+    "maximum": 1799.0657,
+    "over100": 14,
+    "over500": 6
+   },
+   "slowFrames": [
+    {
+     "world": 16.166667,
+     "ms": 1799.0657,
+     "gripChoices": [
+      [
+       3000.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 29.250001,
+     "ms": 504.6927,
+     "gripChoices": [
+      [
+       3060.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 39.083334,
+     "ms": 556.211,
+     "gripChoices": [
+      [
+       3120.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 50.916668,
+     "ms": 685.6147,
+     "gripChoices": [
+      [
+       3180.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 51.000002,
+     "ms": 133.6229,
+     "gripChoices": []
+    },
+    {
+     "world": 54.750002,
+     "ms": 193.0112,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 57.750002,
+     "ms": 280.8369,
+     "gripChoices": [
+      [
+       4260.0,
+       1
+      ]
+     ]
+    },
+    {
+     "world": 57.916668,
+     "ms": 109.6066,
+     "gripChoices": []
+    },
+    {
+     "world": 58.000002,
+     "ms": 200.5957,
+     "gripChoices": []
+    },
+    {
+     "world": 58.166668,
+     "ms": 216.0759,
+     "gripChoices": [
+      [
+       3240.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 128.583337,
+     "ms": 603.8052,
+     "gripChoices": [
+      [
+       4260.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 143.083338,
+     "ms": 271.902,
+     "gripChoices": [
+      [
+       4320.0,
+       2
+      ]
+     ]
+    },
+    {
+     "world": 152.083338,
+     "ms": 594.9464,
+     "gripChoices": [
+      [
+       4380.0,
+       4
+      ]
+     ]
+    },
+    {
+     "world": 152.166671,
+     "ms": 113.4911,
+     "gripChoices": []
+    }
+   ],
+   "peakWorld": 16.166667,
+   "surfaceWorld": [
+    16.166667,
+    197.750006
+   ],
+   "handoff": [
+    66.08333530277014,
+    57.09750564147383
+   ],
+   "unloaded": [
+    67.4166686758399,
+    58.465505641473364
+   ],
+   "firstAir": [
+    67.50000201165676,
+    58.55518421290191
+   ],
+   "useWorld": 66.083335,
+   "useMs": 6.2237,
+   "approachMs": {
+    "count": 599,
+    "mean": 13.051926210350585,
+    "p95": 17.2849,
+    "maximum": 1799.0657,
+    "over100": 10,
+    "over500": 4
+   },
+   "probeMs": 5.9,
+   "forecastWorld": 51.000002,
+   "approach": 15.157,
+   "diagonal": 0,
+   "readyWorld": 58.166668,
+   "readyElapsed": 49.098,
+   "readyWall": 3.332,
+   "marginWall": 1.44,
+   "marginWorld": 7.916667302770136,
+   "marginElapsed": 7.9995056414738315,
+   "beforeAirWorld": 9.33333401165676,
+   "workers": [
+    [
+     6275,
+     111.266
+    ],
+    [
+     6275,
+     123.641
+    ]
+   ],
+   "duringForecastMs": {
+    "count": 87,
+    "mean": 28.169251724137933,
+    "p95": 133.6229,
+    "maximum": 280.8369,
+    "over100": 6,
+    "over500": 0
+   },
+   "host": "stride59_streamC",
+   "tag": "vine_254822d6",
+   "dll": "749f62639a53f8f3b529ec9997f4eb4efb0feba548016a0d2c63dd845801ae71",
+   "report": "9504238c2d70f944d17b99e912dd5b4b8bd986bc6be1726dc70ca189b9a6b49b",
+   "trace": "e645cbb8b7bc05835d20cd01ff0f61923acf9349f41bde371447ebc2e8c84c67"
+  }
+ },
+ "limits": {
+  "drift": {
+   "06": 1
+  },
+  "freefall": {
+   "06": 1
+  },
+  "jumpceiling": {
+   "07": 1
+  },
+  "jumpwall": {
+   "07": 1
+  },
+  "livepair": {
+   "03": 1
+  },
+  "sustain": {
+   "06": 1
+  },
+  "vinedelay": {
+   "08": 1
+  },
+  "vinefuture": {
+   "03": 1
+  },
+  "vineone": {
+   "03": 1,
+   "06": 1
+  },
+  "vinepair": {
+   "03": 1,
+   "06": 1
+  },
+  "vinewishrelay": {
+   "06": 1
+  },
+  "vinewishup": {
+   "03": 1,
+   "06": 1
+  },
+  "vinewish": {
+   "03": 1,
+   "06": 1
+  },
+  "hangstep": {
+   "03": 2,
+   "06": 1
+  }
+ },
+ "checkpoints": {
+  "bare": {
+   "retries": [],
+   "trace": "b4c29c682a66976d1868843e61c460428aa52094721a1944166b7f85ad576e8c",
+   "transition5": [
+    [
+     331.625,
+     321.25299750365605,
+     [
+      2860.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.1102230246251565e-16,
+      -3.122502256758253e-16,
+      -2.5583106895053986e-15
+     ],
+     [
+      8.23096380325547e-17,
+      -2.724114037792546e-16,
+      -2.1939832235129925e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     4
+    ],
+    [
+     361.0,
+     350.64250233812527,
+     [
+      2892.0,
+      0.0,
+      1.0692019714042544e-07
+     ],
+     [
+      0.0,
+      2.7755575615628914e-17,
+      -6.603741677762652e-16
+     ],
+     [
+      0.0,
+      2.392722035830078e-17,
+      -5.692880756691944e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     4
+    ]
+   ],
+   "transition14": [
+    [
+     1546.625,
+     1536.302815805401,
+     [
+      5320.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.1102230246251565e-16,
+      3.469446951953614e-16,
+      6.130670815917153e-15
+     ],
+     [
+      9.3794703804553e-17,
+      2.9956879888592593e-16,
+      5.292717758719098e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     13
+    ],
+    [
+     1574.75,
+     1564.468554053287,
+     [
+      5336.0,
+      24.0,
+      -1.1118012025690405e-05
+     ],
+     [
+      0.0,
+      -1.3877787807814457e-17,
+      3.3157641295789338e-15
+     ],
+     [
+      0.0,
+      -1.196361017915039e-17,
+      2.858417353085288e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     13
+    ]
+   ]
+  },
+  "course": {
+   "retries": [],
+   "trace": "4290d4de91d42797ba6684943d9e9cddbc03a137e42c4ccc15101cf6e6163480",
+   "before": [
+    454.5,
+    441.8559182283426,
+    [
+     4484.456097320679,
+     -0.3601527155151416,
+     -0.01765694981895649
+    ],
+    [
+     0.0,
+     5.551115123125783e-17,
+     -6.03900610074426e-16
+    ],
+    [
+     -1.5313421029312505e-16,
+     5.742532885992188e-17,
+     -5.033763755441149e-16
+    ],
+    true,
+    1929.77703174298,
+    [],
+    [
+     0,
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "lost": [
+    454.75,
+    442.3191244249287,
+    [
+     4484.456097320679,
+     -0.3601527155151416,
+     -0.01765694981895649
+    ],
+    [
+     -2.7481795191099425e-19,
+     0.0,
+     -6.03900610074426e-16
+    ],
+    [
+     0.08026674835352396,
+     0.0,
+     0.10312042686165901
+    ],
+    true,
+    1704.8597454232477,
+    [
+     0
+    ],
+    [
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "regained": [
+    455.5,
+    445.0672723028095,
+    [
+     4484.456097320679,
+     -0.3601527155151416,
+     -0.01765694981895649
+    ],
+    [
+     3.3533955419999515e-20,
+     9.980863305766488e-23,
+     3.3136743783154124e-16
+    ],
+    [
+     2.890858225862027e-20,
+     8.604192504971114e-23,
+     2.856615843375354e-16
+    ],
+    true,
+    1712.255972492767,
+    [],
+    [
+     0,
+     2,
+     4,
+     6
+    ],
+    "Walk",
+    7
+   ],
+   "replantCm": 24.0
+  }
+ },
+ "stands": {
+  "gapfield90": {
+   "tag": "gapfield_a179cf23",
+   "fps": 90,
+   "standSeconds": 99.64,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 1393,
+    "handedOver": 12,
+    "relayErrorCm": 2.1522770444671864e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.999999902966,
+    "fromReleaseToCatch": 23.83199999999222,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3679999999995331
+    ],
+    "meanSpanCm": [
+     105.51291244119324,
+     139.76751772832836
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781657316,
+    "momentError": 1.1940390791664868e-05
+   },
+   "recovery": {
+    "case": "gapfield",
+    "maxSampledLag": 0.7710250339233937
+   },
+   "selected": [],
+   "gapMargin": 8.433333484317842,
+   "frames": 8268,
+   "swings": 40
+  },
+  "gaprealview": {
+   "tag": "gaprealview_219226c2",
+   "fps": null,
+   "standSeconds": 151.1,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 1123,
+    "handedOver": 12,
+    "relayErrorCm": 2.152279593703068e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.999999902966,
+    "fromReleaseToCatch": 23.832000000004783,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51122527683331,
+     139.76436320673375
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816563984,
+    "momentError": 1.197113435580377e-05
+   },
+   "recovery": {
+    "case": "gaprealview",
+    "maxSampledLag": 0.38005795109073226,
+    "settleSeconds": 0.949999999999136,
+    "postDistance": 0.3010611189517058,
+    "heldSeconds": 0.5124999999995339,
+    "postFrames": 116,
+    "postPeakSpeed": 1.2147111295013584
+   },
+   "selected": [],
+   "gapMargin": 9.918780154187438,
+   "frames": 9888,
+   "swings": 38
+  },
+  "vinefield3": {
+   "tag": "vinefield_2818583e",
+   "fps": 3,
+   "standSeconds": 139.33,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.66666853427887,
+    "integrated": 62.666668534281854,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 95,
+    "settleSeconds": 0.0,
+    "heldSeconds": 0.6666666865348816,
+    "restSamples": 3,
+    "restLoaded": [
+     0,
+     2,
+     4,
+     6
+    ],
+    "restForceError": 5.987214997342755e-17,
+    "restMomentError": 1.3481600922606843e-13,
+    "handedOver": 32,
+    "relayErrorCm": 2.1133486027792683e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.981307120117,
+    "fromReleaseToCatch": 59.832000000002914,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     108.15782717927078,
+     139.6471666400667
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781657323,
+    "momentError": 9.514578948711494e-06
+   },
+   "selected": [],
+   "frames": 394,
+   "swings": 48
+  },
+  "vinefield90": {
+   "tag": "vinefield_ab299ea2",
+   "fps": 90,
+   "standSeconds": 135.67,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.58889040444046,
+    "integrated": 62.588890404443646,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 3383,
+    "settleSeconds": 0.0,
+    "heldSeconds": 0.5000000121071935,
+    "restSamples": 46,
+    "restLoaded": [
+     0,
+     2,
+     4,
+     6
+    ],
+    "restForceError": 8.679241975345479e-16,
+    "restMomentError": 2.0097573414153565e-14,
+    "handedOver": 32,
+    "relayErrorCm": 2.1522805887909873e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.999999902966,
+    "fromReleaseToCatch": 59.832000000003156,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.5129124411931,
+     139.76751772832836
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781657316,
+    "momentError": 1.194043612429141e-05
+   },
+   "selected": [],
+   "frames": 11555,
+   "swings": 50
+  },
+  "vinerealview": {
+   "tag": "vinerealview_1aa769a5",
+   "fps": null,
+   "standSeconds": 188.97,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.563916102051735,
+    "integrated": 62.57430010454271,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 2687,
+    "settleSeconds": 0.9291666666658216,
+    "heldSeconds": 0.5166666666661968,
+    "handedOver": 32,
+    "relayErrorCm": 2.1524115179915563e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.999999902966,
+    "fromReleaseToCatch": 59.83200000001882,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51122527683317,
+     139.7675177283283
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.309879977674,
+    "momentError": 1.1971202681595016e-05
+   },
+   "selected": [],
+   "frames": 12510,
+   "swings": 49
+  },
+  "vineview": {
+   "tag": "vineview_854c8478",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.50000186264515,
+    "integrated": 62.569164591556664,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "vineSolo": {
+   "tag": "vine_9d10644f",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.50000186264515,
+    "integrated": 62.569164591556664,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "vineabort": {
+   "tag": "vineabort_7816c9ec",
+   "fps": 12,
+   "transfers": 13,
+   "swing": {
+    "arcs": 0,
+    "unloaded": 59.75000178068876
+   },
+   "selected": [],
+   "frames": 490,
+   "swings": 9
+  },
+  "vineblock": {
+   "tag": "vineblock_18c0d9ad",
+   "fps": 12,
+   "transfers": 21,
+   "swing": {
+    "arcs": 0,
+    "samples": 0,
+    "walkedTo": 382.28507962338426
+   },
+   "selected": [],
+   "frames": 887,
+   "swings": 16
+  },
+  "vinedelay": {
+   "tag": "vinedelay_e3408b79",
+   "fps": 12,
+   "transfers": 17,
+   "swing": {
+    "arcs": 0,
+    "afterChange": 12.730725223108536,
+    "method": "Walk",
+    "held": [
+     1,
+     3,
+     5
+    ]
+   },
+   "selected": [],
+   "frames": 643,
+   "swings": 12
+  },
+  "vinefuture": {
+   "tag": "vinefuture_c6d3d7dd",
+   "fps": 12,
+   "transfers": 30,
+   "swing": {
+    "arcs": 0,
+    "afterChange": 1.4256187445192268,
+    "method": "Physics",
+    "held": [
+     0,
+     2
+    ]
+   },
+   "selected": [],
+   "frames": 507,
+   "swings": 12
+  },
+  "vineloss": {
+   "tag": "vineloss_0256f81c",
+   "fps": 12,
+   "transfers": 18,
+   "swing": {
+    "arcs": 1,
+    "samples": 7,
+    "freeSeconds": 0.5000437532954862,
+    "systemSpeedZ": -520.0778934221195
+   },
+   "selected": [],
+   "frames": 633,
+   "swings": 12
+  },
+  "vinenew": {
+   "tag": "vinenew_1da451b9",
+   "fps": 12,
+   "transfers": 13,
+   "swing": {
+    "arcs": 0,
+    "afterChange": 4.092285490658384,
+    "method": "Stance",
+    "held": [
+     0,
+     2,
+     1,
+     3,
+     5,
+     7
+    ]
+   },
+   "selected": [
+    "Handoff",
+    "Stance"
+   ],
+   "frames": 539,
+   "swings": 9
+  },
+  "vineone": {
+   "tag": "vineone_60423b53",
+   "fps": 30,
+   "transfers": 16,
+   "swing": {
+    "arcs": 0,
+    "loads": {
+     "5": 2185.551216669072
+    },
+    "refused": true,
+    "turnSeconds": 3.0423924572351595,
+    "exitSeconds": 3.6666668578982353
+   },
+   "selected": [
+    "Levitate",
+    "AnchorTurn",
+    "Levitate"
+   ],
+   "frames": 1032,
+   "swings": 10
+  },
+  "vinepair": {
+   "tag": "vinepair_ff61a135",
+   "fps": 30,
+   "transfers": 16,
+   "swing": {
+    "arcs": 0,
+    "loads": {
+     "1": 1498.7004016724104,
+     "5": 1513.4245372220882
+    },
+    "refused": true,
+    "turnSeconds": 3.0423924572351595,
+    "exitSeconds": 3.4666668474674225
+   },
+   "selected": [
+    "Levitate",
+    "AnchorTurn",
+    "Levitate"
+   ],
+   "frames": 1026,
+   "swings": 10
+  },
+  "vineredirect": {
+   "tag": "vineredirect_fd16f309",
+   "fps": 12,
+   "transfers": 18,
+   "swing": {
+    "arcs": 1,
+    "samples": 27,
+    "firstX": 240.0,
+    "lastCatchX": 293.49635036496375,
+    "relayX": 302.974134210564,
+    "fromReleaseToCatch": 2.2319999999992888,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [],
+    "meanSpanCm": [
+     121.84207054714513,
+     139.75463365291932
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3114.5138423962067,
+    "momentError": 3.096422144149343e-06,
+    "pastTargetXCm": 2.6361115038507705,
+    "minVxAfterCatch": -1.985472990753299,
+    "scheduled": 6.0000000000000275,
+    "redirectSeconds": 6.00366296731076,
+    "target": [
+     302.974134210564,
+     5.0,
+     0.0
+    ]
+   },
+   "selected": [
+    "AimPair"
+   ],
+   "frames": 706,
+   "swings": 12
+  },
+  "vinerelay": {
+   "tag": "vinerelay_ba41d2d0",
+   "fps": 12,
+   "transfers": 18,
+   "swing": {
+    "arcs": 1,
+    "samples": 26,
+    "firstX": 240.0,
+    "lastCatchX": 293.49635036496375,
+    "relayX": 311.0,
+    "fromReleaseToCatch": 2.2319999999992888,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [],
+    "meanSpanCm": [
+     121.84207054714513,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3114.514249829444,
+    "momentError": 9.676423743052295e-06,
+    "pastTargetXCm": 0.0,
+    "minVxAfterCatch": 0.2885423436249839,
+    "scheduled": 2.0000000000000013,
+    "redirectSeconds": 2.0524962286218127,
+    "target": [
+     311.0,
+     12.0,
+     0.0
+    ]
+   },
+   "selected": [
+    "RelayTurn"
+   ],
+   "frames": 677,
+   "swings": 12
+  },
+  "vineshift": {
+   "tag": "vineshift_ab96735b",
+   "fps": 12,
+   "standSeconds": 203.08,
+   "transfers": 76,
+   "swing": {
+    "arcs": 17,
+    "samples": 561,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5208333333328596,
+    "handedOver": 32,
+    "relayErrorCm": 1.8813870173712098e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4771929824565,
+    "relayX": 1259.9999503655545,
+    "fromReleaseToCatch": 74.79000000002662,
+    "swingSeconds": [
+     2.789999999999111,
+     2.7900000000011005
+    ],
+    "relaySeconds": [
+     1.7099999999996598,
+     1.7100000000008748
+    ],
+    "meanSpanCm": [
+     118.59911876505993,
+     151.86226344266203
+    ],
+    "minZ": -19.951060380623858,
+    "peakX": 24.669519184965136,
+    "minCatchSpeed": 7.719298245614035,
+    "maxLoad": 3015.9883911527245,
+    "momentError": 2.2426708653711103e-05
+   },
+   "selected": [],
+   "frames": 2358,
+   "swings": 49
+  },
+  "vineturnoff": {
+   "tag": "vineturnoff_4c9b8bc3",
+   "fps": 12,
+   "transfers": 17,
+   "swing": {
+    "arcs": 0,
+    "afterChange": 19.06159404831676,
+    "method": "Walk",
+    "held": [
+     1,
+     3,
+     7
+    ]
+   },
+   "selected": [],
+   "frames": 496,
+   "swings": 11
+  },
+  "vineturn": {
+   "tag": "vineturn_54bbc052",
+   "fps": 12,
+   "transfers": 18,
+   "swing": {
+    "arcs": 1,
+    "samples": 27,
+    "firstX": 240.0,
+    "lastCatchX": 293.49635036496375,
+    "relayX": 311.0,
+    "fromReleaseToCatch": 2.2319999999992888,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [],
+    "meanSpanCm": [
+     121.84207054714513,
+     139.75572182402107
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3114.511925617262,
+    "momentError": 6.621006486605268e-06,
+    "pastTargetXCm": 0.0,
+    "minVxAfterCatch": 1.3010426069826053e-18,
+    "scheduled": 2.9344999999999786,
+    "redirectSeconds": 3.0036628779037926,
+    "target": [
+     311.0,
+     12.0,
+     0.0
+    ]
+   },
+   "selected": [
+    "AimPair"
+   ],
+   "frames": 670,
+   "swings": 12
+  },
+  "vineup": {
+   "tag": "vineup_acb50a64",
+   "fps": 12,
+   "transfers": 18,
+   "swing": {
+    "arcs": 1,
+    "samples": 27,
+    "firstX": 240.0,
+    "lastCatchX": 293.49635036496375,
+    "relayX": 311.0,
+    "fromReleaseToCatch": 2.2319999999992888,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [],
+    "meanSpanCm": [
+     121.84207054714513,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3114.514249829444,
+    "momentError": 1.0567331275592296e-05,
+    "pastTargetXCm": 0.0,
+    "minVxAfterCatch": -4.336808689942018e-19,
+    "scheduled": 2.4362857142857073,
+    "redirectSeconds": 2.5054485921895093,
+    "target": [
+     311.0,
+     12.0,
+     0.0
+    ]
+   },
+   "selected": [
+    "RelayTurn"
+   ],
+   "frames": 670,
+   "swings": 12
+  },
+  "vineweak": {
+   "tag": "vineweak_fa2af9eb",
+   "fps": 12,
+   "transfers": 23,
+   "swing": {
+    "arcs": 0,
+    "samples": 0,
+    "singleSteps": 5,
+    "peakRoof": 2889.998956837375,
+    "walkedTo": 382.25025916839104
+   },
+   "selected": [],
+   "frames": 1292,
+   "swings": 21
+  },
+  "vinewishrelay": {
+   "tag": "vinewishrelay_6325fe46",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "transfers": 76,
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "vinewishup": {
+   "tag": "vinewishup_15d527c5",
+   "fps": 12,
+   "standSeconds": 190.17,
+   "transfers": 76,
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "vinewish": {
+   "tag": "vinewish_54d06d5e",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "transfers": 76,
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "vine": {
+   "tag": "vine_a3f85ee1",
+   "fps": 12,
+   "standSeconds": 190.0,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.50000186264515,
+    "integrated": 62.569164591556664,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 439,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5291666666661854,
+    "handedOver": 32,
+    "relayErrorCm": 2.1460010983222895e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9997793103685,
+    "fromReleaseToCatch": 59.832000000019306,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279826,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.0089840482974,
+    "momentError": 1.1326254394816717e-05
+   },
+   "selected": [],
+   "frames": 2202,
+   "swings": 50
+  },
+  "bare": {
+   "tag": "bare_3d8f5186",
+   "fps": 8,
+   "transfers": 1519,
+   "swing": {
+    "arcs": 7,
+    "firstX": 3440.0,
+    "lastCatchX": 3853.4963503649637,
+    "minZ": -19.999999893079803,
+    "minCatchSpeed": 9.649122807017545
+   },
+   "selected": [],
+   "frames": 61094,
+   "swings": 1458
+  },
+  "course": {
+   "tag": "course_ce0fec9f",
+   "fps": 8,
+   "transfers": 1477,
+   "swing": {
+    "arcs": 7,
+    "firstX": 3440.0,
+    "lastCatchX": 3853.4963503649637,
+    "minZ": -20.0,
+    "minCatchSpeed": 9.649122807017545
+   },
+   "selected": [],
+   "frames": 30172,
+   "swings": 1432
+  },
+  "gapfield3": {
+   "tag": "gapfield_191c50b6",
+   "fps": 3,
+   "standSeconds": 102.33,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 39,
+    "handedOver": 12,
+    "relayErrorCm": 2.113341429895184e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.9813071201174,
+    "fromReleaseToCatch": 23.83199999999222,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3679999999995331
+    ],
+    "meanSpanCm": [
+     108.15782721884713,
+     139.6471666400667
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781657323,
+    "momentError": 9.514576831294209e-06
+   },
+   "recovery": {
+    "case": "gapfield",
+    "maxSampledLag": 5.005163027404151
+   },
+   "selected": [],
+   "gapMargin": 4.666666400709154,
+   "frames": 280,
+   "swings": 37
+  },
+  "gapfield": {
+   "tag": "gapfield_7acd68f1",
+   "fps": 12,
+   "standSeconds": 97.08,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 180,
+    "handedOver": 12,
+    "relayErrorCm": 2.145572607971802e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.9998797856033,
+    "fromReleaseToCatch": 23.83199999999222,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2319999999992888
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3679999999995331
+    ],
+    "meanSpanCm": [
+     105.52901983747572,
+     139.7377505652392
+    ],
+    "minZ": -19.995217218035577,
+    "peakX": 30.868150132562327,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.1475134005873,
+    "momentError": 1.1240753423181942e-05
+   },
+   "recovery": {
+    "case": "gapfield",
+    "maxSampledLag": 0.5821362192293407
+   },
+   "selected": [],
+   "gapMargin": 1.4166669307818438,
+   "frames": 1069,
+   "swings": 38
+  },
+  "gaprecover30": {
+   "tag": "gaprecover_5c47f167",
+   "fps": 30,
+   "standSeconds": 155.77,
+   "transfers": 52,
+   "swing": {
+    "arcs": 7,
+    "samples": 462,
+    "handedOver": 12,
+    "relayErrorCm": 2.1513604144898477e-06,
+    "firstX": 239.94959269713445,
+    "lastCatchX": 653.4459430620982,
+    "relayX": 659.9495926001005,
+    "fromReleaseToCatch": 23.83200000000644,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51861297955139,
+     139.7640750210932
+    ],
+    "minZ": -19.999999116649633,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816564043,
+    "momentError": 1.1810126579803185e-05
+   },
+   "recovery": {
+    "case": "gaprecover",
+    "maxSampledLag": 0.04981675105553052,
+    "handBack": [
+     31.533334977924824,
+     23.066667869687084,
+     [
+      59.94959269713445,
+      0.0,
+      8.833503670757636e-07
+     ],
+     [
+      -1.1681016430576934e-22,
+      9.586233283965726e-32,
+      1.4524620331500521e-15
+     ],
+     [
+      -1.006984175049736e-22,
+      8.263994210315282e-32,
+      1.2521224423707344e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      5,
+      7
+     ],
+     "Walk",
+     -1
+    ],
+    "recoverySeconds": 2.704518121568743
+   },
+   "selected": [],
+   "gapMargin": 4.433333839824918,
+   "frames": 4438,
+   "swings": 34
+  },
+  "gaprecover": {
+   "tag": "gaprecover_8c9df0c9",
+   "fps": 12,
+   "standSeconds": 157.67,
+   "transfers": 52,
+   "swing": {
+    "arcs": 7,
+    "samples": 181,
+    "handedOver": 12,
+    "relayErrorCm": 2.1474300016686273e-06,
+    "firstX": 239.85240861224202,
+    "lastCatchX": 653.3487589772058,
+    "relayX": 659.8522883978453,
+    "fromReleaseToCatch": 23.83200000000828,
+    "swingSeconds": [
+     2.2319999999999567,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3680000000005066,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51871138279762,
+     139.7150630871418
+    ],
+    "minZ": -19.999999116649633,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.359781656404,
+    "momentError": 1.1333365932841843e-05
+   },
+   "recovery": {
+    "case": "gaprecover",
+    "maxSampledLag": 0.09904546360573363,
+    "handBack": [
+     32.33333429694176,
+     23.416667364537716,
+     [
+      59.852408612242016,
+      0.0,
+      8.833503670757636e-07
+     ],
+     [
+      -7.627890852962021e-23,
+      -2.2625664492499213e-32,
+      4.0245584642661925e-16
+     ],
+     [
+      -6.575767976691397e-23,
+      -1.9504883183188986e-32,
+      3.469446951953614e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      5,
+      7
+     ],
+     "Walk",
+     -1
+    ],
+    "recoverySeconds": 3.0392115822452155
+   },
+   "selected": [],
+   "gapMargin": 2.1666670936131425,
+   "frames": 1796,
+   "swings": 35
+  },
+  "gap": {
+   "tag": "gap_4056526e",
+   "fps": 12,
+   "standSeconds": 154.33,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 181,
+    "handedOver": 12,
+    "relayErrorCm": 2.1455896610824755e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.9997793103689,
+    "fromReleaseToCatch": 23.832000000005436,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.5187506147133,
+     139.7541214120393
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.00898404648,
+    "momentError": 1.1326243154032236e-05
+   },
+   "recovery": {
+    "case": "gap",
+    "maxSampledLag": 0.11210006209134349
+   },
+   "selected": [],
+   "gapMargin": 2.4166666460375836,
+   "frames": 1755,
+   "swings": 40
+  },
+  "gap3": {
+   "tag": "gap_7e9f89c6",
+   "fps": 3,
+   "standSeconds": 153.0,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 40,
+    "handedOver": 12,
+    "relayErrorCm": 2.116996557725207e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.977886053176,
+    "fromReleaseToCatch": 23.832000000004726,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     107.86781869712394,
+     139.6471666400663
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816564097,
+    "momentError": 1.1940333536132982e-05
+   },
+   "recovery": {
+    "case": "gap",
+    "maxSampledLag": 0.489691558479322
+   },
+   "selected": [],
+   "gapMargin": 5.666667026557924,
+   "frames": 433,
+   "swings": 38
+  },
+  "gap90": {
+   "tag": "gap_b8dd4032",
+   "fps": 90,
+   "standSeconds": 152.22,
+   "transfers": 56,
+   "swing": {
+    "arcs": 7,
+    "samples": 1400,
+    "handedOver": 12,
+    "relayErrorCm": 2.152270898074307e-06,
+    "firstX": 240.0,
+    "lastCatchX": 653.4963503649637,
+    "relayX": 659.999999902966,
+    "fromReleaseToCatch": 23.832000000004086,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51122527683299,
+     139.76751772832844
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816582324,
+    "momentError": 1.1971202567906403e-05
+   },
+   "recovery": {
+    "case": "gap",
+    "maxSampledLag": 0.018446594803705807
+   },
+   "selected": [],
+   "gapMargin": 10.577777653836606,
+   "frames": 13000,
+   "swings": 39
+  },
+  "vine3": {
+   "tag": "vine3_7dcaa9b2",
+   "fps": 3,
+   "standSeconds": 188.67,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.33333519101143,
+    "integrated": 62.65464874115194,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 98,
+    "settleSeconds": 0.9999999999990905,
+    "heldSeconds": 0.5999999999994543,
+    "handedOver": 32,
+    "relayErrorCm": 2.1170061066917986e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.977886053176,
+    "fromReleaseToCatch": 59.832000000018596,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     107.86768217178604,
+     139.6471666400663
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816564097,
+    "momentError": 1.1940333536132982e-05
+   },
+   "selected": [],
+   "frames": 548,
+   "swings": 48
+  },
+  "vine90": {
+   "tag": "vine90_bc1a5062",
+   "fps": 90,
+   "standSeconds": 184.67,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.56666818168014,
+    "integrated": 62.577178537024785,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 3400,
+    "settleSeconds": 0.9333333333324845,
+    "heldSeconds": 0.5124999999995339,
+    "handedOver": 32,
+    "relayErrorCm": 2.1522745595142543e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.999999902966,
+    "fromReleaseToCatch": 59.832000000017956,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.51122527683299,
+     139.76751772832844
+    ],
+    "minZ": -20.0,
+    "peakX": 30.8715336728919,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.3597816582324,
+    "momentError": 1.197123640395148e-05
+   },
+   "selected": [],
+   "frames": 16050,
+   "swings": 47
+  },
+  "vinecut": {
+   "tag": "vinecut_873f3a42",
+   "fps": 12,
+   "standSeconds": 163.0,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.58333519846201,
+    "integrated": 62.5833351984643,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 436,
+    "settleSeconds": 0.9791666666657761,
+    "heldSeconds": 0.5833333333328028,
+    "handedOver": 32,
+    "relayErrorCm": 2.1455795229262503e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9998797856033,
+    "fromReleaseToCatch": 59.83200000000226,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.5289812435035,
+     139.7377505652392
+    ],
+    "minZ": -19.995217218035577,
+    "peakX": 30.868150132562327,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.1475134005873,
+    "momentError": 1.1240753423182374e-05
+   },
+   "selected": [],
+   "frames": 1877,
+   "swings": 47
+  },
+  "vinefield": {
+   "tag": "vinefield_d6b41d60",
+   "fps": 12,
+   "standSeconds": 135.0,
+   "transfers": 76,
+   "overhead": {
+    "fromCm": 240.0,
+    "toCm": 1260.0,
+    "seconds": 62.58333519846201,
+    "integrated": 62.5833351984643,
+    "swings": 17,
+    "transfers": 34,
+    "stopsCm": []
+   },
+   "swing": {
+    "arcs": 17,
+    "samples": 436,
+    "settleSeconds": 0.0,
+    "heldSeconds": 0.5000000149011612,
+    "restSamples": 7,
+    "restLoaded": [
+     0,
+     2,
+     4,
+     6
+    ],
+    "restForceError": 6.030781844376635e-17,
+    "restMomentError": 9.403480012602049e-06,
+    "handedOver": 32,
+    "relayErrorCm": 2.1455795229262503e-06,
+    "firstX": 240.0,
+    "lastCatchX": 1253.4963503649633,
+    "relayX": 1259.9998797856033,
+    "fromReleaseToCatch": 59.83200000000226,
+    "swingSeconds": [
+     2.2319999999992888,
+     2.2320000000008804
+    ],
+    "relaySeconds": [
+     1.3679999999995331,
+     1.3680000000005066
+    ],
+    "meanSpanCm": [
+     105.5289812435035,
+     139.7377505652392
+    ],
+    "minZ": -19.995217218035577,
+    "peakX": 30.868150132562327,
+    "minCatchSpeed": 9.649122807017545,
+    "maxLoad": 3115.1475134005873,
+    "momentError": 1.1240753423182374e-05
+   },
+   "selected": [],
+   "frames": 1527,
+   "swings": 49
+  }
+ },
+ "standPairs": {
+  "vine": {
+   "tags": [
+    "vine_6158224b",
+    "vine_a3f85ee1"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    190.0,
+    190.0
+   ],
+   "swings": [
+    50,
+    50
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556486,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556664,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vineSolo": {
+   "tags": [
+    "vine_6158224b",
+    "vine_9d10644f"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    190.0,
+    190.0
+   ],
+   "swings": [
+    50,
+    50
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556486,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556664,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vineview": {
+   "tags": [
+    "vineview_49deb515",
+    "vineview_854c8478"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    190.0,
+    190.0
+   ],
+   "swings": [
+    50,
+    50
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556486,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.50000186264515,
+     "integrated": 62.569164591556664,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vine3": {
+   "tags": [
+    "vine_677458ae",
+    "vine3_7dcaa9b2"
+   ],
+   "fps": 3,
+   "standSeconds": [
+    186.0,
+    188.67
+   ],
+   "swings": [
+    47,
+    48
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 2.033691978340166e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 2.802596928649634e-45,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.33333519101143,
+     "integrated": 62.65464874115123,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.33333519101143,
+     "integrated": 62.65464874115194,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vine90": {
+   "tags": [
+    "vine_d31f881d",
+    "vine90_bc1a5062"
+   ],
+   "fps": 90,
+   "standSeconds": [
+    185.78,
+    184.67
+   ],
+   "swings": [
+    48,
+    47
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 2.938735877055719e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.56666818168014,
+     "integrated": 62.577178537024736,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.56666818168014,
+     "integrated": 62.577178537024785,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vinefield": {
+   "tags": [
+    "vinefield_00e62523",
+    "vinefield_d6b41d60"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    134.67,
+    135.0
+   ],
+   "swings": [
+    49,
+    49
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 2.7550648847397363e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.58333519846201,
+     "integrated": 62.58333519846423,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.58333519846201,
+     "integrated": 62.5833351984643,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vinecut": {
+   "tags": [
+    "vinecut_074f1f75",
+    "vinecut_873f3a42"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    165.08,
+    163.0
+   ],
+   "swings": [
+    48,
+    47
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39,
+   "overhead": [
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.58333519846201,
+     "integrated": 62.58333519846423,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    },
+    {
+     "fromCm": 240.0,
+     "toCm": 1260.0,
+     "seconds": 62.58333519846201,
+     "integrated": 62.5833351984643,
+     "swings": 17,
+     "transfers": 34,
+     "stopsCm": []
+    }
+   ]
+  },
+  "vineshift": {
+   "tags": [
+    "vineshift_36720fba",
+    "vineshift_ab96735b"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    202.92,
+    203.08
+   ],
+   "swings": [
+    49,
+    49
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 9.094947017729282e-13,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 2.7755575615628914e-17
+  },
+  "vinewish": {
+   "tags": [
+    "vinewish_59b475d6",
+    "vinewish_54d06d5e"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    190.0,
+    190.0
+   ],
+   "swings": [
+    50,
+    50
+   ],
+   "transfers": [
+    76,
+    76
+   ],
+   "arcs": [
+    17,
+    17
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.8189894035458565e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39
+  },
+  "gap": {
+   "tags": [
+    "gap_cc8c0b20",
+    "gap_4056526e"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    154.17,
+    154.33
+   ],
+   "swings": [
+    40,
+    40
+   ],
+   "transfers": [
+    56,
+    56
+   ],
+   "arcs": [
+    7,
+    7
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.016845989170083e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39
+  },
+  "gapfield": {
+   "tags": [
+    "gapfield_6c290aec",
+    "gapfield_7acd68f1"
+   ],
+   "fps": 12,
+   "standSeconds": [
+    95.25,
+    97.08
+   ],
+   "swings": [
+    37,
+    38
+   ],
+   "transfers": [
+    56,
+    56
+   ],
+   "arcs": [
+    7,
+    7
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 1.016845989170083e-12,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 2.7550648847397363e-39
+  },
+  "gaprecover30": {
+   "tags": [
+    "gaprecover_3b1228ed",
+    "gaprecover_5c47f167"
+   ],
+   "fps": 30,
+   "standSeconds": [
+    155.87,
+    155.77
+   ],
+   "swings": [
+    34,
+    34
+   ],
+   "transfers": [
+    52,
+    52
+   ],
+   "arcs": [
+    7,
+    7
+   ],
+   "sameOrder": true,
+   "maxGripDeltaCm": 4.547473508864641e-13,
+   "maxCatchDeltaCm": 0.0,
+   "maxCatchSpeedDelta": 1.4693679385278594e-39
+  }
+ },
+ "steps": {
+  "course": {
+   "probes": {
+    "72/0624": "wave-compression interval 22 foot 0 link 8",
+    "62/0624": "wave-length interval 38 foot 2 link 15",
+    "38/0624": "geometry",
+    "52/0624": "geometry",
+    "52/0642": "wave-length interval 38 foot 2 link 15"
+   },
+   "entry": [
+    "straight 1 wave 1 speed X=0.000 Y=0.000 Z=0.000 entry X=123.935 Y=0.000 Z=0.000 previous 2/-1",
+    "Cycle body 1132.000000,8372.000000,1414.997904|-0.000001,0.000000,0.000000|0.250000,0.250000,0.250000 rotation X=0.000 Y=0.000 Z=0.000",
+    "Cycle foot 0 held 1 hand X=1027.006 Y=8266.988 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8740866806,1.08357767203e-13,-2.28261853863e-13 26.7027552533,-1.17984070043,3.36079707591 40.4758215581,-4.22880789195,8.62340753767 54.622785246,-8.29064046922,15.1115660707 68.8049605602,-12.8019428437,22.3284254966 82.9221446955,-17.5011221072,29.9626057734 96.9908582093,-22.2799663712,37.8033164708 111.070709756,-27.094078642,45.6893610516 125.232537147,-31.9243743699,53.4875046041 139.545631418,-36.761834684,61.0841338006 154.072479683,-41.6013409969,68.3820129426 168.866305658,-46.4388013018,75.298784828 183.969393281,-51.2690970118,81.7657853637 199.410853501,-56.0832092568,87.7262244464 215.201813494,-60.8620534881,93.1313107589 231.323295018,-65.5612327135,97.9309864192 247.69519988,-70.0725350464,102.051100549 264.103686178,-74.1343675807,105.34098306 280.080559693,-77.1833347304,107.486939404 294.911200721,-78.3631753928,108.016519817 308.170800809,-77.1807087453,106.676287473 320.233937061,-74.1291031817,103.790695524 331.766377455,-70.0646209122,99.9012824274 343.190169517,-65.550662789,95.3870131316 354.676968087,-60.8488250565,90.4582250225 366.269795069,-56.0673211355,85.2415054278 377.956675326,-51.2505486738,79.8306880499 389.702495952,-46.4175925069,74.3084856519 401.461782334,-41.577471642,68.7548302861 413.183955362,-36.7353047436,63.2501173281 424.815790922,-31.8951838811,57.8767046475 436.303096304,-27.0622277192,52.7200980212 447.592943437,-22.245455265,47.8707702851 458.638479747,-17.4639513543,43.4280366 469.411049966,-12.7621136355,39.5093199339 479.931211119,-8.24815552943,36.2729777566 490.341357162,-4.18367328117,33.9707285881 501.02632823,-1.13206774376,33.0341565793 512.605479847,0.0503988718113,34.0704373093 520.615687402,0.0503990239356,22.7422928833",
+    "Cycle foot 2 held 1 hand X=1026.988 Y=8476.994 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8740866806,1.17950094136e-12,-9.71667191152e-13 26.7027625553,1.18247755754,3.3607809329 40.475860732,4.23408883951,8.62338630458 54.6228704427,8.29857209722,15.1115491787 68.8050977418,12.8125286778,22.3284186214 82.9223360199,17.5143637306,29.9626119498 96.9911044935,22.2958644747,37.8033371583 111.071011503,27.1126335352,45.6893967028 125.232894927,31.9455861956,53.4875549472 139.546045994,36.7857035055,61.0841979948 154.072952028,41.6278668324,68.3820896792 168.866836927,46.4679841332,75.2988724063 183.969984743,51.3009367757,81.7658817506 199.411506424,56.1177058103,87.7263273147 215.202528908,60.8992065218,93.1314174879 231.324073193,65.6010415365,97.9310940118 247.696039079,70.1149980755,102.051205376 264.104579806,74.1794812902,105.34108034 280.081491342,77.2310925304,107.487022898 294.912141834,78.4135700499,108.016584108 308.171721037,77.2337402615,106.676333438 320.234817071,74.1847787937,103.790729766 331.767208041,70.1229472115,99.9013113518 343.190946388,65.6116433021,95.3870409165 354.677689008,60.9124613671,90.4582542261 366.270458739,56.1336139344,85.2415376682 377.957280957,51.3194982707,79.8307243505 389.703043109,46.4891990446,74.3085265851 401.462270883,41.6517351838,68.7548760273 413.184385443,36.8122253078,63.2501676709 424.816162958,31.9747614494,57.8767590005 436.30341101,27.1444622283,52.7201553909 447.593201853,22.3303465721,47.8708292416 458.638683305,17.5514991498,43.428095209 469.411200645,12.8523172283,39.5093756185 479.931311812,8.34101333615,36.2730270264 490.341412604,4.27918177531,33.9707666407 501.026347299,1.23022033359,33.034177471 512.605479845,0.0503905771665,34.070437307 520.615687401,0.0503904250422,22.742292881",
+    "Cycle foot 4 held 1 hand X=1236.988 Y=8266.994 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8732503312,-3.01980662698e-14,-5.46229728116e-14 26.701137796,1.17982755857,3.36018444473 40.4734440333,4.22878779911,8.62219182408 54.6196597697,8.29061906876,15.1097554025 68.8010922323,12.8019231515,22.3260247581 82.9175353581,17.5011054748,29.9596175735 96.9855085586,22.2799533878,37.7997420636 111.064620223,27.0940695728,45.6852008266 125.225708223,31.9243693402,53.4827583301 139.538063762,36.7618337536,61.0788007587 154.064174139,41.6013441896,68.3760920133 168.857263225,46.4388086121,75.2922745564 183.95961506,51.2691083974,81.7586840098 199.400340592,56.0832246083,87.7185300182 215.190566794,60.8620725539,93.1230210124 231.311314774,65.5612549153,97.9220987856 247.682484617,70.0725590396,102.041611913 264.090230255,74.1343903522,105.330889307 280.066349053,77.1833506346,107.476235147 294.896210893,78.3631782312,108.005200344 308.155005792,77.1806985339,106.664353461 320.217320306,74.1290861499,103.778152585 331.74893109,70.0646027338,99.888136034 343.171889875,65.5506465032,95.3732668624 354.657853259,60.848812032,90.4438810731 366.249843944,56.0673119722,85.226565189 377.935887233,51.2505436424,79.8151524023 389.680870521,46.4175917329,74.2923550881 401.439319448,41.5774751804,68.738104957 413.160655142,36.7353126088,63.2327970556 424.791653728,31.895196054,57.8587889216 436.278122746,27.0622441396,52.7015859854 447.567134401,22.2454758022,47.8516607071 458.611836453,17.463975732,43.4083278134 469.383574102,12.7621412472,39.4890097206 479.902905153,8.2481849995,36.2520631163 490.312225135,4.18370156207,33.9492054009 500.996377725,1.13208915187,33.0120197638 512.574725661,-0.0503905773158,34.0476837118 520.584450599,-0.0503904252007,22.7202223378",
+    "Cycle foot 6 held 1 hand X=1237.006 Y=8476.988 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8732503312,-2.54551935086e-12,-1.53965729055e-12 26.7011377959,-1.18247991251,3.36018444473 40.4734440331,-4.23409250698,8.62219182407 54.6196597695,-8.29857613056,15.1097554025 68.801092232,-12.8125325672,22.3260247581 82.9175353578,-17.5143672445,29.9596175735 96.9855085583,-22.2958675114,37.7997420635 111.064620222,-27.1126360503,45.6852008266 125.225708222,-31.9455881716,53.48275833 139.538063762,-36.785704939,61.0788007586 154.064174138,-41.6278677289,68.3760920133 168.857263224,-46.4679845054,75.2922745563 183.959615059,-51.3009366446,81.7586840097 199.400340591,-56.1177052094,87.7185300182 215.190566793,-60.899205509,93.1230210123 231.311314773,-65.6010402243,97.9220987855 247.682484616,-70.1149967026,102.041611912 264.090230254,-74.1794803691,105.330889307 280.066349051,-77.2310930054,107.476235147 294.896210891,-78.4135729559,108.005200344 308.155005791,-77.2337456126,106.66435346 320.217320305,-74.1847855825,103.778152585 331.748931089,-70.1229545203,99.8881360339 343.171889873,-65.6116506437,95.3732668622 354.657853257,-60.9124685264,90.4438810729 366.249843943,-56.1336208205,85.2265651889 377.935887232,-51.3195048446,79.8151524021 389.680870519,-46.4892052891,74.2923550879 401.439319447,-41.6517410906,68.7381049568 413.16065514,-36.8122308729,63.2327970554 424.791653727,-31.974766672,57.8587889214 436.278122744,-27.1444671115,52.7015859852 447.567134399,-22.3303511281,47.8516607069 458.611836451,-17.5515034118,43.4083278132 469.383574101,-12.8523212809,39.4890097204 479.902905151,-8.34101738715,36.252063116 490.312225133,-4.27918630365,33.9492054007 500.996377723,-1.23022624738,33.0120197635 512.574725659,-0.0503988721244,34.0476837115 520.584450596,-0.0503990242395,22.7202223376",
+    "Cycle foot 1 held 0 hand X=1104.462 Y=8344.462 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 3 held 0 hand X=1104.462 Y=8399.538 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 5 held 0 hand X=1159.538 Y=8344.462 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 7 held 0 hand X=1159.538 Y=8399.538 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0"
+   ],
+   "selected": {
+    "52.0": 71,
+    "45.0": 1
+   },
+   "shorter": [
+    {
+     "site": "X=13169.692 Y=8484.847 Z=1415.000",
+     "length": "45.0",
+     "options": {
+      "45.0": [
+       5.187,
+       82.99,
+       63.759,
+       97.0
+      ],
+      "38.0": [
+       5.59,
+       89.445,
+       68.324,
+       90.0
+      ]
+     }
+    }
+   ],
+   "road": {
+    "22": {
+     "transfers": 124,
+     "firstEight": [
+      0,
+      6,
+      2,
+      4,
+      0,
+      6,
+      2,
+      4
+     ],
+     "firstStarts": [
+      1100.0,
+      1132.0,
+      1184.0
+     ],
+     "intervalsCm": {
+      "32.000": 1,
+      "52.000": 29
+     }
+    },
+    "23": {
+     "transfers": 100,
+     "firstEight": [
+      0,
+      6,
+      2,
+      4,
+      0,
+      6,
+      2,
+      4
+     ],
+     "firstStarts": [
+      2660.0,
+      2712.0,
+      2764.0
+     ],
+     "intervalsCm": {
+      "52.000": 18,
+      "401.875": 1,
+      "32.000": 1
+     }
+    }
+   },
+   "seconds": [
+    186.875,
+    224.25
+   ]
+  },
+  "courseshift": {
+   "probes": {
+    "72/0624": "wave-compression interval 22 foot 0 link 8",
+    "62/0624": "wave-length interval 38 foot 2 link 15",
+    "38/0624": "geometry",
+    "52/0624": "geometry",
+    "52/0642": "wave-length interval 38 foot 2 link 15"
+   },
+   "entry": [
+    "straight 1 wave 1 speed X=0.000 Y=0.000 Z=0.000 entry X=123.935 Y=0.000 Z=0.000 previous 2/-1",
+    "Cycle body 1132.000000,8372.000000,1414.997904|-0.000001,0.000000,0.000000|0.250000,0.250000,0.250000 rotation X=0.000 Y=0.000 Z=0.000",
+    "Cycle foot 0 held 1 hand X=1027.006 Y=8266.988 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8740866806,1.08357767203e-13,-2.28261853863e-13 26.7027552533,-1.17984070043,3.36079707591 40.4758215581,-4.22880789195,8.62340753767 54.622785246,-8.29064046922,15.1115660707 68.8049605602,-12.8019428437,22.3284254966 82.9221446955,-17.5011221072,29.9626057734 96.9908582093,-22.2799663712,37.8033164708 111.070709756,-27.094078642,45.6893610516 125.232537147,-31.9243743699,53.4875046041 139.545631418,-36.761834684,61.0841338006 154.072479683,-41.6013409969,68.3820129426 168.866305658,-46.4388013018,75.298784828 183.969393281,-51.2690970118,81.7657853637 199.410853501,-56.0832092568,87.7262244464 215.201813494,-60.8620534881,93.1313107589 231.323295018,-65.5612327135,97.9309864192 247.69519988,-70.0725350464,102.051100549 264.103686178,-74.1343675807,105.34098306 280.080559693,-77.1833347304,107.486939404 294.911200721,-78.3631753928,108.016519817 308.170800809,-77.1807087453,106.676287473 320.233937061,-74.1291031817,103.790695524 331.766377455,-70.0646209122,99.9012824274 343.190169517,-65.550662789,95.3870131316 354.676968087,-60.8488250565,90.4582250225 366.269795069,-56.0673211355,85.2415054278 377.956675326,-51.2505486738,79.8306880499 389.702495952,-46.4175925069,74.3084856519 401.461782334,-41.577471642,68.7548302861 413.183955362,-36.7353047436,63.2501173281 424.815790922,-31.8951838811,57.8767046475 436.303096304,-27.0622277192,52.7200980212 447.592943437,-22.245455265,47.8707702851 458.638479747,-17.4639513543,43.4280366 469.411049966,-12.7621136355,39.5093199339 479.931211119,-8.24815552943,36.2729777566 490.341357162,-4.18367328117,33.9707285881 501.02632823,-1.13206774376,33.0341565793 512.605479847,0.0503988718113,34.0704373093 520.615687402,0.0503990239356,22.7422928833",
+    "Cycle foot 2 held 1 hand X=1026.988 Y=8476.994 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8740866806,1.17950094136e-12,-9.71667191152e-13 26.7027625553,1.18247755754,3.3607809329 40.475860732,4.23408883951,8.62338630458 54.6228704427,8.29857209722,15.1115491787 68.8050977418,12.8125286778,22.3284186214 82.9223360199,17.5143637306,29.9626119498 96.9911044935,22.2958644747,37.8033371583 111.071011503,27.1126335352,45.6893967028 125.232894927,31.9455861956,53.4875549472 139.546045994,36.7857035055,61.0841979948 154.072952028,41.6278668324,68.3820896792 168.866836927,46.4679841332,75.2988724063 183.969984743,51.3009367757,81.7658817506 199.411506424,56.1177058103,87.7263273147 215.202528908,60.8992065218,93.1314174879 231.324073193,65.6010415365,97.9310940118 247.696039079,70.1149980755,102.051205376 264.104579806,74.1794812902,105.34108034 280.081491342,77.2310925304,107.487022898 294.912141834,78.4135700499,108.016584108 308.171721037,77.2337402615,106.676333438 320.234817071,74.1847787937,103.790729766 331.767208041,70.1229472115,99.9013113518 343.190946388,65.6116433021,95.3870409165 354.677689008,60.9124613671,90.4582542261 366.270458739,56.1336139344,85.2415376682 377.957280957,51.3194982707,79.8307243505 389.703043109,46.4891990446,74.3085265851 401.462270883,41.6517351838,68.7548760273 413.184385443,36.8122253078,63.2501676709 424.816162958,31.9747614494,57.8767590005 436.30341101,27.1444622283,52.7201553909 447.593201853,22.3303465721,47.8708292416 458.638683305,17.5514991498,43.428095209 469.411200645,12.8523172283,39.5093756185 479.931311812,8.34101333615,36.2730270264 490.341412604,4.27918177531,33.9707666407 501.026347299,1.23022033359,33.034177471 512.605479845,0.0503905771665,34.070437307 520.615687401,0.0503904250422,22.742292881",
+    "Cycle foot 4 held 1 hand X=1236.988 Y=8266.994 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8732503312,-3.01980662698e-14,-5.46229728116e-14 26.701137796,1.17982755857,3.36018444473 40.4734440333,4.22878779911,8.62219182408 54.6196597697,8.29061906876,15.1097554025 68.8010922323,12.8019231515,22.3260247581 82.9175353581,17.5011054748,29.9596175735 96.9855085586,22.2799533878,37.7997420636 111.064620223,27.0940695728,45.6852008266 125.225708223,31.9243693402,53.4827583301 139.538063762,36.7618337536,61.0788007587 154.064174139,41.6013441896,68.3760920133 168.857263225,46.4388086121,75.2922745564 183.95961506,51.2691083974,81.7586840098 199.400340592,56.0832246083,87.7185300182 215.190566794,60.8620725539,93.1230210124 231.311314774,65.5612549153,97.9220987856 247.682484617,70.0725590396,102.041611913 264.090230255,74.1343903522,105.330889307 280.066349053,77.1833506346,107.476235147 294.896210893,78.3631782312,108.005200344 308.155005792,77.1806985339,106.664353461 320.217320306,74.1290861499,103.778152585 331.74893109,70.0646027338,99.888136034 343.171889875,65.5506465032,95.3732668624 354.657853259,60.848812032,90.4438810731 366.249843944,56.0673119722,85.226565189 377.935887233,51.2505436424,79.8151524023 389.680870521,46.4175917329,74.2923550881 401.439319448,41.5774751804,68.738104957 413.160655142,36.7353126088,63.2327970556 424.791653728,31.895196054,57.8587889216 436.278122746,27.0622441396,52.7015859854 447.567134401,22.2454758022,47.8516607071 458.611836453,17.463975732,43.4083278134 469.383574102,12.7621412472,39.4890097206 479.902905153,8.2481849995,36.2520631163 490.312225135,4.18370156207,33.9492054009 500.996377725,1.13208915187,33.0120197638 512.574725661,-0.0503905773158,34.0476837118 520.584450599,-0.0503904252007,22.7202223378",
+    "Cycle foot 6 held 1 hand X=1237.006 Y=8476.988 Z=1316.958 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=1152.480 points 0,0,0 13.8732503312,-2.54551935086e-12,-1.53965729055e-12 26.7011377959,-1.18247991251,3.36018444473 40.4734440331,-4.23409250698,8.62219182407 54.6196597695,-8.29857613056,15.1097554025 68.801092232,-12.8125325672,22.3260247581 82.9175353578,-17.5143672445,29.9596175735 96.9855085583,-22.2958675114,37.7997420635 111.064620222,-27.1126360503,45.6852008266 125.225708222,-31.9455881716,53.48275833 139.538063762,-36.785704939,61.0788007586 154.064174138,-41.6278677289,68.3760920133 168.857263224,-46.4679845054,75.2922745563 183.959615059,-51.3009366446,81.7586840097 199.400340591,-56.1177052094,87.7185300182 215.190566793,-60.899205509,93.1230210123 231.311314773,-65.6010402243,97.9220987855 247.682484616,-70.1149967026,102.041611912 264.090230254,-74.1794803691,105.330889307 280.066349051,-77.2310930054,107.476235147 294.896210891,-78.4135729559,108.005200344 308.155005791,-77.2337456126,106.66435346 320.217320305,-74.1847855825,103.778152585 331.748931089,-70.1229545203,99.8881360339 343.171889873,-65.6116506437,95.3732668622 354.657853257,-60.9124685264,90.4438810729 366.249843943,-56.1336208205,85.2265651889 377.935887232,-51.3195048446,79.8151524021 389.680870519,-46.4892052891,74.2923550879 401.439319447,-41.6517410906,68.7381049568 413.16065514,-36.8122308729,63.2327970554 424.791653727,-31.974766672,57.8587889214 436.278122744,-27.1444671115,52.7015859852 447.567134399,-22.3303511281,47.8516607069 458.611836451,-17.5515034118,43.4083278132 469.383574101,-12.8523212809,39.4890097204 479.902905151,-8.34101738715,36.252063116 490.312225133,-4.27918630365,33.9492054007 500.996377723,-1.23022624738,33.0120197635 512.574725659,-0.0503988721244,34.0476837115 520.584450596,-0.0503990242395,22.7202223376",
+    "Cycle foot 1 held 0 hand X=1104.462 Y=8344.462 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 3 held 0 hand X=1104.462 Y=8399.538 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 5 held 0 hand X=1159.538 Y=8344.462 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0",
+    "Cycle foot 7 held 0 hand X=1159.538 Y=8399.538 Z=1442.536 velocity X=0.000 Y=0.000 Z=0.000 active X=0.000 Y=0.000 Z=-98.000 points 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0 0,0,0"
+   ],
+   "selected": {
+    "52.0": 61
+   },
+   "shorter": [],
+   "road": {
+    "22": {
+     "transfers": 124,
+     "firstEight": [
+      0,
+      6,
+      2,
+      4,
+      0,
+      6,
+      2,
+      4
+     ],
+     "firstStarts": [
+      1100.0,
+      1132.0,
+      1184.0
+     ],
+     "intervalsCm": {
+      "32.000": 1,
+      "52.000": 29
+     }
+    },
+    "23": {
+     "transfers": 100,
+     "firstEight": [
+      0,
+      6,
+      2,
+      4,
+      0,
+      6,
+      2,
+      4
+     ],
+     "firstStarts": [
+      2660.0,
+      2712.0,
+      2764.0
+     ],
+     "intervalsCm": {
+      "52.000": 18,
+      "401.875": 1,
+      "32.000": 1
+     }
+    }
+   },
+   "seconds": [
+    186.875,
+    224.25
+   ]
+  }
+ },
+ "turns": {
+  "vineredirect": {
+   "landed": {
+    "1": [
+     269.7615316782785,
+     -48.72788335287714,
+     125.03999976810064
+    ],
+    "7": [
+     377.23116877616894,
+     58.72788296783165,
+     125.04000005402395
+    ]
+   },
+   "shift": {
+    "1": [
+     8.422193786827847e-07,
+     4.999999803420906,
+     3.649113750725519e-06
+    ],
+    "7": [
+     8.30662884254707e-07,
+     4.999999814979674,
+     3.0965302357799374e-06
+    ]
+   },
+   "methods": [
+    "AimPair"
+   ],
+   "arcs": 1,
+   "samples": 27,
+   "firstX": 240.0,
+   "lastCatchX": 293.49635036496375,
+   "relayX": 302.974134210564,
+   "fromReleaseToCatch": 2.2319999999992888,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2319999999992888
+   ],
+   "relaySeconds": [],
+   "meanSpanCm": [
+    121.84207054714513,
+    139.75463365291932
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3114.5138423962067,
+   "momentError": 3.096422144149343e-06,
+   "pastTargetXCm": 2.6361115038507705,
+   "minVxAfterCatch": -1.985472990753299,
+   "scheduled": 6.0000000000000275,
+   "redirectSeconds": 6.00366296731076,
+   "target": [
+    302.974134210564,
+    5.0,
+    0.0
+   ]
+  },
+  "vineturn": {
+   "landed": {
+    "1": [
+     269.76153173537114,
+     -41.72788376982135,
+     125.03999965086768
+    ],
+    "7": [
+     377.23116880259977,
+     65.72788258155379,
+     125.04000024985862
+    ]
+   },
+   "shift": {
+    "1": [
+     8.993119990918785e-07,
+     11.999999386476702,
+     3.5318807931616902e-06
+    ],
+    "7": [
+     8.570937097829301e-07,
+     11.999999428701813,
+     3.2923649087024387e-06
+    ]
+   },
+   "methods": [
+    "AimPair"
+   ],
+   "arcs": 1,
+   "samples": 27,
+   "firstX": 240.0,
+   "lastCatchX": 293.49635036496375,
+   "relayX": 311.0,
+   "fromReleaseToCatch": 2.2319999999992888,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2319999999992888
+   ],
+   "relaySeconds": [],
+   "meanSpanCm": [
+    121.84207054714513,
+    139.75572182402107
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3114.511925617262,
+   "momentError": 6.621006486605268e-06,
+   "pastTargetXCm": 0.0,
+   "minVxAfterCatch": 1.3010426069826053e-18,
+   "scheduled": 2.9344999999999786,
+   "redirectSeconds": 3.0036628779037926,
+   "target": [
+    311.0,
+    12.0,
+    0.0
+   ]
+  },
+  "vineup": {
+   "landed": {
+    "1": [
+     269.7615308360587,
+     -53.72788315629805,
+     125.03999611898735
+    ],
+    "7": [
+     377.23116794550606,
+     53.72788315285288,
+     125.03999695749371
+    ]
+   },
+   "shift": {
+    "1": [
+     -4.547473508864641e-13,
+     0.0,
+     4.547473508864641e-13
+    ],
+    "7": [
+     0.0,
+     9.094947017729282e-13,
+     0.0
+    ]
+   },
+   "methods": [
+    "RelayTurn"
+   ],
+   "arcs": 1,
+   "samples": 27,
+   "firstX": 240.0,
+   "lastCatchX": 293.49635036496375,
+   "relayX": 311.0,
+   "fromReleaseToCatch": 2.2319999999992888,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2319999999992888
+   ],
+   "relaySeconds": [],
+   "meanSpanCm": [
+    121.84207054714513,
+    139.7541214120393
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3114.514249829444,
+   "momentError": 1.0567331275592296e-05,
+   "pastTargetXCm": 0.0,
+   "minVxAfterCatch": -4.336808689942018e-19,
+   "scheduled": 2.4362857142857073,
+   "redirectSeconds": 2.5054485921895093,
+   "target": [
+    311.0,
+    12.0,
+    0.0
+   ]
+  },
+  "vinerelay": {
+   "landed": {
+    "1": [
+     269.76153083605914,
+     -53.72788315629805,
+     125.03999611898689
+    ],
+    "7": [
+     377.23116794550606,
+     53.72788315285197,
+     125.03999695749371
+    ]
+   },
+   "shift": {
+    "1": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "7": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "methods": [
+    "RelayTurn"
+   ],
+   "arcs": 1,
+   "samples": 26,
+   "firstX": 240.0,
+   "lastCatchX": 293.49635036496375,
+   "relayX": 311.0,
+   "fromReleaseToCatch": 2.2319999999992888,
+   "swingSeconds": [
+    2.2319999999992888,
+    2.2319999999992888
+   ],
+   "relaySeconds": [],
+   "meanSpanCm": [
+    121.84207054714513,
+    139.7541214120393
+   ],
+   "minZ": -20.0,
+   "peakX": 30.8715336728919,
+   "minCatchSpeed": 9.649122807017545,
+   "maxLoad": 3114.514249829444,
+   "momentError": 9.676423743052295e-06,
+   "pastTargetXCm": 0.0,
+   "minVxAfterCatch": 0.2885423436249839,
+   "scheduled": 2.0000000000000013,
+   "redirectSeconds": 2.0524962286218127,
+   "target": [
+    311.0,
+    12.0,
+    0.0
+   ]
+  }
+ },
+ "previousRedirect": {
+  "tag": "vineredirect_86073c9e",
+  "report": "aabf962334f8819dc2dd2a52bc3520a69dffbd9e912de95a8cbe029b08af4582",
+  "arcs": 1,
+  "samples": 27,
+  "firstX": 240.0,
+  "lastCatchX": 293.49635036496375,
+  "relayX": 300.00000000000045,
+  "fromReleaseToCatch": 2.2319999999992888,
+  "swingSeconds": [
+   2.2319999999992888,
+   2.2319999999992888
+  ],
+  "relaySeconds": [],
+  "meanSpanCm": [
+   121.84207054714513,
+   139.7541214120394
+  ],
+  "minZ": -20.0,
+  "peakX": 30.8715336728919,
+  "minCatchSpeed": 9.649122807017545,
+  "maxLoad": 3114.51424982852,
+  "momentError": 1.0567341955277836e-05,
+  "pastTargetXCm": 0.0,
+  "minVxAfterCatch": 1.4794301701708982e-32,
+  "redirectSeconds": 6.086996303127627,
+  "target": [
+   302.974134210564,
+   5.0,
+   0.0
+  ]
+ },
+ "physics": {
+  "jumpceiling": {
+   "crouchCm": 77.51276547153907,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 6.810636014475979,
+   "toTakeoffSeconds": 3.3333333333332416,
+   "toRestSeconds": 6.8166670221835375,
+   "afterCatchSeconds": 3.378333688850292,
+   "takeoff": [
+    0.0,
+    0.0,
+    108.44533850908104
+   ],
+   "touchdown": [
+    0.0,
+    0.0,
+    108.37493847497012
+   ],
+   "peakZCm": 109.96389414552056,
+   "riseInAirCm": 1.5185556364395154,
+   "lowAfterCatchCm": -77.56509421488988,
+   "airSamples": 6,
+   "flightXCm": 0.0,
+   "systemVz": [
+    51.449999999997154,
+    -51.450000000002824
+   ],
+   "speedError": 3.922195901395753e-12,
+   "positionErrorCm": 1.9895196601282805e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6,
+    1,
+    3,
+    5,
+    7
+   ],
+   "peakHooksN": 5586.438907694177,
+   "target": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpcut": {
+   "crouchCm": 65.28962423205363,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 4.196666666666664,
+   "toTakeoffSeconds": 1.708333333333334,
+   "toRestSeconds": 4.2000002190470695,
+   "afterCatchSeconds": 2.3866668857137316,
+   "takeoff": [
+    0.0,
+    0.0,
+    106.92751945565072
+   ],
+   "touchdown": [
+    0.0,
+    0.0,
+    106.92751942406682
+   ],
+   "peakZCm": 108.35970701437267,
+   "riseInAirCm": 1.4321875587219495,
+   "lowAfterCatchCm": -65.31835531839792,
+   "airSamples": 6,
+   "flightXCm": 0.0,
+   "systemVz": [
+    51.44999999999735,
+    -51.45000000000261
+   ],
+   "speedError": 3.936406756110955e-12,
+   "positionErrorCm": 1.4210854715202004e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "peakHooksN": 0.0,
+   "target": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpforward": {
+   "crouchCm": 65.58172755227416,
+   "flightSeconds": 0.06500000000000483,
+   "plannedSeconds": 4.438125827581279,
+   "toTakeoffSeconds": 1.6916666666666682,
+   "toRestSeconds": 4.450000232085586,
+   "afterCatchSeconds": 2.6933335654189126,
+   "takeoff": [
+    2.4074952560775955,
+    0.0,
+    88.79707657760986
+   ],
+   "touchdown": [
+    2.585961216079397,
+    0.0,
+    88.79707706700077
+   ],
+   "peakZCm": 89.33665706322998,
+   "riseInAirCm": 0.539580485620121,
+   "lowAfterCatchCm": -65.58174140989172,
+   "airSamples": 4,
+   "flightXCm": 0.1784659600018017,
+   "systemVz": [
+    31.849999999994672,
+    -31.850000000005345
+   ],
+   "speedError": 4.718003786347348e-12,
+   "positionErrorCm": 1.9065862296939058e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "peakHooksN": 0.0,
+   "target": [
+    20.0,
+    0.0,
+    0.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumplost": {
+   "crouchCm": 77.51276547153907,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 6.810636014475979,
+   "toTakeoffSeconds": 3.3333333333332416,
+   "toRestSeconds": 6.8166670221835375,
+   "afterCatchSeconds": 3.378333688850292,
+   "takeoff": [
+    0.0,
+    0.0,
+    108.44533850908104
+   ],
+   "touchdown": [
+    0.0,
+    0.0,
+    108.37493847497018
+   ],
+   "peakZCm": 109.96389414552056,
+   "riseInAirCm": 1.5185556364395154,
+   "lowAfterCatchCm": -77.56509421489253,
+   "airSamples": 6,
+   "flightXCm": 0.0,
+   "systemVz": [
+    51.449999999997154,
+    -51.45000000000287
+   ],
+   "speedError": 3.872457909892546e-12,
+   "positionErrorCm": 1.4210854715202004e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "peakHooksN": 0.0,
+   "target": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpreturn": {
+   "crouchCm": 65.28962423205363,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 4.196666666666664,
+   "toTakeoffSeconds": 1.708333333333334,
+   "toRestSeconds": 4.933333590626717,
+   "afterCatchSeconds": 3.1200002572933787,
+   "takeoff": [
+    0.0,
+    0.0,
+    106.92751945565072
+   ],
+   "touchdown": [
+    0.0,
+    0.0,
+    108.29108734073347
+   ],
+   "peakZCm": 108.3597070143727,
+   "riseInAirCm": 1.432187558721978,
+   "lowAfterCatchCm": -25.40621875107638,
+   "airSamples": 6,
+   "flightXCm": 0.0,
+   "systemVz": [
+    51.44999999999735,
+    -8.12511576220151e-15
+   ],
+   "speedError": 2.1680435224880057e-12,
+   "positionErrorCm": 8.526512829121202e-14,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "peakHooksN": 0.0,
+   "target": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpup": {
+   "crouchCm": 65.28962423205363,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 4.196666666666664,
+   "toTakeoffSeconds": 1.708333333333334,
+   "toRestSeconds": 4.2000002190470695,
+   "afterCatchSeconds": 2.3866668857137316,
+   "takeoff": [
+    0.0,
+    0.0,
+    106.92751945565072
+   ],
+   "touchdown": [
+    0.0,
+    0.0,
+    106.92751942406684
+   ],
+   "peakZCm": 108.3597070143727,
+   "riseInAirCm": 1.432187558721978,
+   "lowAfterCatchCm": -65.31835531840622,
+   "airSamples": 6,
+   "flightXCm": 0.0,
+   "systemVz": [
+    51.44999999999735,
+    -51.45000000000262
+   ],
+   "speedError": 3.929301328753354e-12,
+   "positionErrorCm": 1.1368683772161603e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6
+   ],
+   "peakHooksN": 0.0,
+   "target": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpwall": {
+   "crouchCm": 77.51276547153907,
+   "flightSeconds": 0.10500000000000398,
+   "plannedSeconds": 6.825682901444092,
+   "toTakeoffSeconds": 3.3333333333332416,
+   "toRestSeconds": 6.8333336897194386,
+   "afterCatchSeconds": 3.395000356386193,
+   "takeoff": [
+    1.4143245693086328,
+    0.0,
+    108.44533850908104
+   ],
+   "touchdown": [
+    1.5273229305902873,
+    0.0,
+    108.44533847497021
+   ],
+   "peakZCm": 109.99210107885395,
+   "riseInAirCm": 1.546762569772909,
+   "lowAfterCatchCm": -77.49469421488993,
+   "airSamples": 6,
+   "flightXCm": 0.11299836128165452,
+   "systemVz": [
+    51.449999999997154,
+    -51.450000000002824
+   ],
+   "speedError": 3.922195957962822e-12,
+   "positionErrorCm": 1.2710574864626038e-13,
+   "grips": [
+    0,
+    2,
+    4,
+    6,
+    5,
+    7
+   ],
+   "peakHooksN": 3283.0576640617246,
+   "target": [
+    20.0,
+    0.0,
+    70.0
+   ],
+   "heldSeconds": 0.5000000260770321
+  },
+  "jumpweak": {
+   "refused": true
+  },
+  "tether": {
+   "free": 25,
+   "contact": 40,
+   "trials": [
+    {
+     "steps": 48,
+     "loadedSteps": 1,
+     "guideChanges": [
+      [
+       0,
+       9
+      ],
+      [
+       9,
+       1
+      ],
+      [
+       14,
+       0
+      ]
+     ],
+     "fixtures": [
+      {
+       "slot": 0,
+       "lengthCm": 249.84,
+       "reachCm": 250.0,
+       "bendDeg": 178.0
+      },
+      {
+       "slot": 6,
+       "lengthCm": 249.84,
+       "reachCm": 250.0,
+       "bendDeg": 178.0
+      }
+     ],
+     "contacts": 2,
+     "slideCm": 0.02501,
+     "peakN": 8933.945,
+     "impulseErrorNs": 5.36259741e-13
+    },
+    {
+     "steps": 9,
+     "loadedSteps": 1,
+     "guideChanges": [
+      [
+       0,
+       9
+      ]
+     ],
+     "fixtures": [
+      {
+       "slot": 0,
+       "lengthCm": 249.84,
+       "reachCm": 250.0,
+       "bendDeg": 178.0
+      },
+      {
+       "slot": 6,
+       "lengthCm": 249.84,
+       "reachCm": 250.0,
+       "bendDeg": 178.0
+      }
+     ],
+     "contacts": 4,
+     "slideCm": 0.02765,
+     "peakN": 5036.793,
+     "impulseErrorNs": 4.34768553e-13
+    }
+   ]
+  }
+ }
+}

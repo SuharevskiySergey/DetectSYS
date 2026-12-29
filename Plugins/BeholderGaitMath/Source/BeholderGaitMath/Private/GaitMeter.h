@@ -3,7 +3,7 @@
 
 namespace GaitMeter
 {
-enum EWork { Plan, World, Pose, Skin, Surface, Count };
+enum EWork { Plan, World, Pose, Skin, Surface, Choice, Forecast, Handoff, Count };
 inline double Times[Count]{};
 struct FSample
 {

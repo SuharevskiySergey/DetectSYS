@@ -87,16 +87,8 @@ static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForce
         // На паре опор нельзя независимо задать горизонтальную силу и
         // момент вокруг линии гнёзд. Стабилизация как у перевёрнутого
         // маятника: сначала подвести гнёзда под шар, затем гасить ход.
-        FVector R[2];
-        int N=0;
-        for (int K=0;K<S.Count();++K)
-            if (S.Loaded(K))
-            {
-                R[N++]=((P.Roots[FSample::Slot(K)]*S.Body).GetLocation()-A.Center)*.01;
-            }
-        Axis=(R[1]-R[0]).GetSafeNormal();
-        const auto Middle=(R[0]+R[1])*.5;
-        if (Middle.Z<-.32 && FMath::Abs(Axis.Z)<.1)
+        FVector Middle;
+        if (LowerPivot(P,S,A.Center,Axis,Middle))
         {
             Along=(Axis^Up).GetSafeNormal();
             double Side=0.;
@@ -136,6 +128,29 @@ static FForces Pull(const FPlan& P,const FSample& S,const FState& A,const FForce
         const auto Was=Old.Drive(K)+Up*HeadWeight;
         auto F=Was+Change.GetClampedToMaxSize(Step);
         if (F.Size()>.99*Limit(F)) F=Was.GetClampedToMaxSize(FMath::Max(0.,Was.Size()-Step));
+        // На срыве над кромкой плечо поперечной силы растёт быстрее,
+        // чем привод успевает снять нагрузку. Начать поворот силы заранее,
+        // пока глаз всё ещё закреплён. Полный предел проверит InertiaStep.
+        if (P.Emergency && A.Velocity.Z<0. && Count<=2)
+        {
+            const auto Previous=Old.Drive(K);
+            const auto Speed=A.Velocity+(A.Omega^(Arm*100.));
+            const auto Ray=P.HandAt(S,K)-Socket.GetLocation();
+            const auto Future=Ray-Speed*.22+Up*(.5*Gravity*100.*.22*.22);
+            const double Reach=P.Limits[I]*(S.Points[I].Num()-1)*Socket.GetScale3D().X;
+            const auto Unit=Previous.GetSafeNormal();
+            const double Lateral=FMath::Max((Future^Unit).Size(),(Ray^Unit).Size());
+            if (Speed.Size()>60. && Previous.Size()>LegLimit*Status.Health[I]*(1.-Lateral/Reach)-Step)
+            {
+                // Градиент запаса Fмакс−|F| по вектору F. Направление
+                // поворота берём по текущему плечу, иначе при переходе
+                // через прямой угол прогноз меняет знак раньше времени.
+                const auto Across=FVector::VectorPlaneProject(Ray,Unit).GetSafeNormal();
+                const auto ChangeLimit=Across*((Ray|Unit)*LegLimit*Status.Health[I]/Reach)-Previous;
+                const auto Next=Previous+ChangeLimit.GetClampedToMaxSize(FMath::Min(Step,Previous.Size()));
+                F=Next+Up*HeadWeight;
+            }
+        }
         Result.Feet[K]=F;
         Result.Total.Add(Arm,F);
     }
@@ -266,7 +281,7 @@ static bool Fit(const FPlan& P,const FSample& A,FSample& B,const Edge::FPlanner*
 {
     for (int K=0;K<B.Count();++K)
     {
-        if (!B.Loaded(K)) continue;
+        if (!B.Loaded(K) || (B.Guided&(1<<K))) continue;
         const int I=FSample::Slot(K);
         const auto Old=P.Roots[I]*A.Body,Now=P.Roots[I]*B.Body;
         const auto& Seed=A.Points[I];

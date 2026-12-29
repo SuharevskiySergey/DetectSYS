@@ -41,7 +41,8 @@ struct FWave
         return true;
     }
 
-    bool Fit(const TArray<FVector>& Seed,FVector Delta,double Blend,double Limit,TArray<FVector>& Out) const
+    bool Fit(const TArray<FVector>& Seed,FVector Delta,double Blend,double Limit,TArray<FVector>& Out,
+        int* RejectedLink=nullptr) const
     {
         // The outward bank starts longer. Share more of an outward
         // reach across all 38 links instead of saturating that bank
@@ -53,15 +54,22 @@ struct FWave
         Out[1]=Seed[1];
         for (int J=0;J<Count;++J)
         {
+            if (RejectedLink) *RejectedLink=J+2;
             const double Ratio=1.+Extension*Gain[J];
-            if (!(Ratio>.12)) return false;
+            if (!(Ratio>.12))
+            {
+                if (RejectedLink) *RejectedLink=-*RejectedLink;
+                return false;
+            }
             const FVector Link=(Base[J]+Drift)*Ratio+Residual[J]*(1.-Blend);
             if (Link.SizeSquared()>Limit*Limit || Link.IsNearlyZero()) return false;
             Out[J+2]=Out[J+1]+Link;
         }
+        if (RejectedLink) *RejectedLink=0;
         if (!Out[39].Equals(Seed[39]+Delta,1.e-6)) return false;
         Out[39]=Seed[39]+Delta;
         Out[40]=Seed[40]+Delta;
+        if (RejectedLink) *RejectedLink=39;
         return (Out[39]-Out[38]).Size()<=Limit;
     }
 };

@@ -505,7 +505,11 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
     {
         auto* Member=ActorAt(Body,"BodyShiftDrivers",8,I);
         auto* Leg=ObjectField<AActor>(Member,"Leg7ZLeg");
-        if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I],true)) return false;
+        if (!Flag(Member,"ShiftSaved") || !Batch[I].Prepare(Leg,Points[I],true))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Pose preparation refused slot %d"),I);
+            return false;
+        }
         // A fully seated lower limb retains its socket orientation too.
         if (Points[I][40]==Points[I][39] && (I%2 || !Points[I].ContainsByPredicate(
             [](const FVector& P){return !P.IsZero();}))) continue;
@@ -516,7 +520,11 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         // GetSafeNormal. Ненулевой отрезок всё равно задаёт направление,
         // как в FLimbChange::Prepare. Точный нуль обработан выше.
         const double Length=Edge.Size();
-        if (!(Length>0.) || !Terminal[I].GetAxisZ().Equals(Edge/Length,1.e-5)) return false;
+        if (!(Length>0.) || !Terminal[I].GetAxisZ().Equals(Edge/Length,1.e-5))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Pose axis refused slot %d length %.10g"),I,Length);
+            return false;
+        }
         // The quaternion-to-rotator shortcut snaps near-polar pitch to 90°.
         // Keep small counter-rotations of a planted claw through the pole.
         const FRotator Rotation=FTransform(Terminal[I]).ToMatrixNoScale().Rotator();
@@ -576,7 +584,10 @@ bool GaitSurface::Apply(AActor* Body, const FTransform& Transform, const TArray<
         if (Flag(Last,"bContactSensorEnabled") &&
             !Exact(ObjectField<USceneComponent>(Last,"ContactCylinder"),Terminal[I])) return false;
     }
-    return Body->GetActorTransform().Equals(Transform,1.e-6);
+    if (Body->GetActorTransform().Equals(Transform,1.e-6)) return true;
+    UE_LOG(LogTemp,Verbose,TEXT("Pose root refused displacement %.10g remainder %.10g angle %.10g"),
+        (Before-Target).Size(),(Body->GetActorLocation()-Target).Size(),Body->GetActorQuat().AngularDistance(Transform.GetRotation()));
+    return false;
 }
 
 bool UBeholderGaitMathLibrary::ApplyLimbPose(AActor* Leg, const TArray<FVector>& Targets)
