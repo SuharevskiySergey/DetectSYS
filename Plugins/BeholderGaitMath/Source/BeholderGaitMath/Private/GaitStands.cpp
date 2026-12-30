@@ -114,7 +114,7 @@ struct FStand
     double Seconds=0.,FPS=0.;
     int Contacts=0;
     TWeakObjectPtr<AActor> DemoSource;
-    Reel::ESpeed Playback=Reel::ESpeed::Auto;
+    Reel::ESpeed Playback=Reel::ESpeed::Normal;
     float OriginalRate=1.f,AppliedRate=1.f;
     double Settled=-1.;
     bool Changed=false,Airborne=false,SeriesOnly=false;
@@ -306,6 +306,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     if (Number==Showcase)
     {
         DemoSource=Demo;
+        Playback=Reel::ESpeed::Auto;
         OriginalRate=AppliedRate=W->GetWorldSettings()->TimeDilation;
         if (!Plate({50,0,-145},{900,700,20},Slate)) return false;
         Gate=Plate({182,0,132},{20,500,400},Mint,true);
@@ -617,7 +618,7 @@ void UpdatePlayback(UWorld* W,double Dt)
             const double NormalDt=Dt*S->OriginalRate/S->AppliedRate;
             bool NearFlight=false;
             const double Step=GaitSurface::JumpInterval(S->Body.Get(),NormalDt+.12,NearFlight);
-            if (NearFlight) Scale=.1f;
+            if (S->Number==Showcase && NearFlight) Scale=.1f;
             if (Scale<1.f && NormalDt>0.)
             {
                 const float Minimum=.05f*FMath::CeilToInt(20.*Step/NormalDt-1.e-6);
@@ -883,8 +884,11 @@ bool FStand::Update(APlayerController* PC,float Dt)
     const auto Focus=Body->GetActorLocation();
     if (Phase==EPhase::Done) return true;
     if ((Number==Showcase || Number==Bound) && PC->WasInputKeyJustPressed(EKeys::O))
-        Playback=Playback==Reel::ESpeed::Auto ? Reel::ESpeed::Slow :
-            Playback==Reel::ESpeed::Slow ? Reel::ESpeed::Normal : Reel::ESpeed::Auto;
+    {
+        // Только на J есть автоматический показ. На P и Shift+P замедление ручное.
+        if (Number==Showcase && Playback==Reel::ESpeed::Normal) Playback=Reel::ESpeed::Auto;
+        else Playback=Playback==Reel::ESpeed::Slow ? Reel::ESpeed::Normal : Reel::ESpeed::Slow;
+    }
     if (Phase==EPhase::Setup)
     {
         if (Seconds<(Number==Showcase ? RetryAt : .6)) return true;

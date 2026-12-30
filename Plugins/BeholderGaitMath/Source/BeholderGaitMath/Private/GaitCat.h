@@ -11,9 +11,9 @@ constexpr double R=.27537853240966797;
 constexpr double Group=BodyMass+4.*HeadMass, Offset=4.*HeadMass*R/Group;
 constexpr double Moment=Inertia+8.*HeadMass*R*R-Group*Offset*Offset;
 constexpr double Wrist=.0625,Height=.0698;
-// Стартовые захваты обоих профилей: сжатие задней пары начинается
-// из высокой стойки без предварительного переноса корпуса назад.
-constexpr double Rise=2.50,Run=13.,Lane=.65,Rear=-.063,Front=.8;
+// В стартовой стойке проекция центра шара находится между парами.
+// Передняя пара держит плиту, пока оба гнезда не пройдут над кистями.
+constexpr double Rise=2.67,Run=13.,Lane=.65,Rear=-.078,Front=.82;
 inline FVector Plane(FVector V) { return FVector(V.X,0.,V.Z); }
 inline FVector Rotate(FVector V,double Q)
 {

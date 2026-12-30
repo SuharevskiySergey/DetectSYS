@@ -15,14 +15,56 @@ struct FControl
     TConstArrayView<FPhase> Timing;
     TConstArrayView<FSetting> Support;
     TConstArrayView<FDrive> Drive;
+    double Unload; // доля интервалов захвата для снятия преднатяга
 };
 
 #include "GaitCatDrive.inl"
 
+// На четырёх захватах в начале приёма обе пары тормозят, в конце
+// подготовки — разгоняют. На промежуточной посадке нужны оба участка.
+struct FSharedGrip
+{
+    FVector2D Total=FVector2D::ZeroVector;
+    FVector2D Brake=FVector2D::ZeroVector;
+    FVector2D Launch=FVector2D::ZeroVector;
+    FVector2D AtSlowest=FVector2D::ZeroVector;
+    bool Receiving=true;
+
+    void Consider(const FVector2D& Impulse)
+    {
+        if (Impulse.X+Impulse.Y<AtSlowest.X+AtSlowest.Y) AtSlowest=Impulse;
+    }
+
+    void Add(const GaitCat::FStep& Step)
+    {
+        // Точный интеграл по интервалу: линейная тяга, постоянная
+        // реакция подвески, две зеркальные лапы. Вес по X равен нулю.
+        const FVector2D Start(Step.Drive[0].X+Step.Push[0].X,Step.Drive[1].X+Step.Push[1].X);
+        const FVector2D Change(Step.Change[0].X,Step.Change[1].X);
+        const FVector2D J=(Start*2.+Change)*Step.Dt;
+        // На промежуточной опоре скорость не падает до нуля. Отделяем
+        // торможение от разгона по минимуму скорости всех девяти масс.
+        // Ноль суммарной реакции может лежать внутри интервала.
+        const double A=Start.X+Start.Y,B=Change.X+Change.Y;
+        if (A<0. && A+B>0.)
+        {
+            const double U=-A/B;
+            Consider(Total+(Start*2.+Change*U)*(Step.Dt*U));
+        }
+        Total+=J;
+        Consider(Total);
+        Receiving=Receiving && J.X<0. && J.Y<0.;
+        if (Receiving) Brake+=J;
+        if (J.X>0. && J.Y>0.) Launch+=J;
+        else Launch=FVector2D::ZeroVector;
+    }
+};
+
 static bool Build(FPlan& P,const FGoal& Goal)
 {
     const auto& Control=Goal.Bounds==1 ? Crossing : Series;
-    if (4*Goal.Bounds+1!=Control.Timing.Num() || P.ForceRate()!=3500. ||
+    if (4*Goal.Bounds+1!=Control.Timing.Num() || !(Control.Unload>0. && Control.Unload<=1.) ||
+        P.ForceRate()!=3500. ||
         !P.Dynamics.Orientation.Equals(Goal.Orientation.Quaternion(),1.e-8)) return false;
     auto Path=MakeShared<GaitCat::FPath>();
     Path->Face=P.Dynamics.Orientation;
@@ -55,7 +97,8 @@ static bool Build(FPlan& P,const FGoal& Goal)
     Path->Steps.Reserve(Control.Drive.Num()-1);
     GaitCat::FWork Work;
     GaitCat::FRegulator Regulator;
-    double Rest[2]{},PreviousSpeed=0.;
+    double Rest[2]{},PreviousSpeed=0.,FrontRelease=0.;
+    FVector2D SharedPush=FVector2D::ZeroVector;
     int Node=0,Launch=0,Land=0;
     // От первого касания до нового отрыва (или покоя) допускается
     // одно сжатие. Смена опор 2 → 4 → 2 не начинает новый присед.
@@ -67,12 +110,17 @@ static bool Build(FPlan& P,const FGoal& Goal)
         const int Stage=Phase%4;
         const bool Front=Stage==3 || Stage==0;
         const bool Rear=Stage==0 || Stage==1;
+        FSharedGrip Grip;
+        const double EntrySpeed=Body.SystemVelocity().X;
         if (Stage==3) Stroke=EStroke::Start;
         if (Stage==2)
         {
             Launch=P.Route.Num()-1;
             const double Speed=Body.SystemVelocity().X;
-            if (Stroke!=EStroke::Extend || Speed<=PreviousSpeed || Body.SystemVelocity().Z<=0.) return false;
+            const double RearGain=GaitDynamics::Mass*(Speed-FrontRelease);
+            if (Stroke!=EStroke::Extend || Speed<=PreviousSpeed || Body.SystemVelocity().Z<=0. ||
+                RearGain<=0. || RearGain>=SharedPush.X+SharedPush.Y ||
+                SharedPush.X+RearGain<=SharedPush.Y) return false;
             PreviousSpeed=Speed;
         }
         for (int N=0;N<Timing.Count;++N)
@@ -103,7 +151,8 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 if (Node==Law.From) Rest[K]=Body.Span(K).Size()-Law.Travel;
                 // Снижать преднатяг можно лишь с потерей остатка энергии.
                 const double Left=double(Law.To-Node-1)/(Law.To-Law.From);
-                const double Scale=K || Law.To==Control.Drive.Num()-1 ? FMath::Min(1.,FMath::Square(Left/.36)) : 1.;
+                const double Scale=K || Law.To==Control.Drive.Num()-1 ?
+                    FMath::Min(1.,FMath::Square(Left/Control.Unload)) : 1.;
                 Step.Spring[K]={Rest[K],Law.Stiffness*Scale,Law.Resistance*Scale};
             }
             const auto& Target=Control.Drive[Node].Impulse;
@@ -113,6 +162,7 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 UE_LOG(LogTemp,Display,TEXT("Bound integration %d peak %.9g"),Node,Regulator.Peak);
                 return false;
             }
+            if (Rear && Front) Grip.Add(Step);
             const auto NextWork=Step.Ledger(Body);
             if (NextWork.Lost+1.e-7<Work.Lost+Step.DampWork) return false;
             Work=NextWork;
@@ -167,8 +217,46 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 P.Route.Add(MoveTemp(S));
             }
         }
+        if (Rear && Front)
+        {
+            const bool First=Phase==0,Last=Phase+1==Control.Timing.Num();
+            const double ExitSpeed=Body.SystemVelocity().X;
+            const double Delta=GaitDynamics::Mass*(ExitSpeed-EntrySpeed);
+            // Сравниваем импульс четырёх опор с импульсом одной пары.
+            // Вклад каждой пары за весь разгон и приём считаем отдельно.
+            const auto Brake=-Grip.AtSlowest;
+            const double FrontBrake=GaitDynamics::Mass*(PreviousSpeed-EntrySpeed);
+            if (!First && (Brake.X<=0. || Brake.Y<=0. || FrontBrake<=0. ||
+                FrontBrake>=Brake.X+Brake.Y || Brake.Y+FrontBrake<=Brake.X)) return false;
+            if (!Last)
+            {
+                SharedPush=Grip.Total-Grip.AtSlowest;
+                // Передние ещё держат захваты, обе пары наклонены назад.
+                if (Stroke!=EStroke::Extend || Body.Velocity().Z<=0. ||
+                    SharedPush.X<=0. || SharedPush.Y<=0. ||
+                    (!First && GaitDynamics::Mass*EntrySpeed<=Brake.X+Brake.Y) ||
+                    Body.Span(0).X<=0. || Body.Span(1).X<=0.) return false;
+                FrontRelease=ExitSpeed;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Bound minimum %d speed %.9f shared %.6f %.6f Ns"),
+                Phase/4,EntrySpeed-(Brake.X+Brake.Y)/GaitDynamics::Mass,Grip.AtSlowest.X,Grip.AtSlowest.Y);
+            UE_LOG(LogTemp,Display,TEXT("Bound grip %d brake %.6f %.6f launch %.6f %.6f net %.6f %.6f delta %.6f Ns"),
+                Phase/4,Grip.Brake.X,Grip.Brake.Y,Grip.Launch.X,Grip.Launch.Y,Grip.Total.X,Grip.Total.Y,Delta);
+            if (FMath::Abs(Grip.Total.X+Grip.Total.Y-Delta)>1.e-6 ||
+                (!First && (Grip.Brake.X>=0. || Grip.Brake.Y>=0.)) ||
+                (!Last && (Grip.Launch.X<=0. || Grip.Launch.Y<=0.)) ||
+                (First && Grip.Total.Y<=0.) ||
+                (Last && Grip.Total.X>=0.)) return false;
+        }
         if (Stage==2) Land=P.Route.Num()-1;
-        if (Stage==3) P.BoundWindows.Add({Launch,Land,P.Route.Num()-1,P.Route.Num()-1});
+        if (Stage==3)
+        {
+            // Задние коснулись до окончания сжатия. Обе кисти каждой
+            // пары впереди своих гнёзд, общий центр масс ещё движется.
+            if (Body.Velocity().Z>=0. || Body.SystemVelocity().X<=0. ||
+                Body.Span(0).X>=0. || Body.Span(1).X>=0.) return false;
+            P.BoundWindows.Add({Launch,Land,P.Route.Num()-1,P.Route.Num()-1});
+        }
     }
     const auto End=Path->State(Body);
     if (Stroke!=EStroke::Extend || Node+1!=Control.Drive.Num() || !End.Center.Equals(Goal.Center,.001) ||

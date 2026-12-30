@@ -1,0 +1,301 @@
+{
+ "build": "tempoCatA",
+ "dll": "b6ecf95fc66870605fc7d6b849016458ca12bfe0dc06338bedc7421848d1336b",
+ "previous": "gripCatA",
+ "reports": {
+  "bound:3": {
+   "frames": 16,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 4.33333346247673,
+   "duration": 4.334946420999145,
+   "peakRate": 3477.981363789844,
+   "flights": [
+    {
+     "speed": 4.8348506902453146,
+     "travel": 301.0000000000182,
+     "seconds": 0.6267594281566247,
+     "airFrames": 2
+    }
+   ]
+  },
+  "bound:30": {
+   "frames": 139,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 4.000000208616257,
+   "duration": 4.001613331051445,
+   "peakRate": 3477.981363791268,
+   "flights": [
+    {
+     "speed": 4.8348506902453146,
+     "travel": 301.0000000000182,
+     "seconds": 0.6267594281566247,
+     "airFrames": 19
+    }
+   ]
+  },
+  "bound:90": {
+   "frames": 413,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 3.977777874097228,
+   "duration": 3.9793907916414497,
+   "peakRate": 3477.981363791371,
+   "flights": [
+    {
+     "speed": 4.8348506902453146,
+     "travel": 301.0000000000182,
+     "seconds": 0.6267594281566247,
+     "airFrames": 56
+    }
+   ]
+  },
+  "boundnormal:60": {
+   "frames": 278,
+   "playback": [
+    0.5,
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 3.9833335410803556,
+   "duration": 3.9849466635155437,
+   "peakRate": 3477.98136379133,
+   "flights": [
+    {
+     "speed": 4.8348506902453146,
+     "travel": 301.0000000000182,
+     "seconds": 0.6267594281566247,
+     "airFrames": 37
+    }
+   ]
+  },
+  "boundseries:3": {
+   "frames": 30,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 9.000000268220901,
+   "duration": 9.001417407434607,
+   "peakRate": 3489.999999973033,
+   "flights": [
+    {
+     "speed": 3.990000000005484,
+     "travel": 85.22277453355946,
+     "seconds": 0.2101160718498285,
+     "airFrames": 1
+    },
+    {
+     "speed": 4.190000000008896,
+     "travel": 82.86592313244682,
+     "seconds": 0.19306963169444913,
+     "airFrames": 1
+    },
+    {
+     "speed": 4.749603096992285,
+     "travel": 131.7719239834728,
+     "seconds": 0.27381196625995585,
+     "airFrames": 1
+    }
+   ]
+  },
+  "boundseries:30": {
+   "frames": 277,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 8.600000448524952,
+   "duration": 8.60141775165143,
+   "peakRate": 3489.999999978585,
+   "flights": [
+    {
+     "speed": 3.990000000005484,
+     "travel": 85.22277453355946,
+     "seconds": 0.2101160718498285,
+     "airFrames": 6
+    },
+    {
+     "speed": 4.190000000008896,
+     "travel": 82.86592313244682,
+     "seconds": 0.19306963169444913,
+     "airFrames": 6
+    },
+    {
+     "speed": 4.749603096992285,
+     "travel": 131.7719239834728,
+     "seconds": 0.27381196625995585,
+     "airFrames": 8
+    }
+   ]
+  },
+  "boundseries:90": {
+   "frames": 825,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 8.555555762723088,
+   "duration": 8.5569728609586,
+   "peakRate": 3489.999999978585,
+   "flights": [
+    {
+     "speed": 3.990000000005484,
+     "travel": 85.22277453355946,
+     "seconds": 0.2101160718498285,
+     "airFrames": 18
+    },
+    {
+     "speed": 4.190000000008896,
+     "travel": 82.86592313244682,
+     "seconds": 0.19306963169444913,
+     "airFrames": 17
+    },
+    {
+     "speed": 4.749603096992285,
+     "travel": 131.7719239834728,
+     "seconds": 0.27381196625995585,
+     "airFrames": 24
+    }
+   ]
+  },
+  "boundseriesnormal:60": {
+   "frames": 553,
+   "playback": [
+    0.5,
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 8.56666711345315,
+   "duration": 8.568084416579628,
+   "peakRate": 3489.999999978585,
+   "flights": [
+    {
+     "speed": 3.990000000005484,
+     "travel": 85.22277453355946,
+     "seconds": 0.2101160718498285,
+     "airFrames": 12
+    },
+    {
+     "speed": 4.190000000008896,
+     "travel": 82.86592313244682,
+     "seconds": 0.19306963169444913,
+     "airFrames": 12
+    },
+    {
+     "speed": 4.749603096992285,
+     "travel": 131.7719239834728,
+     "seconds": 0.27381196625995585,
+     "airFrames": 16
+    }
+   ]
+  },
+  "boundseriesview:20": {
+   "frames": 185,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 8.600000128149986,
+   "duration": 8.601445127576469,
+   "peakRate": 3489.999999978585,
+   "flights": [
+    {
+     "speed": 3.990000000005484,
+     "travel": 85.22277453355946,
+     "seconds": 0.2101160718498285,
+     "airFrames": 4
+    },
+    {
+     "speed": 4.190000000008896,
+     "travel": 82.86592313244682,
+     "seconds": 0.19306963169444913,
+     "airFrames": 4
+    },
+    {
+     "speed": 4.749603096992285,
+     "travel": 131.7719239834728,
+     "seconds": 0.27381196625995585,
+     "airFrames": 5
+    }
+   ]
+  },
+  "boundview:20": {
+   "frames": 93,
+   "playback": [
+    1.0
+   ],
+   "flightPlayback": [
+    1.0
+   ],
+   "worldSeconds": 4.000000059604645,
+   "duration": 4.0020325169572555,
+   "peakRate": 3477.9813637912644,
+   "flights": [
+    {
+     "speed": 4.8348506902453146,
+     "travel": 301.0000000000182,
+     "seconds": 0.6267594281566247,
+     "airFrames": 13
+    }
+   ]
+  },
+  "auto20": {
+   "scales": [
+    [
+     1.0
+    ],
+    [
+     0.15,
+     0.2,
+     1.0
+    ],
+    [
+     0.15,
+     0.2,
+     1.0
+    ],
+    [
+     0.15,
+     0.2,
+     1.0
+    ],
+    [
+     0.15,
+     0.2,
+     1.0
+    ],
+    [
+     0.15,
+     0.2,
+     1.0
+    ]
+   ]
+  }
+ }
+}
