@@ -8,7 +8,9 @@
 
 ## Движение
 
-**Установлена [`pushCatA`](BeholderDynamics.md#основной-play-pushcata).** На [стендах `P` и `Shift+P`](BeholderWaypoints.md#горизонтальные-прыжки) основная часть разгона и торможения приходится на четыре нижние лапы. При освобождении передних обе пары наклонены назад, при постановке задних — вперёд. В серии между прыжками сохраняется 62 % скорости предыдущего отрыва. [Повтор](../to_work/pushCatA/Replay.html) · [Смена опор](../to_work/pushCatA/Contacts.png) · [Сравнение с `tempoCatA` и 22 проверки](BeholderDynamics.md#проверка-pushcata).
+**Установлена [`carryCatA`](BeholderDynamics.md#основной-play-carrycata).** На [стенде `Shift+P`](BeholderWaypoints.md#горизонтальные-прыжки) обе промежуточные посадки сохраняют 87,57 % горизонтальной скорости центра масс вместо 62 %. За 13 м Бехолдер делает три прыжка с разгоном и останавливается без отката. Пиковая нагрузка на кисть при промежуточных посадках выросла примерно с 8 до 17 кН. [Повтор](../to_work/carryCatA/Replay.html) · [Скорость до и после](../to_work/carryCatA/Flight.svg) · [Нагрузки и 22 проверки](BeholderDynamics.md#проверка-carrycata).
+
+**[`pushCatA`](BeholderDynamics.md#основной-play-pushcata).** На [стендах `P` и `Shift+P`](BeholderWaypoints.md#горизонтальные-прыжки) основная часть разгона и торможения приходится на четыре нижние лапы. При освобождении передних обе пары наклонены назад, при постановке задних — вперёд. [Повтор](../to_work/pushCatA/Replay.html) · [Смена опор](../to_work/pushCatA/Contacts.png) · [Сравнение с `tempoCatA` и 22 проверки](BeholderDynamics.md#проверка-pushcata).
 
 **[`tempoCatA`](BeholderDynamics.md#проверка-tempocata).** На [стендах `P` и `Shift+P`](BeholderWaypoints.md#горизонтальные-прыжки) отключено автоматическое замедление. Скорость мира ×1 подтверждена в 20 изолированных полётах и во всех четырёх полётах [основного Play](BeholderDynamics.md#основной-play-tempocata).
 

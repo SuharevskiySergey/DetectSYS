@@ -8414,6 +8414,7 @@ FBeholderMotionState UBeholderGaitMathLibrary::GaitMotion(AActor* Body)
     Out.SuspensionForces.SetNum(8);
     Out.CompressionCm=P->CatWork.Compression*100.;
     Out.StoredJoules=P->CatWork.Stored;
+    Out.StrokePeakJoules=P->CatWork.StrokePeak;
     Out.ReturnedJoules=P->CatWork.Returned;
     Out.DissipatedJoules=P->CatWork.Lost;
     Out.TensionImpulses.SetNum(8);

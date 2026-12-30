@@ -54,6 +54,8 @@ struct FBeholderMotionState
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SuspensionForces;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double CompressionCm=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double StoredJoules=0.;
+    /** Наибольший запас пружин в завершённых интервалах текущей опорной фазы. В полёте сбрасывается. */
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double StrokePeakJoules=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double ReturnedJoules=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") double DissipatedJoules=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector SystemCenter=FVector::ZeroVector;

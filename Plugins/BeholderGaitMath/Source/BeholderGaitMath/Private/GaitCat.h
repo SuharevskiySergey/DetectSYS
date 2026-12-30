@@ -48,6 +48,7 @@ struct FSpring
 struct FWork
 {
     double Compression=0.,Stored=0.,Returned=0.,Lost=0.,Caught=0.;
+    double StrokePeak=0.;
 };
 
 struct FStep
@@ -208,6 +209,10 @@ struct FStep
         }
         // Смена настройки в начале интервала может только снять преднатяг.
         Result.Lost+=Work.Stored-Retained;
+        // Короткое сжатие может целиком пройти между кадрами. Запоминаем
+        // запас в узлах интегрирования, от первого касания до отрыва.
+        if (!Hold[0] && !Hold[1]) Result.StrokePeak=0.;
+        else if (U>=1.) Result.StrokePeak=FMath::Max(Work.StrokePeak,Result.Stored);
         return Result;
     }
 };

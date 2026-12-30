@@ -618,7 +618,8 @@ def bound_frame(w, s, row):
                 supportX=[f.x for f in s.support_forces],
                 turn=math.atan2(axis.x, axis.z), omega=s.angular_velocity.y,
                 spring=[f.length() for f in s.suspension_forces], stroke=s.compression_cm,
-                stored=s.stored_joules, returned=s.returned_joules, lost=s.dissipated_joules,
+                stored=s.stored_joules, stroke_peak=s.stroke_peak_joules,
+                returned=s.returned_joules, lost=s.dissipated_joules,
                 caught=list(s.tension_impulses), drive=[f.to_tuple() for f in s.socket_forces])
     # Независимая проверка сохранения углового момента всех девяти масс
     # в свободном полёте, включая отдачу при подхвате задней пары.
@@ -628,7 +629,9 @@ def bound_frame(w, s, row):
         return (z*dx-x*dz)*mass*.0001
     here['angular'] = 50.*here['omega']+spin(500., p, row[3])+sum(
         spin(10., h, v.to_tuple()) for h, v in zip(feet, s.hand_velocities))
-    assert min(here['stored'], here['lost'], here['returned'], here['stroke']) >= -.00001
+    assert min(here['stored'], here['stroke_peak'], here['lost'], here['returned'], here['stroke']) >= -.00001
+    if not row[8]:
+        assert here['stroke_peak'] == 0.
     assert axis.z > 0. and not any(forces[1::2]) and not any(here['spring'][1::2])
     assert sorted(row[8]) in ([0, 2, 4, 6], [0, 2], [], [4, 6]), row
     assert sorted(row[7]) == sorted({0, 2, 4, 6}-set(row[8])), row
@@ -644,6 +647,8 @@ def bound_frame(w, s, row):
     if prior:
         assert p[0]+.001 >= prior['row'][2][0] and here['center'][0]+.001 >= prior['center'][0], row
         assert all(here[k]+1.e-6 >= prior[k] for k in ('returned', 'lost')), (row, here['returned'], here['lost'])
+        if row[8]:
+            assert here['stroke_peak']+1.e-6 >= prior['stroke_peak']
     path.append(here)
     if case.endswith('normal'):
         if len(path) in (2, 6):
@@ -735,8 +740,17 @@ def bound_frame(w, s, row):
         for left, right in zip(flights, flights[1:]):
             step = path[left['touch']:right['lift']+1]
             assert right['speed'] > left['speed']+.1
+            # Включаем обе двухопорные фазы. Межкадровый минимум
+            # сверяется отдельно по интегралу реакций в Bound carry.
+            entry = step[0]['row'][4][0]
+            slowest = min(f['row'][4][0] for f in step)
+            assert slowest >= .85*entry, (entry, slowest)
+            left.update(min_to_lift=slowest*.01, retained=slowest/entry)
             assert any(len(f['row'][8]) == 4 for f in step)
-            assert max(f['stored'] for f in step) > 1000.
+            # Пик в узлах интегрирования не зависит от попадания кадра
+            # внутрь короткого сжатия на четырёх опорах.
+            assert step[0]['stroke_peak'] == 0. and step[-1]['stroke_peak'] > 1000.
+            left.update(peak_stored=step[-1]['stroke_peak'])
             assert step[-1]['returned'] > step[0]['returned']+1000.
         for flight in flights:
             at, land = [path[flight[k]] for k in ('lift', 'touch')]
@@ -758,7 +772,6 @@ def bound_frame(w, s, row):
             flight['min_before'] = min(r['row'][4][0] for r in path[start:a+1])*.01
             flight['min_after'] = min(r['row'][4][0] for r in path[b:end+1])*.01
             if j:
-                assert flight['min_before'] > .5*flights[j-1]['speed']
                 # Следующий толчок с тех же четырёх захватов.
                 for r in path[start:a+1]:
                     assert sorted(r['row'][8]) == [0, 2, 4, 6]

@@ -35,12 +35,23 @@ struct FSharedGrip
         if (Impulse.X+Impulse.Y<AtSlowest.X+AtSlowest.Y) AtSlowest=Impulse;
     }
 
+    double Minimum(double EntrySpeed) const
+    {
+        return EntrySpeed+(AtSlowest.X+AtSlowest.Y)/GaitDynamics::Mass;
+    }
+
     void Add(const GaitCat::FStep& Step)
     {
         // Точный интеграл по интервалу: линейная тяга, постоянная
         // реакция подвески, две зеркальные лапы. Вес по X равен нулю.
-        const FVector2D Start(Step.Drive[0].X+Step.Push[0].X,Step.Drive[1].X+Step.Push[1].X);
-        const FVector2D Change(Step.Change[0].X,Step.Change[1].X);
+        // У свободной пары усилия внутренние, в импульс опор не входят.
+        FVector2D Start=FVector2D::ZeroVector,Change=FVector2D::ZeroVector;
+        for (int K=0;K<2;++K)
+        {
+            if (!Step.Hold[K]) continue;
+            Start[K]=Step.Drive[K].X+Step.Push[K].X;
+            Change[K]=Step.Change[K].X;
+        }
         const FVector2D J=(Start*2.+Change)*Step.Dt;
         // На промежуточной опоре скорость не падает до нуля. Отделяем
         // торможение от разгона по минимуму скорости всех девяти масс.
@@ -97,7 +108,7 @@ static bool Build(FPlan& P,const FGoal& Goal)
     Path->Steps.Reserve(Control.Drive.Num()-1);
     GaitCat::FWork Work;
     GaitCat::FRegulator Regulator;
-    double Rest[2]{},PreviousSpeed=0.,FrontRelease=0.;
+    double Rest[2]{},PreviousSpeed=0.,FrontRelease=0.,CarryMinimum=0.;
     FVector2D SharedPush=FVector2D::ZeroVector;
     int Node=0,Launch=0,Land=0;
     // От первого касания до нового отрыва (или покоя) допускается
@@ -162,7 +173,7 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 UE_LOG(LogTemp,Display,TEXT("Bound integration %d peak %.9g"),Node,Regulator.Peak);
                 return false;
             }
-            if (Rear && Front) Grip.Add(Step);
+            if (Rear || Front) Grip.Add(Step);
             const auto NextWork=Step.Ledger(Body);
             if (NextWork.Lost+1.e-7<Work.Lost+Step.DampWork) return false;
             Work=NextWork;
@@ -217,6 +228,21 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 P.Route.Add(MoveTemp(S));
             }
         }
+        // От первого касания до следующего отрыва: передние → четыре
+        // → задние. Финишное торможение в этот участок не входит.
+        const double Minimum=Grip.Minimum(EntrySpeed);
+        if (Stage==3) CarryMinimum=Minimum;
+        else if (Phase>=4 && Stage<2)
+        {
+            CarryMinimum=FMath::Min(CarryMinimum,Minimum);
+            if (Stage==1)
+            {
+                constexpr double MinRetention=.85; // только промежуточные посадки серии
+                UE_LOG(LogTemp,Display,TEXT("Bound carry %d entry %.9f minimum %.9f exit %.9f"),
+                    Phase/4,PreviousSpeed,CarryMinimum,Body.SystemVelocity().X);
+                if (CarryMinimum<MinRetention*PreviousSpeed) return false;
+            }
+        }
         if (Rear && Front)
         {
             const bool First=Phase==0,Last=Phase+1==Control.Timing.Num();
@@ -234,12 +260,11 @@ static bool Build(FPlan& P,const FGoal& Goal)
                 // Передние ещё держат захваты, обе пары наклонены назад.
                 if (Stroke!=EStroke::Extend || Body.Velocity().Z<=0. ||
                     SharedPush.X<=0. || SharedPush.Y<=0. ||
-                    (!First && GaitDynamics::Mass*EntrySpeed<=Brake.X+Brake.Y) ||
                     Body.Span(0).X<=0. || Body.Span(1).X<=0.) return false;
                 FrontRelease=ExitSpeed;
             }
             UE_LOG(LogTemp,Display,TEXT("Bound minimum %d speed %.9f shared %.6f %.6f Ns"),
-                Phase/4,EntrySpeed-(Brake.X+Brake.Y)/GaitDynamics::Mass,Grip.AtSlowest.X,Grip.AtSlowest.Y);
+                Phase/4,Minimum,Grip.AtSlowest.X,Grip.AtSlowest.Y);
             UE_LOG(LogTemp,Display,TEXT("Bound grip %d brake %.6f %.6f launch %.6f %.6f net %.6f %.6f delta %.6f Ns"),
                 Phase/4,Grip.Brake.X,Grip.Brake.Y,Grip.Launch.X,Grip.Launch.Y,Grip.Total.X,Grip.Total.Y,Delta);
             if (FMath::Abs(Grip.Total.X+Grip.Total.Y-Delta)>1.e-6 ||

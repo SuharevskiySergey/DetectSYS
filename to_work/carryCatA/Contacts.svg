@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1540" height="1740" viewBox="0 0 1540 1740">
+<title>Бехолдер. Две промежуточные посадки на тех же четырёх захватах</title>
+<rect width="1540" height="1740" fill="#091621"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="40" y="60" font-size="40" font-weight="600" fill="#f2f8ff" text-anchor="start">Инерция между прыжками</text>
+<text x="1500" y="56" font-size="24" font-weight="600" fill="#9dc6ff" text-anchor="end">Shift+P    /    13 м    ·    движение вправо  →</text>
+<text x="40" y="110" font-size="22" font-weight="600" fill="#ffc262" text-anchor="start">Задние  0/2</text>
+<text x="218" y="110" font-size="22" font-weight="600" fill="#63f7d3" text-anchor="start">Передние  4/6</text>
+<text x="440" y="110" font-size="21" font-weight="400" fill="#b1c8d9" text-anchor="start">Кисть относительно гнезда:  + вперёд,  − назад.   Пунктир — вертикаль.</text>
+<text x="40" y="173" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="start">Первая посадка</text>
+<text x="1500" y="173" font-size="22" font-weight="600" fill="#9dc6ff" text-anchor="end">При касании  3,000 м/с    ·    сохранено  87,6 %</text>
+<rect x="40" y="196" width="478" height="432" fill="#112739" rx="16"/>
+<text x="61" y="230" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Задние встают</text>
+<path d="M62.000,501.000 L496.000,501.000" stroke="#335366" stroke-width="4"/>
+<circle cx="255.000" cy="321.288" r="48.480" fill="#385e79"/>
+<circle cx="255.000" cy="321.288" r="44.440" fill="#27485f"/>
+<path d="M255.000,321.288 L300.346,335.327" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="255.000" cy="321.288" r="4.000" fill="#f2f8ff"/>
+<path d="M220.205,339.631 L220.205,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M220.205,339.631 L238.191,493.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="220.205" cy="339.631" r="7.000" fill="#ffc262"/>
+<circle cx="220.205" cy="339.631" r="3.000" fill="#112739"/>
+<circle cx="238.191" cy="493.950" r="8.000" fill="#ffc262"/>
+<text x="159.5" y="535" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">+17,8 см</text>
+<path d="M273.343,356.083 L273.343,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M273.343,356.083 L303.126,493.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="273.343" cy="356.083" r="7.000" fill="#63f7d3"/>
+<circle cx="273.343" cy="356.083" r="3.000" fill="#112739"/>
+<circle cx="303.126" cy="493.950" r="8.000" fill="#63f7d3"/>
+<text x="398.5" y="535" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+29,5 см</text>
+<text x="279.0" y="584" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">2,947 м/с</text>
+<text x="279.0" y="613" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+86 мс от касания</text>
+<rect x="532" y="196" width="478" height="432" fill="#112739" rx="16"/>
+<text x="553" y="230" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Минимум скорости по ходу</text>
+<path d="M554.000,501.000 L988.000,501.000" stroke="#335366" stroke-width="4"/>
+<circle cx="771.000" cy="347.587" r="48.480" fill="#385e79"/>
+<circle cx="771.000" cy="347.587" r="44.440" fill="#27485f"/>
+<path d="M771.000,347.587 L817.640,356.426" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="771.000" cy="347.587" r="4.000" fill="#f2f8ff"/>
+<path d="M738.494,369.735 L738.494,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M738.494,369.735 L732.286,493.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="738.494" cy="369.735" r="7.000" fill="#ffc262"/>
+<circle cx="738.494" cy="369.735" r="3.000" fill="#112739"/>
+<circle cx="732.286" cy="493.950" r="8.000" fill="#ffc262"/>
+<text x="651.5" y="535" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−6,1 см</text>
+<path d="M793.148,380.093 L793.148,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M793.148,380.093 L797.222,493.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="793.148" cy="380.093" r="7.000" fill="#63f7d3"/>
+<circle cx="793.148" cy="380.093" r="3.000" fill="#112739"/>
+<circle cx="797.222" cy="493.950" r="8.000" fill="#63f7d3"/>
+<text x="890.5" y="535" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+4,0 см</text>
+<text x="771.0" y="584" font-size="27" font-weight="600" fill="#9dc6ff" text-anchor="middle">2,627 м/с</text>
+<text x="771.0" y="613" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+159 мс от касания</text>
+<rect x="1024" y="196" width="478" height="432" fill="#112739" rx="16"/>
+<text x="1045" y="230" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Передние отпускают</text>
+<path d="M1046.000,501.000 L1480.000,501.000" stroke="#335366" stroke-width="4"/>
+<circle cx="1287.000" cy="311.562" r="48.480" fill="#385e79"/>
+<circle cx="1287.000" cy="311.562" r="44.440" fill="#27485f"/>
+<path d="M1287.000,311.562 L1334.290,307.433" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="1287.000" cy="311.562" r="4.000" fill="#f2f8ff"/>
+<path d="M1261.711,341.688 L1261.711,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1261.711,341.688 L1210.851,493.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="1261.711" cy="341.688" r="7.000" fill="#ffc262"/>
+<circle cx="1261.711" cy="341.688" r="3.000" fill="#112739"/>
+<circle cx="1210.851" cy="493.950" r="8.000" fill="#ffc262"/>
+<text x="1143.5" y="535" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−50,4 см</text>
+<path d="M1317.127,336.850 L1317.127,501.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1317.127,336.850 L1275.786,493.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="1317.127" cy="336.850" r="7.000" fill="#63f7d3"/>
+<circle cx="1317.127" cy="336.850" r="3.000" fill="#112739"/>
+<circle cx="1275.786" cy="493.950" r="8.000" fill="#63f7d3"/>
+<text x="1382.5" y="535" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">−40,9 см</text>
+<text x="1263.0" y="584" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">3,287 м/с</text>
+<text x="1263.0" y="613" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+273 мс от касания</text>
+<text x="40" y="683" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="start">Вторая посадка</text>
+<text x="1500" y="683" font-size="22" font-weight="600" fill="#9dc6ff" text-anchor="end">При касании  3,302 м/с    ·    сохранено  87,6 %</text>
+<rect x="40" y="706" width="478" height="432" fill="#112739" rx="16"/>
+<text x="61" y="740" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Задние встают</text>
+<path d="M62.000,1011.000 L496.000,1011.000" stroke="#335366" stroke-width="4"/>
+<circle cx="255.000" cy="861.644" r="48.480" fill="#385e79"/>
+<circle cx="255.000" cy="861.644" r="44.440" fill="#27485f"/>
+<path d="M255.000,861.644 L302.464,862.430" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="255.000" cy="861.644" r="4.000" fill="#f2f8ff"/>
+<path d="M226.731,888.994 L226.731,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M226.731,888.994 L244.990,1003.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="226.731" cy="888.994" r="7.000" fill="#ffc262"/>
+<circle cx="226.731" cy="888.994" r="3.000" fill="#112739"/>
+<circle cx="244.990" cy="1003.950" r="8.000" fill="#ffc262"/>
+<text x="159.5" y="1045" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">+18,1 см</text>
+<path d="M282.350,889.914 L282.350,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M282.350,889.914 L321.491,1003.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="282.350" cy="889.914" r="7.000" fill="#63f7d3"/>
+<circle cx="282.350" cy="889.914" r="3.000" fill="#112739"/>
+<circle cx="321.491" cy="1003.950" r="8.000" fill="#63f7d3"/>
+<text x="398.5" y="1045" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+38,8 см</text>
+<text x="279.0" y="1094" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">3,287 м/с</text>
+<text x="279.0" y="1123" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+87 мс от касания</text>
+<rect x="532" y="706" width="478" height="432" fill="#112739" rx="16"/>
+<text x="553" y="740" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Минимум скорости по ходу</text>
+<path d="M554.000,1011.000 L988.000,1011.000" stroke="#335366" stroke-width="4"/>
+<circle cx="771.000" cy="898.765" r="48.480" fill="#385e79"/>
+<circle cx="771.000" cy="898.765" r="44.440" fill="#27485f"/>
+<path d="M771.000,898.765 L818.456,899.906" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="771.000" cy="898.765" r="4.000" fill="#f2f8ff"/>
+<path d="M742.526,925.901 L742.526,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M742.526,925.901 L733.269,1003.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="742.526" cy="925.901" r="7.000" fill="#ffc262"/>
+<circle cx="742.526" cy="925.901" r="3.000" fill="#112739"/>
+<circle cx="733.269" cy="1003.950" r="8.000" fill="#ffc262"/>
+<text x="651.5" y="1045" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−9,2 см</text>
+<path d="M798.136,927.239 L798.136,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M798.136,927.239 L809.770,1003.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="798.136" cy="927.239" r="7.000" fill="#63f7d3"/>
+<circle cx="798.136" cy="927.239" r="3.000" fill="#112739"/>
+<circle cx="809.770" cy="1003.950" r="8.000" fill="#63f7d3"/>
+<text x="890.5" y="1045" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+11,5 см</text>
+<text x="771.0" y="1094" font-size="27" font-weight="600" fill="#9dc6ff" text-anchor="middle">2,892 м/с</text>
+<text x="771.0" y="1123" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+169 мс от касания</text>
+<rect x="1024" y="706" width="478" height="432" fill="#112739" rx="16"/>
+<text x="1045" y="740" font-size="21" font-weight="600" fill="#b1c8d9" text-anchor="start">Передние отпускают</text>
+<path d="M1046.000,1011.000 L1480.000,1011.000" stroke="#335366" stroke-width="4"/>
+<circle cx="1287.000" cy="860.888" r="48.480" fill="#385e79"/>
+<circle cx="1287.000" cy="860.888" r="44.440" fill="#27485f"/>
+<path d="M1287.000,860.888 L1334.226,856.085" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="1287.000" cy="860.888" r="4.000" fill="#f2f8ff"/>
+<path d="M1262.143,891.373 L1262.143,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1262.143,891.373 L1201.970,1003.950" stroke="#ffc262" stroke-width="6"/>
+<circle cx="1262.143" cy="891.373" r="7.000" fill="#ffc262"/>
+<circle cx="1262.143" cy="891.373" r="3.000" fill="#112739"/>
+<circle cx="1201.970" cy="1003.950" r="8.000" fill="#ffc262"/>
+<text x="1143.5" y="1045" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−59,6 см</text>
+<path d="M1317.484,885.745 L1317.484,1011.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1317.484,885.745 L1278.471,1003.950" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="1317.484" cy="885.745" r="7.000" fill="#63f7d3"/>
+<circle cx="1317.484" cy="885.745" r="3.000" fill="#112739"/>
+<circle cx="1278.471" cy="1003.950" r="8.000" fill="#63f7d3"/>
+<text x="1382.5" y="1045" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">−38,6 см</text>
+<text x="1263.0" y="1094" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">3,758 м/с</text>
+<text x="1263.0" y="1123" font-size="18" font-weight="400" fill="#b1c8d9" text-anchor="middle">+299 мс от касания</text>
+<text x="40" y="1193" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="start">Начало и конец серии</text>
+<text x="784" y="1193" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="start">Одиночный прыжок через разрыв 3 м</text>
+<rect x="40" y="1219" width="354" height="396" fill="#112739" rx="16"/>
+<text x="61" y="1253" font-size="19" font-weight="600" fill="#b1c8d9" text-anchor="start">Shift+P   /   Первый толчок</text>
+<path d="M62.000,1500.000 L372.000,1500.000" stroke="#335366" stroke-width="4"/>
+<circle cx="241.000" cy="1345.626" r="45.120" fill="#385e79"/>
+<circle cx="241.000" cy="1345.626" r="41.360" fill="#27485f"/>
+<path d="M241.000,1345.626 L280.030,1324.925" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="241.000" cy="1345.626" r="4.000" fill="#f2f8ff"/>
+<path d="M230.261,1380.623 L230.261,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M230.261,1380.623 L184.065,1493.439" stroke="#ffc262" stroke-width="6"/>
+<circle cx="230.261" cy="1380.623" r="7.000" fill="#ffc262"/>
+<circle cx="230.261" cy="1380.623" r="3.000" fill="#112739"/>
+<circle cx="184.065" cy="1493.439" r="8.000" fill="#ffc262"/>
+<text x="128.5" y="1534" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−49,1 см</text>
+<path d="M275.997,1356.365 L275.997,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M275.997,1356.365 L268.477,1493.439" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="275.997" cy="1356.365" r="7.000" fill="#63f7d3"/>
+<circle cx="275.997" cy="1356.365" r="3.000" fill="#112739"/>
+<circle cx="268.477" cy="1493.439" r="8.000" fill="#63f7d3"/>
+<text x="305.5" y="1534" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">−8,0 см</text>
+<text x="217.0" y="1583" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">2,342 м/с</text>
+<rect x="410" y="1219" width="354" height="396" fill="#112739" rx="16"/>
+<text x="431" y="1253" font-size="19" font-weight="600" fill="#b1c8d9" text-anchor="start">Shift+P   /   Последний приём</text>
+<path d="M432.000,1500.000 L742.000,1500.000" stroke="#335366" stroke-width="4"/>
+<circle cx="563.000" cy="1396.954" r="45.120" fill="#385e79"/>
+<circle cx="563.000" cy="1396.954" r="41.360" fill="#27485f"/>
+<path d="M563.000,1396.954 L606.973,1401.224" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="563.000" cy="1396.954" r="4.000" fill="#f2f8ff"/>
+<path d="M534.733,1420.216 L534.733,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M534.733,1420.216 L553.579,1493.439" stroke="#ffc262" stroke-width="6"/>
+<circle cx="534.733" cy="1420.216" r="7.000" fill="#ffc262"/>
+<circle cx="534.733" cy="1420.216" r="3.000" fill="#112739"/>
+<circle cx="553.579" cy="1493.439" r="8.000" fill="#ffc262"/>
+<text x="498.5" y="1534" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">+20,0 см</text>
+<path d="M586.262,1425.220 L586.262,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M586.262,1425.220 L615.873,1493.439" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="586.262" cy="1425.220" r="7.000" fill="#63f7d3"/>
+<circle cx="586.262" cy="1425.220" r="3.000" fill="#112739"/>
+<circle cx="615.873" cy="1493.439" r="8.000" fill="#63f7d3"/>
+<text x="675.5" y="1534" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+31,5 см</text>
+<text x="587.0" y="1583" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">2,351 м/с</text>
+<rect x="780" y="1219" width="354" height="396" fill="#112739" rx="16"/>
+<text x="801" y="1253" font-size="19" font-weight="600" fill="#b1c8d9" text-anchor="start">P   /   Толчок</text>
+<path d="M802.000,1500.000 L1112.000,1500.000" stroke="#335366" stroke-width="4"/>
+<circle cx="981.000" cy="1372.138" r="45.120" fill="#385e79"/>
+<circle cx="981.000" cy="1372.138" r="41.360" fill="#27485f"/>
+<path d="M981.000,1372.138 L1022.304,1356.458" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="981.000" cy="1372.138" r="4.000" fill="#f2f8ff"/>
+<path d="M965.987,1405.526 L965.987,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M965.987,1405.526 L912.116,1493.439" stroke="#ffc262" stroke-width="6"/>
+<circle cx="965.987" cy="1405.526" r="7.000" fill="#ffc262"/>
+<circle cx="965.987" cy="1405.526" r="3.000" fill="#112739"/>
+<circle cx="912.116" cy="1493.439" r="8.000" fill="#ffc262"/>
+<text x="868.5" y="1534" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">−57,3 см</text>
+<path d="M1014.388,1387.152 L1014.388,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1014.388,1387.152 L996.528,1493.439" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="1014.388" cy="1387.152" r="7.000" fill="#63f7d3"/>
+<circle cx="1014.388" cy="1387.152" r="3.000" fill="#112739"/>
+<circle cx="996.528" cy="1493.439" r="8.000" fill="#63f7d3"/>
+<text x="1045.5" y="1534" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">−19,0 см</text>
+<text x="957.0" y="1583" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">3,144 м/с</text>
+<rect x="1150" y="1219" width="354" height="396" fill="#112739" rx="16"/>
+<text x="1171" y="1253" font-size="19" font-weight="600" fill="#b1c8d9" text-anchor="start">P   /   Приём</text>
+<path d="M1172.000,1500.000 L1482.000,1500.000" stroke="#335366" stroke-width="4"/>
+<circle cx="1303.000" cy="1399.441" r="45.120" fill="#385e79"/>
+<circle cx="1303.000" cy="1399.441" r="41.360" fill="#27485f"/>
+<path d="M1303.000,1399.441 L1346.841,1393.980" stroke="#9dc6ff" stroke-width="3"/>
+<circle cx="1303.000" cy="1399.441" r="4.000" fill="#f2f8ff"/>
+<path d="M1280.512,1428.327 L1280.512,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1280.512,1428.327 L1302.496,1493.439" stroke="#ffc262" stroke-width="6"/>
+<circle cx="1280.512" cy="1428.327" r="7.000" fill="#ffc262"/>
+<circle cx="1280.512" cy="1428.327" r="3.000" fill="#112739"/>
+<circle cx="1302.496" cy="1493.439" r="8.000" fill="#ffc262"/>
+<text x="1238.5" y="1534" font-size="21" font-weight="600" fill="#ffc262" text-anchor="middle">+23,4 см</text>
+<path d="M1331.886,1421.929 L1331.886,1500.000" stroke="#335366" stroke-width="2" stroke-dasharray="7 8"/>
+<path d="M1331.886,1421.929 L1382.344,1493.439" stroke="#63f7d3" stroke-width="6"/>
+<circle cx="1331.886" cy="1421.929" r="7.000" fill="#63f7d3"/>
+<circle cx="1331.886" cy="1421.929" r="3.000" fill="#112739"/>
+<circle cx="1382.344" cy="1493.439" r="8.000" fill="#63f7d3"/>
+<text x="1415.5" y="1534" font-size="21" font-weight="600" fill="#63f7d3" text-anchor="middle">+53,7 см</text>
+<text x="1327.0" y="1583" font-size="27" font-weight="600" fill="#f2f8ff" text-anchor="middle">2,749 м/с</text>
+<text x="40" y="1666" font-size="21" font-weight="400" fill="#b1c8d9" text-anchor="start">UE 5.9    ·    90 Гц    ·    Скорость центра масс по ходу. Положение и время — по кадрам Play.</text>
+<text x="40" y="1705" font-size="21" font-weight="400" fill="#b1c8d9" text-anchor="start">Боковая проекция: ближняя и дальняя лапы каждой пары совмещены. Линия соединяет гнездо с кистью.</text>
+</g></svg>
