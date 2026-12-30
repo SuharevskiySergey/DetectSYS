@@ -8,7 +8,7 @@
 #include "GaitContact.h"
 #include "GaitDrive.h"
 #include "GaitDynamics.h"
-#include "GaitCat.h"
+#include "GaitPounce.h"
 #include "GaitConstraints.h"
 #include "GaitFilm.h"
 #include "GaitFootholds.h"
@@ -37,6 +37,7 @@
 
 namespace GaitSurface
 {
+namespace Motion::Leap::Cat { struct FPreview; }
 using namespace GaitBindings;
 using Math=UBeholderGaitMathLibrary;
 
@@ -479,10 +480,11 @@ struct FPlan
     TOptional<FJumpWindow> JumpWindow;
     struct FBound { int Launch,Landing,Bottom,End; };
     TArray<FBound> BoundWindows;
-    TSharedPtr<const GaitCat::FPath> CatPath;
+    TSharedPtr<const GaitPounce::FPath> CatPath;
+    TSharedPtr<Motion::Leap::Cat::FPreview> PouncePreview;
     GaitCat::FWork CatWork;
     bool CatSite(const FAnchor& Seed,FVector Wrist,FAnchor& Result) const;
-    bool CatShape(FSample& S,const GaitCat::FBody& Pose) const;
+    bool CatShape(FSample& S,const GaitPounce::FPose& Pose) const;
     bool CatAdvance(int J,double Seconds,GaitDynamics::FState& State,GaitDynamics::FForces& Forces,
         GaitDynamics::FForces* First,FSample* Partial=nullptr) const;
     // Ориентир для внутреннего распора в каждом полушаге; фактическое
@@ -1938,6 +1940,7 @@ bool FPlan::Deploy()
     Route.Reserve(Count+1);
     const FSample Start=Route[0];
     const bool JumpStand=Host->ActorHasTag("BeholderJumpStand");
+    const auto& Launch=Host->ActorHasTag("BeholderNormalJump") ? GaitCat::Normal : GaitCat::Raised;
     USceneComponent* Rigs[4];
     USceneComponent* Meshes[4];
     for (int K=0;K<4;++K)
@@ -1959,10 +1962,10 @@ bool FPlan::Deploy()
         auto& B=Goals[K];
         if (JumpStand)
         {
-            const double Sign=FMath::Sign((Frame.GetLocation()-Center(Start))|Start.Body.GetRotation().GetAxisY());
-            const FVector Place(K<2 ? GaitCat::Rear : GaitCat::Front,Sign*(K<2 ? GaitCat::R : GaitCat::Lane),
-                GaitCat::Height-GaitCat::Rise);
-            if (!CatSite(A,Center(Start)+Start.Body.GetRotation().RotateVector(Place)*100.,B))
+            // Стартовые плиты стенда ориентированы вдоль мировой X.
+            const GaitPounce::FRole Role(K,Start.Body.GetRotation().UnrotateVector(FVector::ForwardVector));
+            const auto Place=Launch.Contact(Role.Front!=0,Role.Side)-FVector::UpVector*Launch.Z;
+            if (!CatSite(A,Center(Start)+Place*100.,B))
             {
                 UE_LOG(LogTemp,Warning,TEXT("Bound launch site %d %s"),K,*B.Head().ToString());
                 return false;
@@ -1979,7 +1982,20 @@ bool FPlan::Deploy()
     }
     FSample Landing=Start;
     for (int K=0;K<4;++K) Landing.Feet[K]=Goals[K];
-    if (!Balance(Landing,Center(Start),-1)) return false;
+    FVector LoadCenter=Center(Start);
+    if (JumpStand)
+    {
+        // У вынесенной вперёд пары заметное плечо даже в покое.
+        // В Landing нижние цепи ещё сложены: берём будущие центры
+        // кистей из проверенных захватов, верхние остаются в гнёздах.
+        const auto Ball=LoadCenter;
+        for (int K=0;K<8;++K)
+        {
+            const auto Hand=K<4 ? Goals[K].Head() : HandAt(Start,K);
+            LoadCenter+=(Hand-Ball)*(GaitDynamics::HeadMass/GaitDynamics::Mass);
+        }
+    }
+    if (!Balance(Landing,LoadCenter,-1)) return false;
     for (int J=1;J<=Count;++J)
     {
         auto& S=Route.Add_GetRef(Start);
@@ -8190,6 +8206,11 @@ void FPlan::Stop(AActor* Body,int Outcome)
     RatesOfBody.Reset();
 }
 #include "GaitMotions.inl"
+bool PounceReady(AActor* Body,const FBeholderMotionGoal& Goal)
+{
+    const auto Plan=Plans.FindRef(Body);
+    return !Plan || Motion::Leap::Cat::Ready(*Plan,Goal);
+}
 #if WITH_DEV_AUTOMATION_TESTS
 #include "GaitGroundPairs.inl"
 #endif
@@ -8210,6 +8231,9 @@ bool UBeholderGaitMathLibrary::RequestGaitMotion(AActor* Body,const TArray<FBeho
     {
         const auto& Goal=Goals[I];
         if (Goal.Bounds<0 || Goal.Bounds>8 || (Goal.Bounds && (!Goal.Jump || Goal.Drop)) ||
+            (Goal.Pounce && Goal.Bounds!=1 && Goal.Bounds!=3) ||
+            (Goal.LastFlightDistance!=0. && (!Goal.Pounce || Goal.Bounds!=3)) ||
+            (!Goal.Pounce && (!Goal.FlightDirections.IsEmpty() || Goal.FlightHeight!=0. || Goal.FlightDistance!=0.)) ||
             !FMath::IsFinite(Goal.Seconds) || Goal.Seconds<=0. || Goal.Center.ContainsNaN() ||
             Goal.Orientation.ContainsNaN() || Goal.Velocity.ContainsNaN() || Goal.AngularVelocity.ContainsNaN() ||
             Goal.AngularVelocity.Size()>MaxAngularSpeed.GetValueOnGameThread() ||

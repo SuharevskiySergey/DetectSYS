@@ -28,6 +28,7 @@ struct FMovementNotice
 };
 TConstArrayView<FMovementNotice> MovementNotices(AActor* Body);
 int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr,AActor* EdgeNavigator=nullptr);
+bool PounceReady(AActor* Body,const FBeholderMotionGoal& Goal);
 void PreviewReturn(AActor* Body,AActor* Navigator,AActor* Marker,const FTransform& Destination);
 // Одно желание с обязательной опорой. Preview не является запасной целью.
 bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,

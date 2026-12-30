@@ -26,6 +26,16 @@ struct FBeholderMotionGoal
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Drop=false;
     /** Для Jump: 1…8 прыжков с переносом всей стойки вперёд. 0 — обычный прыжок или перехват. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") int32 Bounds=0;
+    /** Четыре независимые нижние лапы. Один прыжок или серия из трёх. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Pounce=false;
+    /** По одному направлению в мировых осях на полёт. Пусто — прямо к цели. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") TArray<FVector> FlightDirections;
+    /** Минимальная высота шара над стартовой плоскостью в середине полёта, см. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double FlightHeight=0.;
+    /** Минимальный горизонтальный пролёт центра шара между опорами, см. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double FlightDistance=0.;
+    /** Минимум только для последнего полёта серии с разбега, см. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double LastFlightDistance=0.;
 };
 
 USTRUCT(BlueprintType)

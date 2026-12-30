@@ -65,8 +65,15 @@ reach_from_hook = case in ('vinecatchone', 'vinecatchtwo', 'vinecatchblock', 'vi
 anchor_turn = reach_from_hook or case in ('vineone', 'vinepair')
 jumping = case.startswith('jump')
 bounding = case.startswith('bound')
-series_only = case.startswith('boundseries')
-refusal = case in ('boundblock', 'boundweak', 'boundlost')
+gap_sizes = (350, 400, 450, 500, 600)
+bound_tests = {'bounddiagonal': 26, 'boundside': 27, 'boundback': 28, 'boundoblique': 29,
+               'boundcurve': 30, 'boundhigh': 31, 'boundstance': 32}
+for name, first in [('boundraised', 33), ('boundrun', 38)]:
+    bound_tests.update({name+str(gap): first+i for i, gap in enumerate(gap_sizes)})
+bound_test = bound_tests.get(case.removesuffix('view').removesuffix('normal'))
+run_up = bound_test is not None and bound_test >= 38
+series_only = case.startswith('boundseries') or bound_test == 30 or run_up
+refusal = case in ('boundblock', 'boundweak', 'boundlost') or bound_test in (35, 36, 37, 42)
 hook_jump = case in ('jumpceiling', 'jumpwall', 'jumplost', 'jumpweak')
 on_approach = case in ('vinedelay', 'vineturnoff', 'vineabort', 'vinefuture', 'vinenew', 'vineswap')
 redirecting = case in ('vineredirect', 'vineup', 'vineturn', 'vinerelay')
@@ -588,7 +595,8 @@ def lost_landing(w, s, row):
 
 def bound_frame(w, s, row):
     global phase, mark
-    assert s.suppressed and not s.field_spent and not s.contact_force.length() and row[0] < 80., row
+    assert s.suppressed and not s.field_spent and not s.contact_force.length()
+    assert row[0]-report.setdefault('readyAt', row[0]) < 60., row
     playback = u.GameplayStatics.get_global_time_dilation(w)
     if not case.endswith('normal'):
         assert abs(playback-1.) < 1.e-6, (row, playback)
@@ -604,7 +612,7 @@ def bound_frame(w, s, row):
             press(w, 'BackSpace')
         return False
     if str(s.method) != 'Bound':
-        assert row[0] < 19. and 'bounds' not in report, (row, list(body.tags))
+        assert row[0]-report['readyAt'] < 3. and 'bounds' not in report, (row, list(body.tags))
         return False
     assert s.selected_goal == 0
     assert body.actor_has_tag('BoundRefused') == refusal, (case, row, list(body.tags))
@@ -614,6 +622,10 @@ def bound_frame(w, s, row):
     path = report.setdefault('bounds', [])
     axis = body.get_actor_up_vector()
     here = dict(row=row, playback=playback, center=(s.system_center-origin).to_tuple(), feet=feet, forces=forces,
+                hand_vz=[v.z for v in s.hand_velocities],
+                orientation=body.get_actor_rotation().to_tuple(), rotation_rate=s.angular_velocity.to_tuple(),
+                reactions=[f.to_tuple() for f in s.support_forces],
+                spans=[(mounts[i].get_world_location()-roots[i].get_world_location()).to_tuple() for i in (0, 2, 4, 6)],
                 hand_dx=[feet[i][0]-(roots[i].get_world_location()-origin).x for i in (0, 2, 4, 6)],
                 supportX=[f.x for f in s.support_forces],
                 turn=math.atan2(axis.x, axis.z), omega=s.angular_velocity.y,
@@ -622,22 +634,21 @@ def bound_frame(w, s, row):
                 returned=s.returned_joules, lost=s.dissipated_joules,
                 caught=list(s.tension_impulses), drive=[f.to_tuple() for f in s.socket_forces])
     # Независимая проверка сохранения углового момента всех девяти масс
-    # в свободном полёте, включая отдачу при подхвате задней пары.
+    # в свободном полёте, включая отдачу при подхвате последних опор.
     def spin(mass, at, velocity):
-        x, _, z = [a-b for a, b in zip(at, here['center'])]
-        dx, _, dz = [a-b for a, b in zip(velocity, row[4])]
-        return (z*dx-x*dz)*mass*.0001
-    here['angular'] = 50.*here['omega']+spin(500., p, row[3])+sum(
-        spin(10., h, v.to_tuple()) for h, v in zip(feet, s.hand_velocities))
+        x, y, z = [a-b for a, b in zip(at, here['center'])]
+        dx, dy, dz = [a-b for a, b in zip(velocity, row[4])]
+        return [d*mass*.0001 for d in (y*dz-z*dy, z*dx-x*dz, x*dy-y*dx)]
+    parts = [spin(500., p, row[3])] + [spin(10., h, v.to_tuple()) for h, v in zip(feet, s.hand_velocities)]
+    here['moment'] = [50.*w+sum(m) for w, m in zip(here['rotation_rate'], zip(*parts))]
+    here['angular'] = here['moment'][1]
     assert min(here['stored'], here['stroke_peak'], here['lost'], here['returned'], here['stroke']) >= -.00001
     if not row[8]:
         assert here['stroke_peak'] == 0.
     assert axis.z > 0. and not any(forces[1::2]) and not any(here['spring'][1::2])
-    assert sorted(row[8]) in ([0, 2, 4, 6], [0, 2], [], [4, 6]), row
+    assert set(row[8]) <= {0, 2, 4, 6} and len(row[8]) == len(set(row[8])), row
     assert sorted(row[7]) == sorted({0, 2, 4, 6}-set(row[8])), row
     assert not any(forces[i] for i in row[7])
-    for i in (0, 4):
-        assert abs(here['supportX'][i]-here['supportX'][i+2]) < .001
     assert all((mounts[i].get_world_location()-roots[i].get_world_location()).length() < .001
                for i in (1, 3, 5, 7))
     prior = path[-1] if path else None
@@ -658,15 +669,17 @@ def bound_frame(w, s, row):
         if len(path) <= 2 or len(path) > 8:
             assert abs(playback-1.) < 1.e-6, (row, playback)
     flights = report.setdefault('flights', [])
-    # При выходе с четырёх опор измеряем последний кадр до освобождения
-    # передних. При входе — первый кадр с уже поставленными задними.
-    if prior and len(prior['row'][8]) == 4 and sorted(row[8]) == [0, 2]:
-        assert max(prior['hand_dx']) < 0. and prior['row'][3][2] > 0., prior
-        assert max(prior['forces'][4::2]) < .001
+    # Проекция на направление конкретного прыжка, независимо от разворота.
+    def along(r, j):
+        angle = math.radians(j*8. if bound_test == 30 else 0.)
+        return [h[0]*math.cos(angle)+h[1]*math.sin(angle) for h in r['spans']]
+    if prior and len(prior['row'][8]) == 4 and len(row[8]) < 4:
+        assert max(along(prior, len(flights))) < 0. and prior['row'][3][2] > 0., prior
+        assert max(prior['forces'][i] for i in row[7]) < .001
         report.setdefault('front_off', []).append(len(path)-2)
-    if prior and sorted(prior['row'][8]) == [4, 6] and len(row[8]) == 4:
-        assert min(here['hand_dx']) > 0. and row[3][2] < 0., here
-        assert max(forces[0:4:2]) < .001
+    if prior and len(prior['row'][8]) < 4 and len(row[8]) == 4:
+        assert min(along(here, len(flights)-1)) > 0. and row[3][2] < 0., here
+        assert max(forces[i] for i in prior['row'][7]) < .001
         flight = flights[-1]
         front_off = report['front_off'][-1]
         flight.update(front_off=front_off, rear_on=len(path)-1)
@@ -675,7 +688,7 @@ def bound_frame(w, s, row):
         assert front_off < flight['lift'] < flight['touch'] < flight['rear_on']
         assert path[front_off]['row'][1] < path[flight['lift']]['row'][1]
         assert path[flight['touch']]['row'][1] < row[1]
-    far = not (series_only or refusal) and bool(flights)
+    far = len(flights) == (3 if series_only else 1) and report['edges'][1] > report['edges'][0]
     for i in row[8]:
         assert feet[i][0] >= report['edges'][1] if far else feet[i][0] <= report['edges'][0]
     for tips in previous.values():
@@ -685,9 +698,10 @@ def bound_frame(w, s, row):
         assert prior and not any(forces)
         assert sorted(row[7]) == [0, 2, 4, 6]
         if prior['row'][8]:
-            assert sorted(prior['row'][8]) == [0, 2] and min(prior['forces'][0:4:2]) > 0., prior
-            assert min(here['caught'][0:4:2]) > 0. and not any(here['caught'][4:])
-            flights.append(dict(lift=len(path)-2, speed=prior['row'][4][0]*.01))
+            released = set(prior['row'][8])
+            assert min(prior['forces'][i] for i in released) > 0., prior
+            assert {i for i, impulse in enumerate(here['caught']) if impulse > 0.} == released
+            flights.append(dict(lift=len(path)-2, speed=math.hypot(*prior['row'][4][:2])*.01))
         assert not previous
     if flights and 'touch' not in flights[-1]:
         flight = flights[-1]
@@ -698,11 +712,25 @@ def bound_frame(w, s, row):
         point[2] -= 490.*t*t
         assert math.dist(point, here['center']) < .002, (row, point, here['center'])
         assert math.dist(row[4], [v[0], v[1], v[2]-980.*t]) < .002
-        assert abs(here['angular']-start['angular']) < .005, (row, here['angular'], start['angular'])
+        assert math.dist(here['moment'], start['moment']) < .005, (row, here['moment'], start['moment'])
         if row[8]:
             assert max(forces) < .001 and all(s.hand_velocities[k].length() < .001 for k in row[8])
-            flight.update(touch=len(path)-1, seconds=t, travel=p[0]-start['row'][2][0],
-                          system=here['center'][0]-start['center'][0])
+            for k in row[8]:
+                if any(q['feet'][k][2] > feet[k][2]+5. for q in path[flight['lift']:-1]):
+                    continue
+                # При 3 Гц единственный кадр в воздухе может прийтись на
+                # конец полёта. Для уже свободной кисти нет импульса отрыва.
+                # Предел |dF/dt| даёт нижнюю оценку z через 50 мс (см).
+                assert k in start['row'][7] and not start['spring'][k] and t > .05
+                dt = .05
+                az = -980.-100.*start['drive'][k][2]/10.
+                jerk = 100.*3500./10.
+                dz = start['hand_vz'][k]*dt+az*dt**2/2.-jerk*dt**3/6.
+                clearance = start['feet'][k][2]+dz-feet[k][2]
+                assert clearance > 5., (k, clearance)
+                flight.setdefault('clearanceLowerCm', {})[str(k)] = clearance
+            flight.update(touch=len(path)-1, seconds=t, travel=math.dist(p[:2], start['row'][2][:2]),
+                          system=math.dist(here['center'][:2], start['center'][:2]))
             assert flight['travel'] > 0. and flight['system'] > 0.
     if case.endswith('view'):
         # Снять совместную работу по направлению внешних реакций.
@@ -728,12 +756,25 @@ def bound_frame(w, s, row):
     if body.actor_has_tag('StandComplete'):
         assert not (series_only or refusal) and len(flights) == 1 and not body.actor_has_tag('BoundSeries')
         at, land = [path[flights[0][k]] for k in ('lift', 'touch')]
-        assert sorted(at['row'][8]) == [0, 2] and sorted(land['row'][8]) == [4, 6]
+        rear, front = {26: (2, 4), 27: (2, 0), 28: (4, 0), 29: (2, 4)}.get(bound_test, (0, 4))
+        assert rear in at['row'][8] and front in land['row'][8], (at['row'], land['row'])
+        if not bound_test or bound_test == 31:
+            assert sorted(at['row'][8]) == [0, 2] and sorted(land['row'][8]) == [4, 6]
+        if bound_test == 31:
+            assert max(q['row'][2][2]+report['startHeightCm'] for q in path) > report['ridgeCm']+120.
         assert flights[0]['travel']+.001 >= report['edges'][1]-report['edges'][0]
-        assert math.dist(p, [600., 0., 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
+        assert math.dist(p, [report['goalCm'], 0., 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
     elif body.actor_has_tag('BoundSeries'):
         assert series_only and len(flights) == 3
-        assert math.dist(p, [1300., 0., 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
+        angles = [math.radians(j*8. if bound_test == 30 else 0.) for j in range(3)]
+        goal = [report['goalCm']/3*sum(f(a) for a in angles) for f in (math.cos, math.sin)]
+        if run_up:
+            assert flights[-1]['travel']+.001 >= report['edges'][1]-report['edges'][0]
+            assert max(f['travel'] for f in flights[:-1]) < flights[-1]['travel']
+        assert math.dist(p, [*goal, 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
+        for f, angle in zip(flights, angles):
+            vx, vy, _ = path[f['lift']]['row'][4]
+            assert abs(math.atan2(vy, vx)-angle) < .0001
         run = path[flights[0]['lift']:flights[-1]['touch']+1]
         assert all(b['row'][1] > a['row'][1] and b['row'][2][0] > a['row'][2][0] for a, b in zip(run, run[1:]))
         assert min(min(f['row'][3][0], f['row'][4][0]) for f in run) > 0.
@@ -742,8 +783,8 @@ def bound_frame(w, s, row):
             assert right['speed'] > left['speed']+.1
             # Включаем обе двухопорные фазы. Межкадровый минимум
             # сверяется отдельно по интегралу реакций в Bound carry.
-            entry = step[0]['row'][4][0]
-            slowest = min(f['row'][4][0] for f in step)
+            entry = math.hypot(*step[0]['row'][4][:2])
+            slowest = min(math.hypot(*f['row'][4][:2]) for f in step)
             assert slowest >= .85*entry, (entry, slowest)
             left.update(min_to_lift=slowest*.01, retained=slowest/entry)
             assert any(len(f['row'][8]) == 4 for f in step)
@@ -759,18 +800,20 @@ def bound_frame(w, s, row):
         return False
     assert body.get_editor_property('StanceValid')
     if 'arrival' not in report:
+        target_yaw = {26: 45., 27: 90., 28: 180., 29: 35.}.get(bound_test, 0.)
+        assert abs(math.remainder(body.get_actor_rotation().yaw-target_yaw, 360.)) < .001
         assert len(report['front_off']) == len(flights)
         for j, flight in enumerate(flights):
             start = flights[j-1]['rear_on'] if j else 0
             end = flights[j+1]['front_off'] if j+1 < len(flights) else len(path)-1
             a, b = flight['front_off'], flight['rear_on']
-            before, after = path[a]['row'][4][0], path[b]['row'][4][0]
-            speed = path[flight['lift']]['row'][4][0]
+            before, after = (math.hypot(*path[i]['row'][4][:2]) for i in (a, b))
+            speed = math.hypot(*path[flight['lift']]['row'][4][:2])
             assert 0. < speed-before < before and 0. < speed-after < after
             # При редких кадрах можно пропустить минимум и занизить
             # вклад четвёрки. Полный интеграл проверяет сам планировщик.
-            flight['min_before'] = min(r['row'][4][0] for r in path[start:a+1])*.01
-            flight['min_after'] = min(r['row'][4][0] for r in path[b:end+1])*.01
+            flight['min_before'] = min(math.hypot(*r['row'][4][:2]) for r in path[start:a+1])*.01
+            flight['min_after'] = min(math.hypot(*r['row'][4][:2]) for r in path[b:end+1])*.01
             if j:
                 # Следующий толчок с тех же четырёх захватов.
                 for r in path[start:a+1]:
@@ -839,9 +882,16 @@ def observe(w, now):
         if bounding:
             assert u.SystemLibrary.get_console_variable_float_value('beholder.LegForceRate') == 3500.
             u.SystemLibrary.execute_console_command(w, 'log LogTemp veryverbose')
-            if series_only:
-                press(w, 'LeftShift')
-            press(w, 'P')
+            if bound_test in (32, 33, 40, 41):
+                if bound_test in (33, 40):
+                    press(w, 'LeftShift')
+                press(w, 'LeftBracket' if bound_test in (32, 33) else 'RightBracket')
+            elif bound_test:
+                u.SystemLibrary.execute_console_command(w, f'beholder.Stand {bound_test}')
+            else:
+                if series_only:
+                    press(w, 'LeftShift')
+                press(w, 'P')
             phase = 'load'
             return False
         if jumping:
@@ -990,22 +1040,37 @@ def observe(w, now):
         origin = body.get_actor_location()
         if bounding:
             pads = sorted((a for a in u.GameplayStatics.get_all_actors_of_class(w, u.StaticMeshActor)
-                           if (a.get_actor_location()-origin).length() < 1200 and a.get_actor_enable_collision()
+                           if (a.get_actor_location()-origin).length() < (1900 if run_up else 1200) and a.get_actor_enable_collision()
                            and a.static_mesh_component.get_collision_enabled() != u.CollisionEnabled.NO_COLLISION),
                           key=lambda a: a.get_actor_location().x)
-            if series_only:
+            if series_only and not run_up:
                 slab, = pads
                 c, half = slab.get_actor_bounds(True)
                 edges = [c.x+half.x-origin.x, c.x-half.x-origin.x]
                 assert edges[0] >= 1500. and edges[1] < -200.
+                report['goalCm'] = 1300.
             else:
+                if bound_test == 31:
+                    ridge = pads.pop(1)
+                    assert abs(ridge.get_actor_location().x-origin.x-300.) < .01
+                    mid, extent = ridge.get_actor_bounds(True)
+                    report['ridgeCm'] = mid.z+extent.z-origin.z+267.
+                    assert abs(report['ridgeCm']-155.) < .01
                 left, right = [a.get_actor_bounds(True) for a in pads]
                 edges = [c.x+sign*half.x-origin.x for (c, half), sign in zip((left, right), (1, -1))]
-                assert abs(edges[1]-edges[0]-300.) < .001 and abs(left[0].z+left[1].z-right[0].z-right[1].z) < .001
-                assert abs(edges[0]-150.) < .001
+                gap, lip, finish = 300., 150., 600.
+                if bound_test == 32:
+                    gap, lip, finish = 150., 175., 410.
+                elif bound_test and bound_test >= 33:
+                    gap = gap_sizes[bound_test-(38 if run_up else 33)]
+                    lip = 850. if run_up else 150.
+                    finish = gap+(1000. if run_up else 260. if gap >= 400 else 300.)
+                assert abs(edges[1]-edges[0]-gap) < .001 and abs(left[0].z+left[1].z-right[0].z-right[1].z) < .001
+                assert abs(edges[0]-lip) < .001
+                report['goalCm'] = finish
                 c, half = left
             report['startHeightCm'] = origin.z-c.z-half.z
-            assert abs(report['startHeightCm']-267.) < .001
+            assert abs(report['startHeightCm']-(105. if bound_test == 32 else 267.)) < .001
             report['edges'] = edges
             if case == 'boundblock':
                 obstacle = block(w, origin, up)
@@ -1166,6 +1231,17 @@ def observe(w, now):
         if not rolling and not body.get_editor_property('StanceValid'):
             assert now < (200. if case == 'roll' else 55.)
             return False
+        if bounding and not body.actor_has_tag('BoundRefused'):
+            stance = api.gait_motion(body)
+            if str(stance.method) != 'Bound':
+                # В NullRHI за время фонового подбора могут пройти сотни
+                # секунд мира. Пока нет команды, проверяем неизменность стойки.
+                assert time.monotonic()-report.setdefault('waitStart', time.monotonic()) < 50.
+                assert (body.get_actor_location()-origin).length() < .001
+                assert sorted(stance.planted_slots) == [0, 2, 4, 6] and stance.velocity.length() < .001
+                return False
+            if 'waitStart' in report:
+                report['waitSeconds'] = time.monotonic()-report.pop('waitStart')
         phase = 'run'
     if phase == 'return_arena':
         assert now-mark < 15.

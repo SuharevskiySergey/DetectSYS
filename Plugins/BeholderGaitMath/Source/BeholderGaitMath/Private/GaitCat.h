@@ -2,8 +2,8 @@
 
 #include "GaitDynamics.h"
 
-// Симметричный прыжок. СИ, локальные X вперёд, Z вверх. Храним правую
-// кисть каждой пары, левая зеркальна. Верхние четыре массы в гнёздах.
+// Плоское начальное приближение для GaitPounce. СИ, X вперёд, Z вверх.
+// Используется только при подготовке исходных узлов оптимизатора.
 namespace GaitCat
 {
 using namespace GaitDynamics;
@@ -14,6 +14,18 @@ constexpr double Wrist=.0625,Height=.0698;
 // В стартовой стойке проекция центра шара находится между парами.
 // Передняя пара держит плиту, пока оба гнезда не пройдут над кистями.
 constexpr double Rise=2.67,Run=13.,Lane=.65,Rear=-.078,Front=.82;
+struct FStance
+{
+    double Z,Back,Lead,Width;
+    FVector Contact(bool Ahead,double Side) const
+    {
+        return FVector(Ahead ? Lead : Back,Side*(Ahead ? Width : R),Height);
+    }
+};
+constexpr FStance Raised{Rise,Rear,Front,Lane};
+// В низкой стойке до отрыва меньше вертикального хода. Передние кисти
+// выносим дальше: при проходе корпуса над ними работают обе пружины.
+constexpr FStance Normal{1.05,-.1,1.4346980871907387,.7};
 inline FVector Plane(FVector V) { return FVector(V.X,0.,V.Z); }
 inline FVector Rotate(FVector V,double Q)
 {
@@ -294,18 +306,4 @@ struct FSlice
     double Until;
 };
 
-struct FPath
-{
-    FVector Origin;
-    FQuat Face;
-    FQuat Down[4];
-    TArray<FStep> Steps;
-    TArray<FSlice> Slices;
-    FVector World(FVector Local) const { return Origin+Face.RotateVector(Local)*100.; }
-    FState State(const FBody& S) const
-    {
-        return {World(S.Center()),Face.RotateVector(S.Velocity())*100.,
-            Face.GetAxisY()*S.W,Face*FQuat(FVector::RightVector,S.Q)};
-    }
-};
 }

@@ -1,6 +1,6 @@
 // Внутри GaitSurface. Разрез кадра и целый интервал пользуются одной
 // плотной интегральной кривой. Индекс следующей посадки не сдвигается.
-bool FPlan::CatShape(FSample& S,const GaitCat::FBody& Pose) const
+bool FPlan::CatShape(FSample& S,const GaitPounce::FPose& Pose) const
 {
     const auto& Path=*CatPath;
     const auto State=Path.State(Pose);
@@ -17,9 +17,7 @@ bool FPlan::CatShape(FSample& S,const GaitCat::FBody& Pose) const
             Foot.Rotation=Frame.GetRotation()*S.Last[I];
             continue;
         }
-        const double Side=FMath::Sign((Frame.GetLocation()-State.Center)|Path.Face.GetAxisY());
-        auto Hand=Pose.Hand[K/2];
-        Hand.Y*=Side;
+        const auto Hand=Pose.Hand[K];
         const auto At=Path.World(Hand);
         if (!Foot.Tripod)
         {
@@ -38,7 +36,7 @@ bool FPlan::CatShape(FSample& S,const GaitCat::FBody& Pose) const
         const FVector Tip=Frame.InverseTransformPosition(Foot.Head());
         if (!CatChain(S.Points[I],Tip,S.Last[I].GetAxisZ(),Limits[I])) return false;
     }
-    S.Falling=!S.Loaded(0) && !S.Loaded(2);
+    S.Falling=!S.Loaded(0) && !S.Loaded(1) && !S.Loaded(2) && !S.Loaded(3);
     return true;
 }
 
@@ -53,7 +51,7 @@ bool FPlan::CatAdvance(int J,double Seconds,GaitDynamics::FState& State,GaitDyna
     const auto& Step=Path.Steps[Slice.Step];
     const double U=Slice.Until-B.Seconds/Step.Dt;
     const double V=Partial ? U+Seconds/Step.Dt : Slice.Until;
-    const bool Kick=Step.CatchImpulse>0. && U<1.e-10;
+    const bool Kick=U<1.e-10 && !Step.Mask && Slice.Step>0 && Path.Steps[Slice.Step-1].Mask;
     if (Seconds<=0. || V>1.+1.e-9 || U< -1.e-9 || !OnFeet() || ForceRate()!=3500.) return false;
     const auto Base=Kick ? Path.Steps[Slice.Step-1].At(1.) : Step.At(U);
     const auto Entry=Path.State(Base);
@@ -67,7 +65,7 @@ bool FPlan::CatAdvance(int J,double Seconds,GaitDynamics::FState& State,GaitDyna
         Partial->Seconds=Seconds;
         Partial->OpenBeforeLoad=false;
         for (int K=0;K<4;++K)
-            if (!Step.Hold[K/2]) Partial->Feet[K].Tripod=false;
+            if (!Step.Held(K)) Partial->Feet[K].Tripod=false;
         FSweepBatch Batch;
         if (!CatShape(*Partial,ExitPose) || !Clear(A,*Partial,Batch,true) || !Clear(*Partial,B,Batch,true)) return false;
     }
@@ -75,49 +73,44 @@ bool FPlan::CatAdvance(int J,double Seconds,GaitDynamics::FState& State,GaitDyna
     if (!Center(Pose).Equals(Final.Center,1.e-6) || !Pose.Body.GetRotation().Equals(Final.Orientation,1.e-8) ||
         Final.Omega.Size()>SpinLimit()) return false;
     const auto Up=FVector::UpVector;
-    auto Load=[&](double T,const GaitCat::FBody& Part,FForces& Out)
+    auto Load=[&](double T,const GaitPounce::FPose& Part,FForces& Out)
     {
-        const double Alpha=Step.Angular(T);
-        const auto Offset=GaitCat::Bias(Part.Q);
-        const auto Acc=Step.Accel+Step.Jerk*T-GaitCat::Perp(Offset)*Alpha+Offset*(Part.W*Part.W);
+        const auto Alpha=Step.Angular(Part,T),W=Part.Omega();
+        auto Rotating=[&](FVector R){return (Alpha^R)+(W^(W^R));};
+        const auto Acc=Step.Accel+Step.Jerk*T-Rotating(Part.Bias());
         Out.Hands.Coupled=true;
         for (int K=0;K<8;++K)
         {
-            const int I=FSample::Slot(K);
-            const int Pair=(K%4)/2;
             if (K>=4)
             {
                 // Верхние глаза не участвуют в толчке. Удержание в гнезде
                 // воспринимает только инерцию, привод продолжает нести вес.
-                const auto Arm=GaitCat::Rotate(FVector(Pair ? GaitCat::R : -GaitCat::R,0.,GaitCat::R),Part.Q);
-                Out.Hands.Velocity[K]=Path.Face.RotateVector(Part.Velocity()+GaitCat::Perp(Arm)*Part.W)*100.;
-                Out.Hands.Inertial[K]=Path.Face.RotateVector(Acc+GaitCat::Perp(Arm)*Alpha-Arm*(Part.W*Part.W))*HeadMass;
+                const auto Arm=Part.Q.RotateVector(GaitPounce::Arm(K));
+                Out.Hands.Velocity[K]=Path.Frame.RotateVector(Part.Velocity()+(W^Arm))*100.;
+                Out.Hands.Inertial[K]=Path.Frame.RotateVector(Acc+Rotating(Arm))*HeadMass;
                 Out.Hands.Seat[K]=-Out.Hands.Inertial[K];
                 continue;
             }
-            const auto Drive=Path.Face.RotateVector(Step.Drive[Pair]+Step.Change[Pair]*T);
-            Out.Hands.Velocity[K]=Path.Face.RotateVector(Part.Speed[Pair])*100.;
-            if (Step.Hold[Pair])
+            const auto Drive=Path.Frame.RotateVector(Step.Drive[K]+Step.Change[K]*T);
+            Out.Hands.Velocity[K]=Path.Frame.RotateVector(Part.Speed[K])*100.;
+            if (Step.Held(K))
             {
-                auto Push=Step.Push[Pair];
-                Push.Y*=FMath::Sign(((Roots[I]*Pose.Body).GetLocation()-Final.Center)|Path.Face.GetAxisY());
-                Out.Hands.Suspension[K]=Path.Face.RotateVector(Push);
+                Out.Hands.Suspension[K]=Path.Frame.RotateVector(Step.Push[K]);
                 Out.Feet[K]=Drive+Out.Hands.Suspension[K]+Up*HeadWeight;
             }
             else Out.Hands.Inertial[K]=-Drive-Up*HeadWeight;
-            if (Kick && !Pair) Out.Hands.Tension[K]=Step.CatchImpulse;
+            if (Kick) Out.Hands.Tension[K]=Step.Impulse[K];
         }
-        Out.Total.Force=Path.Face.RotateVector(Acc+Up*Gravity)*Mass;
-        Out.Total.Torque=Path.Face.GetAxisY()*(Inertia*Alpha);
+        Out.Total.Force=Path.Frame.RotateVector(Acc+Up*Gravity)*Mass;
+        Out.Total.Torque=Path.Frame.RotateVector(Alpha)*Inertia;
     };
     FForces Mid,Last;
     Load(.5*(U+V),Step.At(.5*(U+V)),Mid);
     Load(V,ExitPose,Last);
     for (int K=0;K<4;++K)
     {
-        const int Pair=K/2;
-        if (!Forces.Hands.Velocity[K].Equals(Path.Face.RotateVector(Base.Speed[Pair])*100.,.00001)) return false;
-        if (!Step.Hold[Pair]) continue;
+        if (!Forces.Hands.Velocity[K].Equals(Path.Frame.RotateVector(Base.Speed[K])*100.,.00001)) return false;
+        if (!Step.Held(K)) continue;
         const auto StartLoad=Mid.Feet[K]*2.-Last.Feet[K];
         if (!A.Loaded(K) || !Pose.Loaded(K) || StartLoad.Z<-.0001 || Last.Feet[K].Z<-.0001 ||
             FMath::Max(StartLoad.Size(),Last.Feet[K].Size())>MaterialLoad(*this,Pose.Foot(K))) return false;

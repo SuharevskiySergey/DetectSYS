@@ -376,12 +376,13 @@ static bool Bounds(FPlan& P,const FGoal& Goal)
     const auto& S=P.Route[0];
     const auto& Q=P.Dynamics.Orientation;
     const auto Delta=Goal.Center-P.Dynamics.Center;
-    const bool Feline=P.Host->ActorHasTag("BeholderJumpStand");
+    const bool Feline=Goal.Pounce || P.Host->ActorHasTag("BeholderJumpStand");
     if (!IsTelekinesisSuppressed(P.Host.Get()) || !Still(P) || !Balanced(P) || S.Missing ||
         Holds(S)!=4 || S.Swing>=0 || Q.GetAxisZ().Z<.999999 ||
         !Goal.Velocity.IsZero() ||
-        !Goal.AngularVelocity.IsZero() || (Delta|Q.GetAxisX())<=0. ||
-        (!Feline && FMath::Abs(Delta.Z)>.001) || FMath::Abs(Delta|Q.GetAxisY())>.001) return false;
+        !Goal.AngularVelocity.IsZero() || Delta.Size2D()<.001 ||
+        (!Feline && ((Delta|Q.GetAxisX())<=0. || FMath::Abs(Delta.Z)>.001 ||
+                     FMath::Abs(Delta|Q.GetAxisY())>.001))) return false;
     for (int K=0;K<4;++K)
         if (!S.Loaded(K) || S.Feet[K].Normal.Z<.99999 || S.Feet[K].Grip ||
             !S.Points[2*K+1].Last().IsZero()) return false;

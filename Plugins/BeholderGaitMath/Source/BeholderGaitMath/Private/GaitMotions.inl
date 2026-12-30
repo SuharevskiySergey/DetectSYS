@@ -80,6 +80,7 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
     auto& S=Plan->Route[0];
     Plan->Directed=true;
     Plan->Dynamics=Source.Dynamics;
+    Plan->PouncePreview=Source.PouncePreview;
     // У проходной точки навигатор уже мог завершить окно и снять Running.
     // Остаток текущего кадра принадлежит телу, а не завершённой команде.
     if (Source.Running || (Source.Effort.Hands.Coupled && !Source.Deploying))
