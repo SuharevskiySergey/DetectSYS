@@ -20,6 +20,14 @@ report = dict(case=case, rows=[], slip=0., rate=0., swings=0, recoil=0., headSpe
                coupled=0, images=[], fieldPeak=0., repeats=0, worstDelay=0., stalled={}, tension=0.)
 if case == 'courseshift':
     case = 'course'
+walk_starts = {'walklink': (-1870., 0., 105.), 'walklane': (1058., 0., 0.), 'walkgrade': (3990., 0., 0.)}
+if case in walk_starts:
+    case = 'bare'
+if case in ('roadvary', 'roadpairs', 'roadview'):
+    case = 'road'
+walk_targets = {'level80': 80., 'level220': 220., 'duck': 880., 'ledge55': 680.}
+if case in walk_targets:
+    case = 'walk'
 detour = case in ('farwall', 'farswap', 'farmirror')
 if detour:
     case = 'walk'
@@ -56,6 +64,9 @@ vines = case.startswith('vine')
 reach_from_hook = case in ('vinecatchone', 'vinecatchtwo', 'vinecatchblock', 'vinecatchcut', 'vinecatchweak')
 anchor_turn = reach_from_hook or case in ('vineone', 'vinepair')
 jumping = case.startswith('jump')
+bounding = case.startswith('bound')
+series_only = case.startswith('boundseries')
+refusal = case in ('boundblock', 'boundweak', 'boundlost')
 hook_jump = case in ('jumpceiling', 'jumpwall', 'jumplost', 'jumpweak')
 on_approach = case in ('vinedelay', 'vineturnoff', 'vineabort', 'vinefuture', 'vinenew', 'vineswap')
 redirecting = case in ('vineredirect', 'vineup', 'vineturn', 'vinerelay')
@@ -239,7 +250,7 @@ def sample(body, s):
         velocity += s.hand_velocities[i]*10.
         f = s.socket_forces[i]
         report['tension'] = max(report['tension'], s.tension_impulses[i])
-        body_force += f+s.seat_forces[i]+s.tether_forces[i]
+        body_force += f+s.seat_forces[i]+s.tether_forces[i]+s.suspension_forces[i]
         assert f.length() <= s.leg_limits[i]+.001, (i, f, s.leg_limits[i])
         reaction = sum((a*5684. for k, a in zip(slots, forces) if k == i), zero)
         assert (reaction-s.support_forces[i]).length() < .001
@@ -250,6 +261,25 @@ def sample(body, s):
     assert (center/580.-s.system_center).length() < .001
     assert (velocity/580.-s.system_velocity).length() < .001
     assert (body_force-up*4900.-acceleration*5.).length() < .01, (body_force, acceleration)
+    if str(s.method) == 'Walk' and case in ('road', 'steps', 'bare', 'course', 'rate', 'walk'):
+        # Проверять и те кадры, которые не попали в разреженный журнал.
+        # На стыке с лазанием метод уже может называться Walk, хотя
+        # неподвижная четвёрка осталась от предыдущей поверхности.
+        roles = report.setdefault('quartet', dict(stance=0, swing=0, transition=0, moving=0,
+                                                   reserveReaction=0., minHeld=4))
+        free, held = list(api.swing_slots(body)), list(s.planted_slots)
+        active = s.velocity.length() > .001 or s.angular_velocity.length() > .0001 or bool(free)
+        if not active and sorted(held) != [0, 2, 4, 6]:
+            assert len(set(held)) == len(held) == 4, (s.elapsed, held)
+            roles['transition'] += 1
+        else:
+            assert len(free) <= 1 and sorted(free+held) == [0, 2, 4, 6], (s.elapsed, free, held)
+            roles['swing' if free else 'stance'] += 1
+            roles['moving'] += int(active)
+            roles['minHeld'] = min(roles['minHeld'], len(held))
+            reserve = max(s.support_forces[i].length() for i in (1, 3, 5, 7))
+            roles['reserveReaction'] = max(roles['reserveReaction'], reserve)
+            assert not reserve and not any(i % 2 for i in slots), (s.elapsed, reserve, slots)
 
 
 def check_moment(s, held, row):
@@ -540,6 +570,168 @@ def last_hook(s, row):
     return False
 
 
+def lost_landing(w, s, row):
+    global phase, mark
+    first = report['drop']
+    dt = row[1]-first[1]
+    assert s.suppressed and not s.field_spent and not s.reached and not row[8] and not previous, row
+    assert not body.actor_has_tag('StandComplete') and not body.actor_has_tag('BoundSeries')
+    assert dt > 0. and row[0]-first[0] < 4., (row, first)
+    assert math.dist(row[4], [first[4][0], first[4][1], first[4][2]-980.*dt]) < .01, (row, first)
+    if dt >= .36:
+        assert str(s.method) != 'Bound' and row[2][0] > first[2][0]+100.
+        report.update(rest=row, tags=[str(t) for t in body.tags])
+        phase, mark = 'return_arena', row[0]
+        press(w, 'BackSpace')
+    return False
+
+
+def bound_frame(w, s, row):
+    global phase, mark
+    assert s.suppressed and not s.field_spent and not s.contact_force.length() and row[0] < 80., row
+    assert report.setdefault('fieldImpulse', s.field_impulse.to_tuple()) == s.field_impulse.to_tuple()
+    assert not body.actor_has_tag('StandFailed')
+    if body.actor_has_tag('BoundRefused'):
+        assert refusal and not report.get('bounds') and not body.actor_has_tag('StandComplete')
+        assert body.get_editor_property('StanceValid') and sorted(row[8]) == [0, 2, 4, 6]
+        assert math.dist(row[2], zero.to_tuple()) < .001 and s.velocity.length() < .001
+        if row[0]-report.setdefault('arrival', row)[0] >= .65:
+            report.update(rest=row, tags=[str(t) for t in body.tags], flights=[])
+            phase, mark = 'return_arena', row[0]
+            press(w, 'BackSpace')
+        return False
+    if str(s.method) != 'Bound':
+        assert row[0] < 19. and 'bounds' not in report, (row, list(body.tags))
+        return False
+    assert s.selected_goal == 0
+    assert body.actor_has_tag('BoundRefused') == refusal, (case, row, list(body.tags))
+    p = row[2]
+    feet = [(m.get_world_location()-origin).to_tuple() for m in mounts]
+    forces = [f.length() for f in s.support_forces]
+    path = report.setdefault('bounds', [])
+    axis = body.get_actor_up_vector()
+    here = dict(row=row, center=(s.system_center-origin).to_tuple(), feet=feet, forces=forces,
+                turn=math.atan2(axis.x, axis.z), omega=s.angular_velocity.y,
+                spring=[f.length() for f in s.suspension_forces], stroke=s.compression_cm,
+                stored=s.stored_joules, returned=s.returned_joules, lost=s.dissipated_joules,
+                caught=list(s.tension_impulses), drive=[f.to_tuple() for f in s.socket_forces])
+    # Независимая проверка сохранения углового момента всех девяти масс
+    # в свободном полёте, включая отдачу при подхвате задней пары.
+    def spin(mass, at, velocity):
+        x, _, z = [a-b for a, b in zip(at, here['center'])]
+        dx, _, dz = [a-b for a, b in zip(velocity, row[4])]
+        return (z*dx-x*dz)*mass*.0001
+    here['angular'] = 50.*here['omega']+spin(500., p, row[3])+sum(
+        spin(10., h, v.to_tuple()) for h, v in zip(feet, s.hand_velocities))
+    assert min(here['stored'], here['lost'], here['returned'], here['stroke']) >= -.00001
+    assert axis.z > 0. and not any(forces[1::2]) and not any(here['spring'][1::2])
+    assert sorted(row[8]) in ([0, 2, 4, 6], [0, 2], [], [4, 6]), row
+    assert sorted(row[7]) == sorted({0, 2, 4, 6}-set(row[8])), row
+    assert all((mounts[i].get_world_location()-roots[i].get_world_location()).length() < .001
+               for i in (1, 3, 5, 7))
+    prior = path[-1] if path else None
+    # Проверять и подготовку, и торможение. Стабильная конечная поза
+    # сама по себе не исключает перелёта с последующим откатом.
+    assert min(row[3][0], row[4][0]) >= -.001 and p[0] >= -.001, row
+    if prior:
+        assert p[0]+.001 >= prior['row'][2][0] and here['center'][0]+.001 >= prior['center'][0], row
+        assert all(here[k]+1.e-6 >= prior[k] for k in ('returned', 'lost')), (row, here['returned'], here['lost'])
+    path.append(here)
+    if case.endswith('normal'):
+        if len(path) in (2, 6):
+            press(w, 'O')
+        if len(path) == 4:
+            assert u.GameplayStatics.get_global_time_dilation(w) < 1.
+        if len(path) > 8:
+            assert abs(u.GameplayStatics.get_global_time_dilation(w)-1.) < 1.e-6
+    flights = report.setdefault('flights', [])
+    far = not (series_only or refusal) and bool(flights)
+    for i in row[8]:
+        assert feet[i][0] >= report['edges'][1] if far else feet[i][0] <= report['edges'][0]
+    for tips in previous.values():
+        assert len(tips) == 3
+        assert all(t.x-origin.x >= report['edges'][1] if far else t.x-origin.x <= report['edges'][0] for t in tips)
+    if not row[8]:
+        assert prior and not any(forces)
+        assert sorted(row[7]) == [0, 2, 4, 6]
+        if prior['row'][8]:
+            assert sorted(prior['row'][8]) == [0, 2] and min(prior['forces'][0:4:2]) > 0., prior
+            assert min(here['caught'][0:4:2]) > 0. and not any(here['caught'][4:])
+            flights.append(dict(lift=len(path)-2, speed=prior['row'][4][0]*.01))
+        assert not previous
+    if flights and 'touch' not in flights[-1]:
+        flight = flights[-1]
+        start = path[flight['lift']]
+        t = row[1]-start['row'][1]
+        v = start['row'][4]
+        point = [a+b*t for a, b in zip(start['center'], v)]
+        point[2] -= 490.*t*t
+        assert math.dist(point, here['center']) < .002, (row, point, here['center'])
+        assert math.dist(row[4], [v[0], v[1], v[2]-980.*t]) < .002
+        assert abs(here['angular']-start['angular']) < .005, (row, here['angular'], start['angular'])
+        if row[8]:
+            assert max(forces) < .001 and all(s.hand_velocities[k].length() < .001 for k in row[8])
+            flight.update(touch=len(path)-1, seconds=t, travel=p[0]-start['row'][2][0],
+                          system=here['center'][0]-start['center'][0])
+            assert flight['travel'] > 0. and flight['system'] > 0.
+    if case.endswith('view'):
+        key = ('finish' if s.reached else 'flight'+str(len(flights)) if not row[8] and row[4][2] < 10.
+               else 'gather' if series_only and flights and sorted(row[8]) == [0, 2, 4, 6] and len(flights) == 1
+               else 'brake' if flights and sorted(row[8]) == [4, 6] and here['stored'] > 1000.
+               else 'ready' if not flights and sorted(row[8]) == [0, 2] and p[2] < -110.
+               else 'stance' if len(path) == 1 and len(row[8]) == 4 and abs(p[2]) < .1 else '')
+        if key and key not in report.setdefault('seen', []):
+            report['seen'].append(key)
+            capture(w, row)
+    if not s.reached:
+        return False
+    assert sorted(row[8]) == [0, 2, 4, 6]
+    assert sorted(previous) == sorted(row[8])
+    assert s.velocity.length() < .001 and s.angular_velocity.length() < .0001
+    assert all(v.length() < .001 for v in s.hand_velocities)
+    if body.actor_has_tag('StandComplete'):
+        assert not (series_only or refusal) and len(flights) == 1 and not body.actor_has_tag('BoundSeries')
+        at, land = [path[flights[0][k]] for k in ('lift', 'touch')]
+        assert sorted(at['row'][8]) == [0, 2] and sorted(land['row'][8]) == [4, 6]
+        assert flights[0]['travel']+.001 >= report['edges'][1]-report['edges'][0]
+        assert math.dist(p, [600., 0., 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
+    elif body.actor_has_tag('BoundSeries'):
+        assert series_only and len(flights) == 3
+        assert math.dist(p, [1300., 0., 105.-report['startHeightCm']]) < .01 and abs(here['turn']) < .001
+        run = path[flights[0]['lift']:flights[-1]['touch']+1]
+        assert all(b['row'][1] > a['row'][1] and b['row'][2][0] > a['row'][2][0] for a, b in zip(run, run[1:]))
+        assert min(min(f['row'][3][0], f['row'][4][0]) for f in run) > 0.
+        for left, right in zip(flights, flights[1:]):
+            step = path[left['touch']:right['lift']+1]
+            assert right['speed'] > left['speed']+.1
+            assert any(len(f['row'][8]) == 4 for f in step)
+            assert max(f['stored'] for f in step) > 1000.
+            assert step[-1]['returned'] > step[0]['returned']+1000.
+        for flight in flights:
+            at, land = [path[flight[k]] for k in ('lift', 'touch')]
+            assert sorted(at['row'][8]) == [0, 2] and sorted(land['row'][8]) == [4, 6]
+    else:
+        return False
+    assert body.get_editor_property('StanceValid')
+    if 'arrival' not in report:
+        # Один присед на опорную фазу. В полёте вершина дуги естественна.
+        basins = []
+        for first, last in zip([0]+[f['touch'] for f in flights], [f['lift'] for f in flights]+[len(path)-1]):
+            z = [a['row'][2][2] for a in path[first:last+1]]
+            low = z.index(min(z))
+            assert all(b <= a+.001 for a, b in zip(z[:low], z[1:low+1])), (case, first, last, z)
+            assert all(b+.001 >= a for a, b in zip(z[low:], z[low+1:])), (case, first, last, z)
+            basins.append([first, first+low, last, z[0], z[low], z[-1]])
+        report['basins'] = basins
+    arrival = report.setdefault('arrival', row)
+    if min(row[0]-arrival[0], row[1]-arrival[1]) < .6:
+        return False
+    report.update(rest=row, tags=list(body.tags))
+    phase, mark = 'return_arena', row[0]
+    press(w, 'BackSpace')
+    return False
+
+
 def observe(w, now):
     global phase, body, origin, mounts, mark, before, previous, last_swing, old, last_change, deck, deck_start
     global eye, aiming, target, navigator, planes, roots
@@ -582,6 +774,14 @@ def observe(w, now):
                 cam.set_actor_location_and_rotation(focus+eye, (-eye).rotator(), False, True)
                 cam.camera_component.set_field_of_view(61.)
                 u.GameplayStatics.get_player_controller(w, 0).set_view_target_with_blend(cam)
+        if bounding:
+            assert u.SystemLibrary.get_console_variable_float_value('beholder.LegForceRate') == 3500.
+            u.SystemLibrary.execute_console_command(w, 'log LogTemp veryverbose')
+            if series_only:
+                press(w, 'LeftShift')
+            press(w, 'P')
+            phase = 'load'
+            return False
         if jumping:
             u.SystemLibrary.execute_console_command(w, 'log LogTemp verbose')
             if case == 'jumpcut':
@@ -661,6 +861,8 @@ def observe(w, now):
                 toggle(w)
                 phase = 'enable'
                 return False
+            if report['case'] == 'roadpairs':
+                u.SystemLibrary.execute_console_command(w, 'beholder.CompareGroundPairs 1')
             stand = {'gap': 8, 'road': 11, 'bare': 11, 'surface': 11, 'bareedge': 13, 'loss': 9, 'steps': 6, 'trip': 15, 'split': 16, 'drop': 17,
                      'shove': 18, 'view': 5, 'walk': 5, 'rate': 5, 'noticeview': 6, 'barrier': 5, 'corner': 5}[case]
             if case == 'bareedge':
@@ -724,6 +926,47 @@ def observe(w, now):
             return False
         body, = [a for a in actors if a.get_class().get_name() == 'BP_BeholderEight_C']
         origin = body.get_actor_location()
+        if bounding:
+            pads = sorted((a for a in u.GameplayStatics.get_all_actors_of_class(w, u.StaticMeshActor)
+                           if (a.get_actor_location()-origin).length() < 1200 and a.get_actor_enable_collision()
+                           and a.static_mesh_component.get_collision_enabled() != u.CollisionEnabled.NO_COLLISION),
+                          key=lambda a: a.get_actor_location().x)
+            if series_only:
+                slab, = pads
+                c, half = slab.get_actor_bounds(True)
+                edges = [c.x+half.x-origin.x, c.x-half.x-origin.x]
+                assert edges[0] >= 1500. and edges[1] < -200.
+            else:
+                left, right = [a.get_actor_bounds(True) for a in pads]
+                edges = [c.x+sign*half.x-origin.x for (c, half), sign in zip((left, right), (1, -1))]
+                assert abs(edges[1]-edges[0]-300.) < .001 and abs(left[0].z+left[1].z-right[0].z-right[1].z) < .001
+                assert abs(edges[0]-150.) < .001
+                c, half = left
+            report['startHeightCm'] = origin.z-c.z-half.z
+            assert abs(report['startHeightCm']-250.) < .001
+            report['edges'] = edges
+            if case == 'boundblock':
+                obstacle = block(w, origin, up)
+                obstacle.set_actor_scale3d(u.Vector(.35, 4., 4.))
+                obstacle.set_actor_location_and_rotation(origin+u.Vector(300., 0., -70.), u.Rotator(), False, True)
+                report['block'] = (obstacle.get_actor_location()-origin).to_tuple()
+            if case == 'boundweak':
+                pads[1].set_editor_property('tags', ['BeholderKnown'])
+                pads[1].static_mesh_component.set_editor_property('component_tags', ['BeholderStrengthN=55'])
+                assert api.knows_support(body, pads[1])
+            if case == 'boundlost':
+                pads[1].set_actor_enable_collision(False)
+            if case == 'boundairloss':
+                deck = pads[1]
+        if report['case'] in walk_starts:
+            finish, = u.GameplayStatics.get_all_actors_with_tag(w, 'BeholderWalkFinish')
+            start_point, = u.GameplayStatics.get_all_actors_with_tag(w, 'BeholderWalkStart')
+            assert all('UEDPIE_' in a.get_path_name() and a.get_world() == w for a in (finish, body))
+            assert not body.get_editor_property('StanceValid')
+            finish.set_editor_property('tags', list(finish.get_editor_property('tags'))+['BeholderLaneProbe'])
+            begin = start_point.get_actor_location()+u.Vector(*walk_starts[report['case']])
+            assert body.set_actor_location(begin, False, True)
+            report['entry'] = (begin-origin).to_tuple()
         if report['case'] == 'courseshift':
             # Сдвинуть только выходную грань последнего уступа на 6 см
             # в сторону дороги, сохранив стык с предыдущим уступом.
@@ -785,16 +1028,26 @@ def observe(w, now):
             finish.set_editor_property('tags', list(finish.get_editor_property('tags'))+['BeholderShortTrail'])
             finish.set_actor_location(origin+u.Vector(48., 0., 0.), False, True)
             assert (finish.get_actor_location()-origin-u.Vector(48., 0., 0.)).length() < .01
-        if case in ('corner', 'stepcut'):
+        if case in ('corner', 'stepcut') or report['case'] in walk_targets:
             navigator, = [a for a in actors if a != body]
             target, = [a for a in u.GameplayStatics.get_all_actors_of_class(w, u.TargetPoint)
                        if (a.get_actor_location()-origin-u.Vector(2000, 0, 0)).length() < .1]
             assert 'UEDPIE_' in target.get_path_name() and navigator.get_world() == w
             # Теперь вся открытая прямая проходится без затрат поля.
             # Оставить короткую цель для проверки отключения под нагрузкой.
-            distance = 20. if case == 'corner' else 154.
+            distance = walk_targets[report['case']] if case == 'walk' else {'corner': 20., 'stepcut': 154.}[case]
             target.set_actor_location(origin+u.Vector(distance, 0., 0.), False, True)
             report['target'] = (target.get_actor_location()-origin).to_tuple()
+            if report['case'] == 'duck':
+                slab = block(w, origin, up)
+                slab.set_actor_scale3d(u.Vector(2., 6., .2))
+                slab.set_actor_location_and_rotation(origin+u.Vector(440., 0., 20.), u.Rotator(), False, True)
+                report['block'] = (slab.get_actor_location()-origin).to_tuple()
+            if report['case'] == 'ledge55':
+                slab = block(w, origin, up)
+                slab.set_actor_scale3d(u.Vector(2., 5., .55))
+                slab.set_actor_location_and_rotation(origin+u.Vector(240., 0., -77.5), u.Rotator(), False, True)
+                report['block'] = (slab.get_actor_location()-origin).to_tuple()
         if case == 'barrier' or detour:
             # Перекрыть полосу целиком перед дальней целью на 20 м.
             wall, = [a for a in u.GameplayStatics.get_all_actors_of_class(w, u.StaticMeshActor)
@@ -952,6 +1205,15 @@ def observe(w, now):
         spin = s.angular_impulse-old[4]-(s.angular_velocity-old[5])*50.
         assert delta.length() < .01 and spin.length() < .01, (row, delta, spin)
     old = (s.elapsed, list(s.socket_forces), s.linear_impulse, s.velocity, s.angular_impulse, s.angular_velocity)
+    if bounding:
+        if case == 'boundairloss' and 'drop' in report:
+            return lost_landing(w, s, row)
+        ready = bound_frame(w, s, row)
+        if case == 'boundairloss' and not row[8] and report.get('flights'):
+            assert 'UEDPIE_' in deck.get_path_name() and deck.get_world() == w
+            deck.set_actor_enable_collision(False)
+            report['drop'] = row
+        return ready
     if detour:
         assert s.suppressed and s.field_spent == 0. and not report['repeats'], row
         # Положение треноги — среднее трёх ударных точек, а не центр глаза.
@@ -1977,10 +2239,25 @@ def observe(w, now):
     if case == 'roll':
         report['spin'] = max(report.get('spin', 0.), s.angular_velocity.length())
         report['press'] = max(report.get('press', 0.), s.contact_force.z)
-    if case == 'road' and p.x >= 2839.9:
+    if case == 'road' and 'through' not in report and s.selected_goal == 1:
+        assert abs(p.x-2000.) < .1 and abs(s.velocity.x-20.) < .05, row
+        report['through'] = row
+    if case == 'road' and s.selected_goal >= 2:
+        assert 'through' in report and abs(p.x-2840.) < .1 and s.velocity.length() < .001, row
+        assert s.suppressed and not report['repeats'] and not swing and row[8] == [0, 2, 4, 6]
         assert report['swings'] >= 20 and report['recoil'] > 10.
         report['finish'] = row
         return True
+    if report['case'] == 'roadvary':
+        # Разные разрезы одного переноса перед проходной целью и на плитах.
+        # Изменение длительности касается только мира изолированного PIE.
+        assert s.suppressed and not report['repeats'], row
+        if 1860. <= p.x < 2030. or 2240. <= p.x < 2650.:
+            scale = (.091032, .825592, .54, .23, .98, .18, .7)[report['frames'] % 7]
+            u.GameplayStatics.set_global_time_dilation(w, scale)
+            report.setdefault('cuts', []).append([p.x, now, s.elapsed, swing, scale])
+        elif 'cuts' in report:
+            u.GameplayStatics.set_global_time_dilation(w, 1.)
     if case == 'surface':
         assert now < 120. and s.suppressed and not report['repeats'], row
         assert len(s.planted_slots) >= 3
@@ -2096,6 +2373,29 @@ def observe(w, now):
                 u.SystemLibrary.execute_console_command(w, 'beholder.TraceStride '+str(trace))
                 report['trace'] = trace
         report.setdefault('goals', {}).setdefault(str(s.selected_goal), [now, p.to_tuple()])
+        if report['case'] == 'walkgrade':
+            # Один отказ на входе в склон не должен зациклить поиск
+            # из той же стойки на весь бюджет изолированного стенда.
+            progress = report.get('advance')
+            if not progress or math.dist(p.to_tuple(), progress[1]) > 1.:
+                report['advance'] = [now, p.to_tuple()]
+            else:
+                assert now-progress[0] < 90., ('нет продвижения на склоне', progress, row)
+        if report['case'] == 'walklink' and s.selected_goal == 22:
+            assert set(report['goals']) == {'20', '21', '22'} and not report['repeats']
+            assert abs(p.x-9600.) < .1 and abs(s.velocity.x-20.) < .05
+            report['finish'] = row
+            return True
+        if report['case'] == 'walklane' and s.selected_goal == 25:
+            assert all(str(i) in report['goals'] for i in (22, 23, 24)) and not report['repeats']
+            assert abs(p.x-13710.) < .1 and abs(s.velocity.x-20.) < .05
+            report['laneExit'] = row
+            return True
+        if report['case'] == 'walkgrade' and s.selected_goal == 26:
+            assert set(report['goals']) == {'24', '25', '26'} and not report['repeats']
+            assert abs(p.x-20600.) < .1 and abs(s.velocity.x-20.) < .05
+            report['finish'] = row
+            return True
         if report['case'] == 'courseshift' and s.selected_goal == 23:
             assert len(report['goals']) == 24 and not report['repeats'] and abs(s.velocity.x-20.) < .05
             report['shiftExit'] = row
@@ -2130,6 +2430,14 @@ def observe(w, now):
                 assert p.x >= 239.9 and abs(p.z+32.) < .01 and s.velocity.length() < .001
         if case in ('walk', 'steps', 'field'):
             assert report['swings'] and report['recoil'] > 1.
+        if report['case'] in walk_targets:
+            assert s.suppressed and not report['repeats'] and not swing
+            assert row[8] == [0, 2, 4, 6] and s.velocity.length() < .001
+            assert (p-u.Vector(*report['target'])).length() < .1, row
+            if report['case'] == 'duck':
+                assert min(r[2][2] for r in report['rows'] if 340. < r[2][0] < 540.) < -40.
+            if report['case'] == 'ledge55':
+                assert max(r[2][2] for r in report['rows'] if 140. < r[2][0] < 340.) > 40.
         if case == 'carrier':
             assert report['deckTravel'] > 5.9 and report['carried'] > 5.
         if case == 'roll':

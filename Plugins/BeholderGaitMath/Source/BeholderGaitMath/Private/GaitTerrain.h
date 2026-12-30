@@ -40,6 +40,7 @@ struct FStation
     double Z;
     int Patch;
     bool Rear,Front;
+    double Lateral=0.;
 };
 
 struct FMove
@@ -51,7 +52,7 @@ struct FMove
 // increase, so a single sweep in topological order suffices. Cost favours
 // a usable stance, smaller reaches and fewer changes of support.
 inline bool Search(const TArray<FStation>& Sites,int FrontStart,int RearEnd,
-    double Span,double Reach,TArray<FMove>& Moves)
+    double Span,double Reach,TArray<FMove>& Moves,bool PreferFewer=false,double AlongFace=0.)
 {
     const int N=Sites.Num();
     if (N<4 || N>64) return false;
@@ -71,7 +72,22 @@ inline bool Search(const TArray<FStation>& Sites,int FrontStart,int RearEnd,
             {
                 const auto& Site=Sites[I];
                 const double Step=Site.X-Sites[Old].X;
-                if (Step>Reach) break;
+                if (Step>FMath::Max(Reach,AlongFace)) break;
+                // Дальний перенос только вдоль одной измеренной грани.
+                // На переломе и у необследованного края остаётся короткий.
+                if (Step>Reach)
+                {
+                    // Пока второй ряд не вышел на ту же грань, нижняя
+                    // кисть может не достать до корпуса на следующем такте.
+                    // Учитывать перепад и сдвиг обеих диагоналей, а не
+                    // только длину по продольной оси.
+                    const auto& Other=Sites[Row ? R : F];
+                    if (Site.Patch<0 || Site.Patch!=Sites[Old].Patch || Site.Patch!=Other.Patch) continue;
+                    const auto& Front=Row ? Site : Other;
+                    const auto& Rear=Row ? Other : Sites[Old];
+                    if (FMath::Abs(Front.Lateral-Rear.Lateral)>12. ||
+                        FMath::Abs(Front.Z-Rear.Z)>45.) continue;
+                }
                 if (Step<18. || !(Row ? Site.Front : Site.Rear)) continue;
                 const int A=Row ? R : I,B=Row ? I : F;
                 const double Width=Sites[B].X-Sites[A].X;
@@ -84,7 +100,9 @@ inline bool Search(const TArray<FStation>& Sites,int FrontStart,int RearEnd,
                         Sites[J].Patch!=Sites[B].Patch) { Skipped=true; break; }
                 if (Skipped) continue;
                 const double Dz=Site.Z-Sites[Old].Z;
-                const double Cost=Nodes[From].Cost+1.+FMath::Square((Width-Span)/75.)+
+                // Новая позиция ряда стоит двух передач нагрузки. Длинный
+                // шаг по-прежнему ограничен вылетом и проверкой всего пути.
+                const double Cost=Nodes[From].Cost+(PreferFewer ? 4. : 1.)+FMath::Square((Width-Span)/75.)+
                     FMath::Square(Step/105.)+FMath::Square(Dz/90.);
                 auto& Next=Nodes[A*N+B];
                 if (Cost<Next.Cost) Next={Cost,From};

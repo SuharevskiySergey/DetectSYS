@@ -12,6 +12,196 @@ import sys
 EXITS = (1, 2, 5, 6, 8, 13, 16, 21, 22, 23, 24, 25, 26)
 
 
+def quartet(data, *, mixed=False):
+    """Сверить покадровые счётчики 4+4 с сохранёнными позами обычной ходьбы."""
+    roles = data['quartet']
+    observed = dict(stance=0, swing=0, transition=0)
+    rows = data['rows']
+    for i, row in enumerate(rows):
+        if row[9] != 'Walk':
+            continue
+        free, held = row[7:9]
+        if sorted(free+held) != [0, 2, 4, 6]:
+            # После смены поверхности допустима неподвижная стойка другой
+            # четвёрки. Её нельзя засчитывать в движение на нижних лапах.
+            assert 0 < i < len(rows)-1 and not free, row
+            assert rows[i-1][9] == rows[i+1][9] == 'Climb' and rows[i-1][8] == held, row
+            assert len(set(held)) == len(held) == 4 and math.hypot(*row[3]) <= .001, row
+            observed['transition'] += 1
+        else:
+            assert len(free) <= 1, row
+            observed['swing' if free else 'stance'] += 1
+    assert observed['swing'] and observed['stance']
+    assert all(observed[key] <= roles[key] for key in observed)
+    assert observed['transition'] == roles['transition']
+    checked = sum(roles[key] for key in observed)
+    assert checked <= data['coupled'] == data['frames']
+    if data['case'] in ('bare', 'course') or mixed:
+        # Полные записи и пробы стыков идут с шагом 1/8 с и содержат каждую смену метода.
+        # Если пропущен кадр, метод и перенос в нём такие же, как в начале интервала.
+        for a, b in zip(rows, rows[1:]):
+            frames = 8*(b[0]-a[0])
+            assert frames in (1, 2)
+            if a[9] == 'Walk' and frames == 2:
+                assert sorted(a[7]+a[8]) == [0, 2, 4, 6], a
+                observed['swing' if a[7] else 'stance'] += 1
+        assert all(observed[key] == roles[key] for key in observed)
+    assert roles['swing'] <= roles['moving'] <= checked-roles['transition']
+    assert roles['minHeld'] == 3 and roles['reserveReaction'] == 0.
+    if not mixed and data['case'] not in ('bare', 'course', 'walklink'):
+        assert checked == data['frames'] and not roles['transition']
+    return dict(roles, checked=checked)
+
+
+def replants(rows, play=None):
+    """Не путать смену желания с разрешением повторно оторвать ту же кисть."""
+    previous = set(rows[0][7])
+    result = []
+    for a, b in zip(rows, rows[1:]):
+        lifted = set(b[7])-set(a[7])
+        if not lifted:
+            continue
+        if b[9] == 'Walk':
+            for slot in sorted(lifted & previous):
+                result.append(dict(slot=slot, goal=b[10]+1, cm=b[2][0], world=b[0]))
+        previous = lifted
+    if play is not None:
+        logged = re.findall(r'Beholder replanted slot (\d+) by ', play)
+        assert [x['slot'] for x in result] == list(map(int, logged)), (result, logged)
+    return result
+
+
+def walking(rows, *, include_terrain=False):
+    """Продвижение по X за всё время Walk. Отдельная сверка с подъёмами добавляет Terrain."""
+    def section():
+        return dict(world=0., integrated=0., metres=0., swingMetres=0., lateralMetres=0.,
+                    transfers=0, stationary=0.,
+                    swinging=0., stillSwing=0., movingOnSupports=0., peakForward=0., minPlanted=8)
+
+    total = section()
+    goals = {}
+    for a, b in zip(rows, rows[1:]):
+        if a[9] != 'Walk' and not (include_terrain and a[9] == 'Terrain'):
+            continue
+        world, elapsed = b[0]-a[0], b[1]-a[1]
+        assert world > 0. and elapsed >= -1.e-8
+        # Обходы и возвраты не добавляют фиктивных метров к пройденной трассе.
+        progress = (b[2][0]-a[2][0])*.01
+        lateral = abs(b[2][1]-a[2][1])*.01
+        transfers = len(set(b[7])-set(a[7]))
+        still = math.hypot(*a[3]) < .001
+        key = str(a[10])
+        if key not in goals:
+            goals[key] = section()
+        for part in (total, goals[key]):
+            part['world'] += world
+            part['integrated'] += elapsed
+            part['metres'] += progress
+            part['lateralMetres'] += lateral
+            part['transfers'] += transfers
+            part['minPlanted'] = min(part['minPlanted'], len(a[8]))
+            part['peakForward'] = max(part['peakForward'], a[3][0]*.01)
+            # Время с кистью в воздухе может включать неподвижный корпус.
+            if a[7]:
+                part['swinging'] += world
+                part['swingMetres'] += progress
+                if still:
+                    part['stillSwing'] += world
+            elif not still:
+                part['movingOnSupports'] += world
+            if still:
+                part['stationary'] += world
+    for part in (total, *goals.values()):
+        assert math.isclose(part['world'], part['swinging'] + part['movingOnSupports']
+                            + (part['stationary'] - part['stillSwing']), abs_tol=1.e-7)
+        part['mps'] = part['metres']/part['world'] if part['world'] else None
+    return dict(total=total, goals=goals)
+
+
+def crossing(rows, goal, x):
+    """Считать обе шкалы времени в одной точке между сохранёнными позами."""
+    for a, b in zip(rows, rows[1:]):
+        if a[10] == goal and a[2][0] <= x < b[2][0]:
+            u = (x-a[2][0])/(b[2][0]-a[2][0])
+            return tuple(a[k]+u*(b[k]-a[k]) for k in (0, 1))
+    raise ValueError(f'Нет пересечения X={x} на пути к цели {goal+1}')
+
+
+def straight(rows):
+    """Середина первой прямой без поля: фиксированные границы и полные циклы отрыва."""
+    end = next(i for i, r in enumerate(rows) if r[10] == 1)
+    path = rows[:end+1]
+    assert abs(path[0][2][0]) < .1 and abs(path[-1][2][0]-2000.) < .1
+    assert all(r[9] == 'Walk' and not r[6] and len(r[7]) <= 1 and
+               sorted(r[7]+r[8]) == [0, 2, 4, 6] for r in path)
+    assert all(b[2][0] >= a[2][0]-.001 for a, b in zip(path, path[1:]))
+    begin, finish = (crossing(path, 0, x) for x in (500., 1500.))
+    world, integrated = (b-a for a, b in zip(begin, finish))
+    entry = [begin[k]-path[0][k] for k in (0, 1)]
+    exit_time = [path[-1][k]-finish[k] for k in (0, 1)]
+    assert min(*entry, world, integrated, *exit_time) > 0.
+    lifts = [i for i, b in enumerate(path) if i and begin[0] <= b[0] < finish[0]
+             and b[7] and path[i-1][7] != b[7]]
+    cycles = []
+    for i in range(0, len(lifts)-4, 4):
+        cycle = path[lifts[i]:lifts[i+4]+1]
+        a, b = cycle[0], cycle[-1]
+        order = [path[j][7][0] for j in lifts[i:i+4]]
+        assert sorted(order) == [0, 2, 4, 6] and a[7] == b[7] == [order[0]]
+        part = walking(cycle)['total']
+        assert part['transfers'] == 4 and part['minPlanted'] == 3
+        cycles.append(dict(order=order, startCm=a[2][0], endCm=b[2][0],
+                           startWorld=a[0]-path[0][0], world=b[0]-a[0], integrated=b[1]-a[1],
+                           swinging=part['swinging'], swingMetres=part['swingMetres'],
+                           movingOnSupports=part['movingOnSupports'],
+                           stationary=part['stationary'], stillSwing=part['stillSwing']))
+    middle = [r[3][0]*.01 for r in path if begin[0] <= r[0] < finish[0]]
+    assert cycles
+    return dict(startCm=500., endCm=1500., world=world, integrated=integrated, mps=10./world,
+                entry=entry[0], entryIntegrated=entry[1], exit=exit_time[0],
+                exitIntegrated=exit_time[1], minForward=min(middle), peakForward=max(middle), cycles=cycles)
+
+
+def low_steps(rows):
+    """На T отделить сами ступени от разгона на входе и торможения в конце."""
+    start, end = 2104., 2748.
+    world, integrated = (b-a for a, b in zip(crossing(rows, 1, start), crossing(rows, 1, end)))
+    assert world > 0. and integrated > 0.
+    window = [r for r in rows if r[10] == 1 and start <= r[2][0] <= end]
+    return dict(startCm=start, endCm=end, world=world, integrated=integrated,
+                mps=(end-start)*.01/world, samples=len(window),
+                stops=sum(math.hypot(*r[3]) < .001 for r in window),
+                minForward=min(r[3][0] for r in window)*.01)
+
+
+def ground_exits(rows):
+    """Сопоставить выход с подвеса и весь первый подъём независимо от границы Walk/Terrain."""
+    def section(first, last):
+        path = rows[first:last+1]
+        a, b = path[0], path[-1]
+        assert not a[7] and not b[7] and a[8] == b[8] == [0, 2, 4, 6]
+        order = []
+        methods = []
+        for left, right in zip(path, path[1:]):
+            assert left[10] == a[10] and left[9] in ('Walk', 'Terrain'), left
+            assert len(left[7]) <= 1 and sorted(left[7]+left[8]) == a[8], left
+            if not methods or methods[-1]['method'] != left[9]:
+                methods.append(dict(method=left[9], startCm=left[2][0], world=0.))
+            methods[-1]['world'] += right[0]-left[0]
+            order.extend(k for k in right[7] if k not in left[7])
+        return dict(startCm=a[2][0], endCm=b[2][0], world=b[0]-a[0], integrated=b[1]-a[1],
+                    transfers=len(order), order=order, methods=methods)
+
+    # Первое Walk шестого желания ещё на ближнем берегу. Отсчёт
+    # начинается только после последнего возврата с подвеса.
+    end = next(i for i, r in enumerate(rows) if r[10] == 6)
+    start = max(i for i, r in enumerate(rows[:end]) if r[10] == 5 and r[9] != 'Walk')+1
+    assert rows[start][10] == 5 and math.hypot(*rows[start][3]) < .001
+    shore = section(start, end)
+    rise = section(*(next(i for i, r in enumerate(rows) if r[10] == k) for k in (22, 23)))
+    return dict(shore=shore, rise=rise, walkAndTerrain=walking(rows, include_terrain=True)['total'])
+
+
 def compare_swings(reference, data):
     """Сопоставить отрывы внутри участков. Не путать отсутствие взмаха с неподвижной стойкой."""
     assert reference['case'] == data['case'] and data['case'] in ('bare', 'course')
@@ -237,11 +427,17 @@ def review(data, reference=None, *, play=None):
         return dict(through=last, seconds=dt, integrated=physical, swings=swings, transfers=limbs)
 
     window = lag_window(rows, 1./8.)
+    roles = {}
+    if 'quartet' in data:
+        roles.update(quartet=quartet(data), groundExits=ground_exits(rows), replants=replants(rows, play))
+        assert [(v['goal'], v['slot']) for v in roles['replants']] == [(8, 0)]
+        if data['case'] == 'bare':
+            roles['straight'] = straight(rows)
     return dict(case=data['case'], fps=8, maxMarkerDeltaCm=error if reference is not None else None,
                 maxSampledLag=window['peak']['lag'], lagGoalIndex=window['peak']['goal']-1,
                 lagWindow=window, maxSampledLead=lead, finishLag=offset,
-                held=held_intervals(rows, play=play),
-                total=between(0, 26), parts=[between(a, b) for a, b in zip((0, *EXITS), EXITS)])
+                held=held_intervals(rows, play=play), walking=walking(rows), lowSteps=low_steps(rows),
+                total=between(0, 26), parts=[between(a, b) for a, b in zip((0, *EXITS), EXITS)], **roles)
 
 
 if __name__ == '__main__':

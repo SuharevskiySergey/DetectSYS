@@ -20,6 +20,7 @@ bool Apply(AActor* Body, const FTransform& Transform, const TArray<FVector>* Poi
 void ForgetWorld(UWorld* World);
 FString Status(AActor* Body,AActor* Navigator);
 double JumpInterval(AActor* Body,double LookAhead,bool& NearFlight);
+bool PlantedOn(AActor* Body,AActor* Deck);
 struct FMovementNotice
 {
     double Until;

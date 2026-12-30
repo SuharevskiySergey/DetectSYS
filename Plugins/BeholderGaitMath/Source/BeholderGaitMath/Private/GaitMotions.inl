@@ -680,6 +680,7 @@ static bool TouchDown(FPlan& P,const FGoal& Goal)
 }
 
 #include "GaitJump.inl"
+#include "GaitBounds.inl"
 
 static bool Drop(FPlan& P,const FGoal& Goal);
 static bool CatchStride(FPlan& P,const FGoal& Goal,FWindowScore& Score);
@@ -912,6 +913,9 @@ static bool SelectSurface(const FPlan& Source,FMotionOrder& Order,const FGoal& G
             if (!End.Body.GetRotation().Equals(Goal.Orientation.Quaternion(),.0001) ||
                 !Rate.Linear.Equals(Goal.Velocity,.001) || !Rate.Angular.Equals(Goal.AngularVelocity,.0001)) return;
         }
+        UE_LOG(LogTemp,Verbose,TEXT("Finish option at %s advance %.2f stops %.2f changes %.2f time %.3f"),
+            *Source.Dynamics.Center.ToString(),Delta.Size()-(Goal.Center-Candidate->Center(End)).Size(),
+            Score.Breaks,Score.Changes,Score.Time);
         if (!Compared || Score.Better(Best))
         {
             Result=Candidate;
@@ -965,6 +969,23 @@ static bool SelectSurface(const FPlan& Source,FMotionOrder& Order,const FGoal& G
             Square->ClockTask.Reset();
         }
         else Consider(Square,"Walk");
+    }
+    // После втягивания верхних лап захваты на берегу не всегда
+    // образуют правильный квадрат. Сравнить один полный перенос
+    // каждой нижней лапы с коротким подходом из той же фактической позы.
+    // Не растягивать уже начатый шаг и не менять предел навигатора.
+    if (Path->Narrow && Path->OnFeet() && !Base.Missing && Still(Source) && !Flag(Nav,"Pursuing") &&
+        !Scalar(Nav,"AttackRange") && !Path->NeedsBraces(Delta.GetSafeNormal2D(),Delta.Size2D()) &&
+        Delta.Size()>Scalar(Nav,"MaxStep") && Delta.Size()<=Scalar(Nav,"TravelLimit") &&
+        !Path->Center(Path->Route.Last()).Equals(Goal.Center,.1))
+    {
+        auto Finish=Path->Continuation(Base);
+        if (Finish->Approach(Delta*FVector(1.,1.,0.),Scalar(Nav,"MaxLift"),IndexOf(Nav,"Pace")) &&
+            Finish->Flow && Finish->Center(Finish->Route.Last()).Equals(Goal.Center,.1) &&
+            !Algo::AnyOf(Finish->Goals,[&](const FAnchor& Foot)
+                { return !Foot.Tripod || Foot.Contoured || Foot.Grip || Foot.Normal.Z<.99999 ||
+                    FMath::Abs(Foot.Point.Z-Base.Feet[0].Point.Z)>.1; }))
+            Consider(Finish,"Walk");
     }
     if (!Order.Preview && Delta.Size()<=65.)
     {
@@ -1040,6 +1061,10 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
                         Holds(P->Route[0]),P->Assist,P->Route[0].Swing,*Delta.ToString(),P->Route.Num());
                     return false;
                 }
+            }
+            else if (Method=="Bound")
+            {
+                if (!Ground || !Leap::Bounds(*P,Goal)) return false;
             }
             else if (Method=="Jump")
             {
@@ -1124,7 +1149,7 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
         {
             if (Goal.Jump)
             {
-                if (!Try("Jump") && Ground && !Source.JumpWindow && !Source.Assist &&
+                if (!Try(Goal.Bounds ? "Bound" : "Jump") && Ground && !Goal.Bounds && !Source.JumpWindow && !Source.Assist &&
                     !Source.Vault && !Source.Spatial && !Source.MovingDeck &&
                     (!Still(Source) || !Balanced(Source))) Try("Handoff");
             }
@@ -1374,6 +1399,14 @@ static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
     if (P.Emergency) return AdvanceEmergency(Body,P,Order,Dt);
     P.Credit+=Dt;
     if (!P.Live(Body)) return false;
+    for (const auto& Bound:P.BoundWindows)
+    {
+        if (P.Cursor>=Bound.Landing) continue;
+        const auto& Catch=P.Route[Bound.Landing];
+        for (int K=0;K<Catch.Count();++K)
+            if (Catch.Loaded(K) && !P.Current(Catch.Foot(K))) return false;
+        break;
+    }
     if (P.JumpWindow && P.Route[P.Cursor].Falling && !Leap::Landing(P,Order,false)) return false;
     if (!P.PrepareDynamics(P.Checked)) return false;
     const bool Obstacle=RollBlocked(P);

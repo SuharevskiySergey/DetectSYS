@@ -217,7 +217,7 @@ static void ForecastTerrain(FPlan& P,const FPlan::FArrival* Early=nullptr)
     const bool Turn=FClockTask::GroundTurn(*P.Ahead);
     const bool Narrow=FClockTask::NarrowStep(*P.Ahead);
     if ((!Turn && !Narrow && !FClockTask::LongTerrain(*P.Ahead)) ||
-        !FClockTask::Eligible(*P.Ahead) || P.ReachJoin>=0 || !P.ReachLoads.IsEmpty() ||
+        !FClockTask::Eligible(*P.Ahead) || P.ReachJoin>=0 || (!P.ReachLoads.IsEmpty() && !P.StepApproach) ||
         (!Early && P.TimedThrough<P.TravelEnd()) || P.Cursor>=P.TravelEnd() || !P.Effort.Hands.Coupled) return;
     auto& Next=*P.Ahead;
     if (!Early && !ForecastArrival(P,Next)) return;
@@ -574,7 +574,14 @@ static bool SettleSurface(FPlan& P)
     // У пропавшей полосы может остаться нулевая скорость, но ненулевая
     // тормозная реакция. Снять её до порционного поиска с другой стороны.
     const bool Detour=!P.Waypoints.IsEmpty() && P.Waypoints.Last().HalfSpan>0.;
-    const bool Local=(P.SearchPass || Detour) && !P.Ahead && !P.FinalSpeed && !P.Directed && P.Handoff<0 &&
+    // На выходе из приседа и после снижения гасим остаток тормозной
+    // реакции до поиска нового квадрата. Иначе при нулевой скорости
+    // первый интервал следующего разгона может вести назад.
+    const bool Height=P.OnFeet() && P.Flow && !P.Vault && !P.Aligning && P.Route[0].Drop!=Here.Drop;
+    const bool Terrace=P.OnFeet() && P.Vault && !P.Assist && !P.Spatial && P.GradeAxis.IsZero() &&
+        P.Target.IsValid() && FVector::Dist2D(P.Intent.GetLocation(),P.Dynamics.Center)>=64. &&
+        FVector::Dist2D(P.Intent.GetLocation(),P.Dynamics.Center)<=280.;
+    const bool Local=(P.SearchPass || Detour || Height || Terrace) && !P.Ahead && !P.FinalSpeed && !P.Directed && P.Handoff<0 &&
         Here.Count()==4 && !Here.Missing;
     const bool Transfer=(P.Assist || LongApproach(P) || Local) && !P.Prescribed && !Balanced(P) &&
         !CanSwing && CanSettle(Here,P.Effort);

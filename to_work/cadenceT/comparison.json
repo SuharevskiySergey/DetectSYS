@@ -1,0 +1,8302 @@
+{
+ "previous": "streamShowA",
+ "build": "cadenceT",
+ "dll": "ecc97253203d3be928da49b178db5e14f751f51e4cf753587c971ef36216dc58",
+ "observer": "6121f509672a2025fe74c958685f3049ee55c9db7088cd12323b70051aca5f4c",
+ "priorDLL": "89ede16e7faee0b3da50e0b162c409b4dfcc6205066b478958856aa32eb75dbd",
+ "gait": {
+  "frames": 116664,
+  "swings": 4015,
+  "repeats": 0,
+  "slip": 0.0,
+  "worstDelay": 0.0,
+  "rate": 3500.000000054813,
+  "fieldPeak": 6610.94113303375,
+  "transfers": 4129,
+  "notices": {}
+ },
+ "reports": {
+  "corner": {
+   "tag": "corner_70332bac",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 9,
+   "summary": {
+    "case": "corner",
+    "passed": true,
+    "frames": 545,
+    "coupled": 545,
+    "swings": 9,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.1293466200946,
+    "finalPIE": false
+   },
+   "fromStance": 27.200000405311584,
+   "integrator": 27.186574288542317,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 3.578,
+      "vy": 0.645,
+      "rotates": false
+     },
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "vx": 1.037,
+      "vy": 0.387,
+      "rotates": false
+     }
+    ],
+    "changes": [],
+    "rejected": [],
+    "brakes": 0,
+    "shorter": 0,
+    "minSpeed": 0.8846494757392477,
+    "stops": 0,
+    "minDx": 0.042195514707145776,
+    "order": [
+     6,
+     2,
+     4,
+     0
+    ],
+    "initial": 0.0,
+    "final": 0.0,
+    "maxSpin": 2.8385367232837076e-15,
+    "simultaneous": 0,
+    "elapsed": 16.099841566821855,
+    "world": 16.100000239908695,
+    "frames": 323
+   },
+   "events": {
+    "recoil": 39.09884461425095,
+    "headSpeed": 40.80182510361195,
+    "changed": [
+     26.80000039935112,
+     18.236732828263758,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     280.0,
+     85.0,
+     0.0
+    ],
+    "turned": [
+     42.900000639259815,
+     34.33657439508561,
+     [
+      62.77534336886447,
+      4.017123624356827,
+      0.0
+     ],
+     [
+      1.0374805805737235,
+      0.3867800410028343,
+      -3.924266591153025e-15
+     ],
+     [
+      1.1742774340467501,
+      0.4377788679555259,
+      0.008400074303834059
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "fieldEnabled": false
+   }
+  },
+  "cornercommit": {
+   "tag": "cornercommit_d6754240",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 12,
+   "summary": {
+    "case": "cornercommit",
+    "passed": true,
+    "frames": 1279,
+    "coupled": 1279,
+    "swings": 12,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.1293466200946,
+    "finalPIE": false
+   },
+   "fromStance": 63.9000009521842,
+   "integrator": 63.89440618462289,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 3.578,
+      "vy": 0.645,
+      "rotates": true
+     },
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 1.203,
+      "vy": 0.217,
+      "rotates": true
+     },
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "vx": 1.113,
+      "vy": 0.415,
+      "rotates": true
+     }
+    ],
+    "changes": [
+     [
+      1,
+      0
+     ]
+    ],
+    "rejected": [
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "step": 48.0,
+      "speed": 1.1879,
+      "interval": 44,
+      "slot": 2,
+      "reaction": 5003.456346,
+      "limit": 4134.593227
+     },
+     {
+      "x": 3126.96,
+      "y": -4172.054,
+      "step": 48.0,
+      "speed": 0.475,
+      "interval": 26,
+      "slot": 2,
+      "reaction": 3247.432166,
+      "limit": 3223.634319
+     }
+    ],
+    "brakes": 0,
+    "shorter": 2,
+    "minSpeed": 0.07719040132772427,
+    "stops": 0,
+    "minDx": 0.0036992440641370194,
+    "order": [
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4
+    ],
+    "initial": 0.0,
+    "final": 10.765557455242748,
+    "maxSpin": 0.04392610676686855,
+    "simultaneous": 219,
+    "elapsed": 52.80767346290243,
+    "world": 52.80000078678131,
+    "frames": 1057,
+    "crossed": [
+     44.450000662356615,
+     35.77625627336027,
+     [
+      52.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.202620671779171,
+      0.21688196164450532,
+      2.832875740151536e-15
+     ],
+     [
+      1.1196813151047444,
+      0.2019245849793668,
+      2.4421342587513225e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ]
+   },
+   "events": {
+    "reducedPeak": 1174.1093023304632,
+    "recoil": 39.09884461425095,
+    "headSpeed": 42.91021042316326,
+    "changed": [
+     26.900000400841236,
+     18.236732828263758,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     280.0,
+     85.0,
+     0.0
+    ],
+    "turned": [
+     79.70000118762255,
+     71.04440629116618,
+     [
+      100.3798918264306,
+      18.036363180905937,
+      0.0
+     ],
+     [
+      3.5839590972709083,
+      1.3361251020526455,
+      1.0387996406279235e-14
+     ],
+     [
+      3.3367895043556763,
+      1.2439785432903991,
+      9.671582861018598e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "limit": 1200.0,
+    "fieldEnabled": false,
+    "lowered": [
+     32.850000489503145,
+     24.19206762269445,
+     [
+      41.00189700294777,
+      0.0,
+      0.0
+     ],
+     [
+      1.2638988906204545,
+      -2.0608460125053744e-15,
+      2.086879597540228e-15
+     ],
+     [
+      1.4212138513065578,
+      2.016612372471623e-14,
+      0.1172599694813225
+     ],
+     true,
+     0.0,
+     [
+      2
+     ],
+     [
+      0,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ]
+   }
+  },
+  "cornerfield": {
+   "tag": "cornerfield_43029113",
+   "fps": 20,
+   "standSeconds": 17.75,
+   "transfers": 13,
+   "summary": {
+    "case": "cornerfield",
+    "passed": true,
+    "frames": 720,
+    "coupled": 720,
+    "swings": 13,
+    "fieldPeak": 2.051977271453823e-12,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.073502478942,
+    "finalPIE": false
+   },
+   "fromStance": 35.950000535696745,
+   "integrator": 35.92845264053915,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 3.578,
+      "vy": 0.645,
+      "rotates": true
+     },
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "vx": 2.978,
+      "vy": 1.11,
+      "rotates": true
+     },
+     {
+      "x": 3141.952,
+      "y": -4166.465,
+      "vx": 3.131,
+      "vy": 1.167,
+      "rotates": true
+     }
+    ],
+    "changes": [
+     [
+      1,
+      0
+     ]
+    ],
+    "rejected": [],
+    "brakes": 0,
+    "shorter": 0,
+    "minSpeed": 0.4627030415719181,
+    "stops": 0,
+    "minDx": 0.023689754058068502,
+    "order": [
+     6,
+     2,
+     4,
+     0,
+     4,
+     2,
+     6,
+     0
+    ],
+    "initial": 0.0,
+    "final": 10.260593043798112,
+    "maxSpin": 0.058371560349605,
+    "simultaneous": 143,
+    "elapsed": 24.891719919563744,
+    "world": 24.900000371038914,
+    "frames": 499
+   },
+   "events": {
+    "recoil": 39.09884461425095,
+    "headSpeed": 75.30422806167594,
+    "changed": [
+     26.750000398606062,
+     18.1867328275187,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     280.0,
+     85.0,
+     0.0
+    ],
+    "turned": [
+     51.650000769644976,
+     43.078452747082444,
+     [
+      100.32700066583948,
+      18.016644985072162,
+      0.0
+     ],
+     [
+      1.8039272030826348,
+      0.6725167204500669,
+      1.05325442800023e-15
+     ],
+     [
+      2.232111244527404,
+      0.6559868832089419,
+      0.12458688949110593
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "fieldEnabled": true
+   }
+  },
+  "cornerfollow": {
+   "tag": "cornerfollow_bda85ea0",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 18,
+   "summary": {
+    "case": "cornerfollow",
+    "passed": true,
+    "frames": 1299,
+    "coupled": 1299,
+    "swings": 18,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.1293466200946,
+    "finalPIE": false
+   },
+   "fromStance": 64.90000096708536,
+   "integrator": 64.86508170784779,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 3.578,
+      "vy": 0.645,
+      "rotates": true
+     },
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "vx": 1.684,
+      "vy": 0.628,
+      "rotates": true
+     },
+     {
+      "x": 3126.96,
+      "y": -4172.054,
+      "vx": 2.765,
+      "vy": 1.031,
+      "rotates": true
+     }
+    ],
+    "changes": [
+     [
+      1,
+      0
+     ]
+    ],
+    "rejected": [
+     {
+      "x": 3096.976,
+      "y": -4183.233,
+      "step": 48.0,
+      "speed": 1.7973,
+      "interval": 65,
+      "slot": 6,
+      "reaction": 4065.130409,
+      "limit": 2616.84392
+     }
+    ],
+    "brakes": 0,
+    "shorter": 1,
+    "minSpeed": 0.26096320983933763,
+    "stops": 0,
+    "minDx": 0.011832022544240317,
+    "order": [
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4,
+     0,
+     6
+    ],
+    "initial": 0.0,
+    "final": 20.445808165587586,
+    "maxSpin": 0.057819552196184815,
+    "simultaneous": 345,
+    "elapsed": 53.77834898612734,
+    "world": 53.80000080168247,
+    "frames": 1077
+   },
+   "events": {
+    "recoil": 45.182471506930916,
+    "headSpeed": 69.15900621803323,
+    "changed": [
+     26.80000039935112,
+     18.236732828263758,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     280.0,
+     85.0,
+     0.0
+    ],
+    "turned": [
+     80.60000120103359,
+     72.0150818143911,
+     [
+      154.02381205219945,
+      38.03519308963678,
+      0.0
+     ],
+     [
+      3.4192339106060317,
+      1.2747143964985785,
+      -3.574688364546924e-15
+     ],
+     [
+      3.1834246753918243,
+      1.186803058809012,
+      -3.3304101061843323e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "fieldEnabled": false
+   }
+  },
+  "cornerlimit": {
+   "tag": "cornerlimit_a5ce3c99",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 9,
+   "summary": {
+    "case": "cornerlimit",
+    "passed": true,
+    "frames": 1020,
+    "coupled": 1020,
+    "swings": 9,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3417.7020285805793,
+    "finalPIE": false
+   },
+   "fromStance": 50.95000075921416,
+   "integrator": 50.92506799017488,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 0.695,
+      "vy": 1.005,
+      "rotates": false
+     },
+     {
+      "x": 3035.088,
+      "y": -4155.078,
+      "vx": -0.669,
+      "vy": 1.777,
+      "rotates": false
+     }
+    ],
+    "changes": [],
+    "rejected": [],
+    "brakes": 0,
+    "shorter": 0,
+    "minSpeed": 0.11055980114860939,
+    "stops": 0,
+    "minDx": -0.21837339698777214,
+    "order": [
+     6,
+     2,
+     4,
+     0
+    ],
+    "initial": 0.0,
+    "final": 0.0,
+    "maxSpin": 9.876406536321556e-15,
+    "simultaneous": 0,
+    "elapsed": 39.838335268454415,
+    "world": 39.850000593811274,
+    "frames": 798
+   },
+   "events": {
+    "reducedPeak": 1156.5725518660397,
+    "recoil": 28.457958451848413,
+    "headSpeed": 33.66670369326555,
+    "changed": [
+     26.850000400096178,
+     18.236732828263758,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     20.0,
+     85.0,
+     0.0
+    ],
+    "turned": [
+     66.70000099390745,
+     58.07506809671818,
+     [
+      45.220781123408415,
+      18.007300140947336,
+      0.0
+     ],
+     [
+      -0.105468240703466,
+      0.2801500143679503,
+      -2.9632074749030347e-15
+     ],
+     [
+      -0.09819456893083905,
+      0.26082932372190193,
+      -2.7624793560552494e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "limit": 1200.0,
+    "fieldEnabled": false
+   }
+  },
+  "cornermirror": {
+   "tag": "cornermirror_33905be4",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 18,
+   "summary": {
+    "case": "cornermirror",
+    "passed": true,
+    "frames": 1473,
+    "coupled": 1473,
+    "swings": 18,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.1293466200946,
+    "finalPIE": false
+   },
+   "fromStance": 73.60000109672546,
+   "integrator": 73.60000109672539,
+   "notices": {},
+   "turn": {
+    "links": [
+     {
+      "x": 3052.0,
+      "y": -4200.0,
+      "vx": 3.578,
+      "vy": -0.645,
+      "rotates": true
+     },
+     {
+      "x": 3096.976,
+      "y": -4216.767,
+      "vx": 3.425,
+      "vy": -1.277,
+      "rotates": true
+     },
+     {
+      "x": 3126.96,
+      "y": -4227.946,
+      "vx": 2.534,
+      "vy": -0.945,
+      "rotates": true
+     }
+    ],
+    "changes": [
+     [
+      1,
+      0
+     ]
+    ],
+    "rejected": [
+     {
+      "x": 3096.976,
+      "y": -4216.767,
+      "step": 48.0,
+      "speed": 3.6549,
+      "interval": 29,
+      "slot": 2,
+      "reaction": 4571.830432,
+      "limit": 2188.689769
+     }
+    ],
+    "brakes": 0,
+    "shorter": 1,
+    "minSpeed": 0.26521788002401075,
+    "stops": 0,
+    "minDx": 0.01194848250497671,
+    "order": [
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4,
+     0,
+     6,
+     2,
+     4,
+     0,
+     6
+    ],
+    "initial": 0.0,
+    "final": -20.4458081655876,
+    "maxSpin": 0.026242146731269175,
+    "simultaneous": 398,
+    "elapsed": 62.51326837500494,
+    "world": 62.500000931322575,
+    "frames": 1251
+   },
+   "events": {
+    "recoil": 39.09884461425095,
+    "headSpeed": 57.55888579811025,
+    "changed": [
+     26.80000039935112,
+     18.236732828263758,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Walk",
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "turnGoal": [
+     280.0,
+     -85.0,
+     0.0
+    ],
+    "turned": [
+     89.3000013306737,
+     80.7500012032687,
+     [
+      154.18888789245466,
+      -38.09673452131028,
+      0.0
+     ],
+     [
+      3.287506674541217,
+      -1.225605558491826,
+      -2.3811892016265165e-14
+     ],
+     [
+      3.060782076296996,
+      -1.1410810372165288,
+      -2.217179179898134e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "fieldEnabled": false
+   }
+  },
+  "duck": {
+   "tag": "duck_d400ed0b",
+   "fps": 8,
+   "standSeconds": 96.5,
+   "transfers": 40,
+   "summary": {
+    "case": "duck",
+    "passed": true,
+    "frames": 707,
+    "coupled": 707,
+    "swings": 40,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3472.595837516631,
+    "finalPIE": false
+   },
+   "fromStance": 88.25,
+   "integrator": 88.24999999999984,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 88.25,
+     "integrated": 88.24999999999984,
+     "metres": 8.8,
+     "transfers": 40,
+     "stationary": 7.625,
+     "swinging": 41.125,
+     "stillSwing": 0.0,
+     "movingOnSupports": 39.5,
+     "peakForward": 0.4395253879169714,
+     "minPlanted": 3,
+     "mps": 0.09971671388101984
+    },
+    "goals": {
+     "-1": {
+      "world": 88.25,
+      "integrated": 88.24999999999984,
+      "metres": 8.8,
+      "transfers": 40,
+      "stationary": 7.625,
+      "swinging": 41.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 39.5,
+      "peakForward": 0.4395253879169714,
+      "minPlanted": 3,
+      "mps": 0.09971671388101984
+     }
+    }
+   },
+   "events": {
+    "recoil": 147.46176719001133,
+    "headSpeed": 335.78916464563434,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 707,
+    "mean": 15.700598868458274,
+    "p95": 20.7503,
+    "maximum": 85.4898,
+    "over100": 0,
+    "over500": 0
+   }
+  },
+  "ledge55": {
+   "tag": "ledge55_44ffe217",
+   "fps": 8,
+   "standSeconds": 128.88,
+   "transfers": 28,
+   "summary": {
+    "case": "ledge55",
+    "passed": true,
+    "frames": 966,
+    "coupled": 966,
+    "swings": 28,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3415.598181571198,
+    "finalPIE": false
+   },
+   "fromStance": 120.625,
+   "integrator": 120.625,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 120.625,
+     "integrated": 120.625,
+     "metres": 6.799999999999992,
+     "transfers": 28,
+     "stationary": 10.75,
+     "swinging": 58.25,
+     "stillSwing": 0.0,
+     "movingOnSupports": 51.625,
+     "peakForward": 0.4053139199047847,
+     "minPlanted": 3,
+     "mps": 0.056373056994818586
+    },
+    "goals": {
+     "-1": {
+      "world": 120.625,
+      "integrated": 120.625,
+      "metres": 6.799999999999992,
+      "transfers": 28,
+      "stationary": 10.75,
+      "swinging": 58.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 51.625,
+      "peakForward": 0.4053139199047847,
+      "minPlanted": 3,
+      "mps": 0.056373056994818586
+     }
+    }
+   },
+   "events": {
+    "recoil": 92.982806758226,
+    "headSpeed": 233.82323103634096,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 966,
+    "mean": 14.354853209109733,
+    "p95": 17.3991,
+    "maximum": 75.1702,
+    "over100": 0,
+    "over500": 0
+   }
+  },
+  "level220": {
+   "tag": "level220_0183b11e",
+   "fps": 8,
+   "standSeconds": 29.25,
+   "transfers": 8,
+   "summary": {
+    "case": "level220",
+    "passed": true,
+    "frames": 169,
+    "coupled": 169,
+    "swings": 8,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3425.060225883831,
+    "finalPIE": false
+   },
+   "fromStance": 21.0,
+   "integrator": 20.999999999999957,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 21.0,
+     "integrated": 20.999999999999954,
+     "metres": 2.2000000000000046,
+     "transfers": 8,
+     "stationary": 0.25,
+     "swinging": 8.5,
+     "stillSwing": 0.0,
+     "movingOnSupports": 12.25,
+     "peakForward": 0.36178465321433223,
+     "minPlanted": 3,
+     "mps": 0.10476190476190499
+    },
+    "goals": {
+     "-1": {
+      "world": 21.0,
+      "integrated": 20.999999999999954,
+      "metres": 2.2000000000000046,
+      "transfers": 8,
+      "stationary": 0.25,
+      "swinging": 8.5,
+      "stillSwing": 0.0,
+      "movingOnSupports": 12.25,
+      "peakForward": 0.36178465321433223,
+      "minPlanted": 3,
+      "mps": 0.10476190476190499
+     }
+    }
+   },
+   "events": {
+    "recoil": 104.41592330068336,
+    "headSpeed": 254.684537632075,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 169,
+    "mean": 14.670329585798816,
+    "p95": 16.1674,
+    "maximum": 91.9477,
+    "over100": 0,
+    "over500": 0
+   }
+  },
+  "level80": {
+   "tag": "level80_182bdcba",
+   "fps": 8,
+   "standSeconds": 19.0,
+   "transfers": 4,
+   "summary": {
+    "case": "level80",
+    "passed": true,
+    "frames": 87,
+    "coupled": 87,
+    "swings": 4,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3443.5502882652722,
+    "finalPIE": false
+   },
+   "fromStance": 10.75,
+   "integrator": 10.749999999999977,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 10.75,
+     "integrated": 10.749999999999977,
+     "metres": 0.7999999999999998,
+     "transfers": 4,
+     "stationary": 0.25,
+     "swinging": 4.625,
+     "stillSwing": 0.0,
+     "movingOnSupports": 5.875,
+     "peakForward": 0.3746768178360891,
+     "minPlanted": 3,
+     "mps": 0.07441860465116278
+    },
+    "goals": {
+     "-1": {
+      "world": 10.75,
+      "integrated": 10.749999999999977,
+      "metres": 0.7999999999999998,
+      "transfers": 4,
+      "stationary": 0.25,
+      "swinging": 4.625,
+      "stillSwing": 0.0,
+      "movingOnSupports": 5.875,
+      "peakForward": 0.3746768178360891,
+      "minPlanted": 3,
+      "mps": 0.07441860465116278
+     }
+    }
+   },
+   "events": {
+    "recoil": 78.41969016823631,
+    "headSpeed": 193.59793319137404,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 87,
+    "mean": 14.375722988505746,
+    "p95": 15.5515,
+    "maximum": 70.3058,
+    "over100": 0,
+    "over500": 0
+   }
+  },
+  "rate": {
+   "tag": "rate_5d11ebc5",
+   "fps": 20,
+   "transfers": 8,
+   "summary": {
+    "case": "rate",
+    "passed": true,
+    "frames": 412,
+    "coupled": 412,
+    "swings": 8,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3409.3889618926232,
+    "finalPIE": false
+   },
+   "fromStance": 20.450000304728746,
+   "integrator": 20.44903589968868,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 20.450000304728746,
+     "integrated": 20.44903589968868,
+     "metres": 3.99361551857628,
+     "transfers": 8,
+     "stationary": 0.2500000037252903,
+     "swinging": 10.30000015348196,
+     "stillSwing": 0.0,
+     "movingOnSupports": 9.900000147521496,
+     "peakForward": 0.5855440812215457,
+     "minPlanted": 3,
+     "mps": 0.19528681951426757
+    },
+    "goals": {
+     "-1": {
+      "world": 20.450000304728746,
+      "integrated": 20.44903589968868,
+      "metres": 3.99361551857628,
+      "transfers": 8,
+      "stationary": 0.2500000037252903,
+      "swinging": 10.30000015348196,
+      "stillSwing": 0.0,
+      "movingOnSupports": 9.900000147521496,
+      "peakForward": 0.5855440812215457,
+      "minPlanted": 3,
+      "mps": 0.19528681951426757
+     }
+    }
+   },
+   "events": {
+    "reducedPeak": 2921.49245040516,
+    "recoil": 220.95484826293495,
+    "headSpeed": 592.0021240029431,
+    "links": [],
+    "changes": [
+     [
+      15.748861696813293,
+      159.9297854793026,
+      [
+       4
+      ],
+      3000.0
+     ],
+     [
+      20.85000031068918,
+      261.10357201346505,
+      [],
+      3500.0
+     ]
+    ]
+   },
+   "intervalMs": {
+    "count": 410,
+    "mean": 11.940237073170731,
+    "p95": 17.6186,
+    "maximum": 105.2327,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "road3": {
+   "tag": "road_4d071999",
+   "fps": 3,
+   "transfers": 52,
+   "summary": {
+    "case": "road",
+    "passed": true,
+    "frames": 370,
+    "coupled": 370,
+    "swings": 52,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3122.0598355530883,
+    "finalPIE": false
+   },
+   "fromStance": 123.00000366568565,
+   "integrator": 123.00000366568287,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 123.00000366568565,
+     "integrated": 123.00000366568287,
+     "metres": 28.399999999999995,
+     "transfers": 52,
+     "stationary": 0.6666666865348816,
+     "swinging": 53.00000157952309,
+     "stillSwing": 0.0,
+     "movingOnSupports": 69.33333539962769,
+     "peakForward": 0.5242261011443471,
+     "minPlanted": 3,
+     "mps": 0.23089430206190295
+    },
+    "goals": {
+     "0": {
+      "world": 81.666669100523,
+      "integrated": 81.15074164805101,
+      "metres": 19.999999999999968,
+      "transfers": 36,
+      "stationary": 0.6666666865348816,
+      "swinging": 36.000001072883606,
+      "stillSwing": 0.0,
+      "movingOnSupports": 45.00000134110451,
+      "peakForward": 0.5242261011443471,
+      "minPlanted": 3,
+      "mps": 0.24489795188514538
+     },
+     "1": {
+      "world": 41.33333456516266,
+      "integrated": 41.84926201763186,
+      "metres": 8.400000000000016,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 17.00000050663948,
+      "stillSwing": 0.0,
+      "movingOnSupports": 24.333334058523178,
+      "peakForward": 0.5158765459179938,
+      "minPlanted": 3,
+      "mps": 0.20322580039501248
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     143.66667094826698,
+     130.33333721756657,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.099120794378905e-14,
+      -6.175222999673048e-15,
+      -1.3075800036114577e-13
+     ],
+     [
+      9.498149393431076e-15,
+      -5.234287984109319e-15,
+      -1.163564925063107e-13
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 204.91495837828688,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.974057168899748,
+     "integrated": 27.759640601149002,
+     "mps": 0.23021329945517136,
+     "samples": 84,
+     "stops": 0,
+     "minForward": 0.10477859465968058
+    },
+    "through": [
+     102.33333638310432,
+     88.48407519993471,
+     [
+      1999.999999999999,
+      0.0,
+      0.0
+     ],
+     [
+      20.00000000000004,
+      6.367965066857675e-15,
+      -5.855029119142509e-14
+     ],
+     [
+      18.620689655172452,
+      5.666253033827494e-15,
+      -5.047438895812508e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 370,
+    "mean": 18.265582432432435,
+    "p95": 49.3078,
+    "maximum": 106.1904,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "road": {
+   "tag": "road_8a65b021",
+   "fps": 8,
+   "transfers": 52,
+   "summary": {
+    "case": "road",
+    "passed": true,
+    "frames": 983,
+    "coupled": 983,
+    "swings": 52,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.4301386913953,
+    "finalPIE": false
+   },
+   "fromStance": 122.75,
+   "integrator": 122.74999999999761,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 122.75,
+     "integrated": 122.74999999999761,
+     "metres": 28.399999999999984,
+     "transfers": 52,
+     "stationary": 0.25,
+     "swinging": 55.375,
+     "stillSwing": 0.0,
+     "movingOnSupports": 67.125,
+     "peakForward": 0.5766929110876923,
+     "minPlanted": 3,
+     "mps": 0.23136456211812614
+    },
+    "goals": {
+     "0": {
+      "world": 81.0,
+      "integrated": 80.94240830478388,
+      "metres": 19.999999999999986,
+      "transfers": 36,
+      "stationary": 0.25,
+      "swinging": 36.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 44.625,
+      "peakForward": 0.5766929110876923,
+      "minPlanted": 3,
+      "mps": 0.2469135802469134
+     },
+     "1": {
+      "world": 41.75,
+      "integrated": 41.80759169521373,
+      "metres": 8.400000000000007,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 19.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 22.5,
+      "peakForward": 0.5671783448495691,
+      "minPlanted": 3,
+      "mps": 0.20119760479041934
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     140.0,
+     129.9999999999976,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.099120794378905e-14,
+      -6.175222999673048e-15,
+      -1.3075800036114577e-13
+     ],
+     [
+      9.498149393431076e-15,
+      -5.234287984109319e-15,
+      -1.163564925063107e-13
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 210.54682739675047,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.7531654991364,
+     "integrated": 27.75964060114903,
+     "mps": 0.23204560215664027,
+     "samples": 115,
+     "stops": 0,
+     "minForward": 0.10477859465968059
+    },
+    "through": [
+     98.25,
+     88.19240830478388,
+     [
+      1999.999999999999,
+      0.0,
+      0.0
+     ],
+     [
+      20.00000000000004,
+      6.367965066857675e-15,
+      -5.855029119142509e-14
+     ],
+     [
+      18.620689655172452,
+      5.666253033827494e-15,
+      -5.047438895812508e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 983,
+    "mean": 15.212408545269582,
+    "p95": 17.6405,
+    "maximum": 109.859,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "road10": {
+   "tag": "road_f95ecf83",
+   "fps": 10,
+   "transfers": 52,
+   "summary": {
+    "case": "road",
+    "passed": true,
+    "frames": 1228,
+    "coupled": 1228,
+    "swings": 52,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.4301386915604,
+    "finalPIE": false
+   },
+   "fromStance": 122.70000182837248,
+   "integrator": 122.70000182837069,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 122.70000182837248,
+     "integrated": 122.70000182837069,
+     "metres": 28.400000000000013,
+     "transfers": 52,
+     "stationary": 0.30000000447034836,
+     "swinging": 57.00000084936619,
+     "stillSwing": 0.0,
+     "movingOnSupports": 65.40000097453594,
+     "peakForward": 0.5939235189380716,
+     "minPlanted": 3,
+     "mps": 0.2314588392567811
+    },
+    "goals": {
+     "0": {
+      "world": 81.00000120699406,
+      "integrated": 80.9174083062743,
+      "metres": 20.000000000000007,
+      "transfers": 36,
+      "stationary": 0.30000000447034836,
+      "swinging": 37.40000055730343,
+      "stillSwing": 0.0,
+      "movingOnSupports": 43.30000064522028,
+      "peakForward": 0.5930225457934255,
+      "minPlanted": 3,
+      "mps": 0.24691357656761467
+     },
+     "1": {
+      "world": 41.70000062137842,
+      "integrated": 41.78259352209639,
+      "metres": 8.400000000000015,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 19.60000029206276,
+      "stillSwing": 0.0,
+      "movingOnSupports": 22.100000329315662,
+      "peakForward": 0.5939235189380716,
+      "minPlanted": 3,
+      "mps": 0.20143884591919095
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     139.6000020802021,
+     129.90000193565905,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.099120794378905e-14,
+      -6.175222999673048e-15,
+      -1.3075800036114577e-13
+     ],
+     [
+      9.498149393431076e-15,
+      -5.234287984109319e-15,
+      -1.163564925063107e-13
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 209.95142090505968,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.754488956681243,
+     "integrated": 27.7596406011492,
+     "mps": 0.23203453718969383,
+     "samples": 98,
+     "stops": 0,
+     "minForward": 0.10477859465968059
+    },
+    "through": [
+     97.90000145882368,
+     88.11740841356266,
+     [
+      1999.999999999999,
+      0.0,
+      0.0
+     ],
+     [
+      20.00000000000004,
+      6.367965066857675e-15,
+      -5.855029119142509e-14
+     ],
+     [
+      18.620689655172452,
+      5.666253033827494e-15,
+      -5.047438895812508e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 1228,
+    "mean": 16.067547964169382,
+    "p95": 20.71,
+    "maximum": 137.5698,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "roadview": {
+   "tag": "roadview_4f8430df",
+   "fps": 10,
+   "transfers": 52,
+   "summary": {
+    "case": "roadview",
+    "passed": true,
+    "frames": 1228,
+    "coupled": 1228,
+    "swings": 52,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.4301386915604,
+    "finalPIE": false
+   },
+   "fromStance": 122.70000182837248,
+   "integrator": 122.70000182837069,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 122.70000182837248,
+     "integrated": 122.70000182837069,
+     "metres": 28.400000000000013,
+     "transfers": 52,
+     "stationary": 0.30000000447034836,
+     "swinging": 57.00000084936619,
+     "stillSwing": 0.0,
+     "movingOnSupports": 65.40000097453594,
+     "peakForward": 0.5939235189380716,
+     "minPlanted": 3,
+     "mps": 0.2314588392567811
+    },
+    "goals": {
+     "0": {
+      "world": 81.00000120699406,
+      "integrated": 80.9174083062743,
+      "metres": 20.000000000000007,
+      "transfers": 36,
+      "stationary": 0.30000000447034836,
+      "swinging": 37.40000055730343,
+      "stillSwing": 0.0,
+      "movingOnSupports": 43.30000064522028,
+      "peakForward": 0.5930225457934255,
+      "minPlanted": 3,
+      "mps": 0.24691357656761467
+     },
+     "1": {
+      "world": 41.70000062137842,
+      "integrated": 41.78259352209639,
+      "metres": 8.400000000000015,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 19.60000029206276,
+      "stillSwing": 0.0,
+      "movingOnSupports": 22.100000329315662,
+      "peakForward": 0.5939235189380716,
+      "minPlanted": 3,
+      "mps": 0.20143884591919095
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     140.00000208616257,
+     129.90000193565905,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.099120794378905e-14,
+      -6.175222999673048e-15,
+      -1.3075800036114577e-13
+     ],
+     [
+      9.498149393431076e-15,
+      -5.234287984109319e-15,
+      -1.163564925063107e-13
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 209.95142090505968,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.754488956681243,
+     "integrated": 27.7596406011492,
+     "mps": 0.23203453718969383,
+     "samples": 98,
+     "stops": 0,
+     "minForward": 0.10477859465968059
+    },
+    "through": [
+     98.30000146478415,
+     88.11740841356266,
+     [
+      1999.999999999999,
+      0.0,
+      0.0
+     ],
+     [
+      20.00000000000004,
+      6.367965066857675e-15,
+      -5.855029119142509e-14
+     ],
+     [
+      18.620689655172452,
+      5.666253033827494e-15,
+      -5.047438895812508e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 1228,
+    "mean": 21.937252361563516,
+    "p95": 26.7363,
+    "maximum": 110.8434,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "steps": {
+   "tag": "steps_388c4746",
+   "fps": 20,
+   "standSeconds": 49.95,
+   "transfers": 16,
+   "summary": {
+    "case": "steps",
+    "passed": true,
+    "frames": 842,
+    "coupled": 842,
+    "swings": 16,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.1547471111558,
+    "finalPIE": false
+   },
+   "fromStance": 42.05000062659383,
+   "integrator": 42.050000626593814,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 42.05000062659383,
+     "integrated": 42.05000062659381,
+     "metres": 8.399999999999988,
+     "transfers": 16,
+     "stationary": 0.2500000037252903,
+     "swinging": 21.15000031515956,
+     "stillSwing": 0.0,
+     "movingOnSupports": 20.65000030770898,
+     "peakForward": 0.5722626014316693,
+     "minPlanted": 3,
+     "mps": 0.19976218489489264
+    },
+    "goals": {
+     "-1": {
+      "world": 42.05000062659383,
+      "integrated": 42.05000062659381,
+      "metres": 8.399999999999988,
+      "transfers": 16,
+      "stationary": 0.2500000037252903,
+      "swinging": 21.15000031515956,
+      "stillSwing": 0.0,
+      "movingOnSupports": 20.65000030770898,
+      "peakForward": 0.5722626014316693,
+      "minPlanted": 3,
+      "mps": 0.19976218489489264
+     }
+    }
+   },
+   "events": {
+    "recoil": 206.16395240230074,
+    "headSpeed": 594.8164860560528,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 842,
+    "mean": 11.168665795724467,
+    "p95": 15.5714,
+    "maximum": 123.0966,
+    "over100": 1,
+    "over500": 0
+   }
+  },
+  "switchfield": {
+   "tag": "switchfield_f6bcff05",
+   "fps": 20,
+   "standSeconds": 17.85,
+   "transfers": 5,
+   "summary": {
+    "case": "switchfield",
+    "passed": true,
+    "frames": 357,
+    "coupled": 357,
+    "swings": 5,
+    "fieldPeak": 2.051977271453823e-12,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3422.2727300125653,
+    "finalPIE": false
+   },
+   "fromStance": 17.80000026524067,
+   "integrator": 17.800000265240662,
+   "notices": {},
+   "events": {
+    "atRest": 33.100000493228436,
+    "recoil": 109.54761667418002,
+    "headSpeed": 257.52226378043827,
+    "changed": [
+     26.950000401586294,
+     18.286732829008816,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Handoff",
+    "air": [
+     30.4000004529953,
+     21.728099942855035,
+     [
+      30.69210393702906,
+      -2.6529960450716317e-09,
+      139.6897813175674
+     ],
+     [
+      1.3369517975898746,
+      -7.182696435999012e-09,
+      -28.493996350202618
+     ],
+     [
+      1.242760154820102,
+      7.879527389477495e-16,
+      -26.541666666708622
+     ],
+     true,
+     0.0,
+     [],
+     [],
+     "Jump",
+     0
+    ],
+    "catch": [
+     30.45000045374036,
+     21.7335166095217,
+     [
+      30.69942268438126,
+      -2.6666384655982256e-09,
+      139.5199500246258
+     ],
+     [
+      1.3592348844583209,
+      6.5640418427654976e-15,
+      -34.20927856467038
+     ],
+     [
+      1.2427601548201024,
+      7.879527381205679e-16,
+      -31.850000000041945
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "held": [
+     33.600000500679016,
+     24.950000371783958,
+     [
+      62.0,
+      0.0,
+      0.0
+     ],
+     [
+      -3.437819016997999e-22,
+      1.652086724313512e-28,
+      1.6412429253952091e-15
+     ],
+     [
+      -2.963637083618965e-22,
+      1.4242126933737176e-28,
+      1.4148645908579385e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "fieldEnabled": true
+   }
+  },
+  "switchlift": {
+   "tag": "switchlift_24d30e63",
+   "fps": 20,
+   "standSeconds": 17.8,
+   "transfers": 5,
+   "summary": {
+    "case": "switchlift",
+    "passed": true,
+    "frames": 357,
+    "coupled": 357,
+    "swings": 5,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3422.2727300125653,
+    "finalPIE": false
+   },
+   "fromStance": 17.80000026524067,
+   "integrator": 17.800000265240662,
+   "notices": {},
+   "events": {
+    "atRest": 33.05000049248338,
+    "recoil": 109.54761667418002,
+    "headSpeed": 257.52226378043827,
+    "changed": [
+     26.900000400841236,
+     18.286732829008816,
+     [
+      26.201997255545848,
+      0.0,
+      0.0
+     ],
+     [
+      2.4285670237917074,
+      -6.7113382604193145e-16,
+      -7.2531120358878e-15
+     ],
+     [
+      2.2927228865600715,
+      -8.442331171654557e-16,
+      0.020340673162600846
+     ],
+     true,
+     0.0,
+     [
+      0
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Handoff",
+    "air": [
+     30.350000452250242,
+     21.728099942855035,
+     [
+      30.69210393702906,
+      -2.6529960450716317e-09,
+      139.6897813175674
+     ],
+     [
+      1.3369517975898746,
+      -7.182696435999012e-09,
+      -28.493996350202618
+     ],
+     [
+      1.242760154820102,
+      7.879527389477495e-16,
+      -26.541666666708622
+     ],
+     true,
+     0.0,
+     [],
+     [],
+     "Jump",
+     0
+    ],
+    "catch": [
+     30.4000004529953,
+     21.7335166095217,
+     [
+      30.69942268438126,
+      -2.6666384655982256e-09,
+      139.5199500246258
+     ],
+     [
+      1.3592348844583209,
+      6.5640418427654976e-15,
+      -34.20927856467038
+     ],
+     [
+      1.2427601548201024,
+      7.879527381205679e-16,
+      -31.850000000041945
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "held": [
+     33.55000049993396,
+     24.950000371783958,
+     [
+      62.0,
+      0.0,
+      0.0
+     ],
+     [
+      -3.437819016997999e-22,
+      1.652086724313512e-28,
+      1.6412429253952091e-15
+     ],
+     [
+      -2.963637083618965e-22,
+      1.4242126933737176e-28,
+      1.4148645908579385e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "fieldEnabled": false
+   }
+  },
+  "switchload": {
+   "tag": "switchload_91d369d8",
+   "fps": 20,
+   "standSeconds": 17.75,
+   "transfers": 5,
+   "summary": {
+    "case": "switchload",
+    "passed": true,
+    "frames": 355,
+    "coupled": 355,
+    "swings": 5,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3417.7020285805793,
+    "finalPIE": false
+   },
+   "fromStance": 17.700000263750553,
+   "integrator": 17.700000263750546,
+   "notices": {},
+   "events": {
+    "atRest": 32.9000004902482,
+    "recoil": 109.54761667418002,
+    "headSpeed": 257.52226378043827,
+    "changed": [
+     28.10000041872263,
+     19.51101407512089,
+     [
+      29.542762891411257,
+      0.0,
+      0.0
+     ],
+     [
+      1.9996102857429618,
+      1.3715289110637046e-16,
+      1.5285663723032784e-15
+     ],
+     [
+      1.8617061281055158,
+      1.1823525095376773e-16,
+      1.3024162102666167e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "accepted": true,
+    "next": "Handoff",
+    "air": [
+     30.200000450015068,
+     21.628099941364916,
+     [
+      30.69210393702906,
+      -2.6529960450716317e-09,
+      139.6897813175674
+     ],
+     [
+      1.3369517975898746,
+      -7.182696435999012e-09,
+      -28.493996350202618
+     ],
+     [
+      1.242760154820102,
+      7.879527389477495e-16,
+      -26.541666666708622
+     ],
+     true,
+     0.0,
+     [],
+     [],
+     "Jump",
+     0
+    ],
+    "catch": [
+     30.250000450760126,
+     21.63351660803158,
+     [
+      30.69942268438126,
+      -2.6666384655982256e-09,
+      139.5199500246258
+     ],
+     [
+      1.3592348844583209,
+      6.5640418427654976e-15,
+      -34.20927856467038
+     ],
+     [
+      1.2427601548201024,
+      7.879527381205679e-16,
+      -31.850000000041945
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "held": [
+     33.400000497698784,
+     24.85000037029384,
+     [
+      62.0,
+      0.0,
+      0.0
+     ],
+     [
+      -3.437819016997999e-22,
+      1.652086724313512e-28,
+      1.6412429253952091e-15
+     ],
+     [
+      -2.963637083618965e-22,
+      1.4242126933737176e-28,
+      1.4148645908579385e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Jump",
+     0
+    ],
+    "target": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "fieldEnabled": false
+   }
+  },
+  "course": {
+   "tag": "course_c6e6a46e",
+   "fps": 8,
+   "transfers": 1419,
+   "summary": {
+    "case": "course",
+    "passed": true,
+    "frames": 29518,
+    "coupled": 29518,
+    "swings": 1373,
+    "fieldPeak": 6610.94113303375,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3500.000000054813,
+    "finalPIE": false
+   },
+   "fromStance": 3689.625,
+   "integrator": 3689.4085124126022,
+   "notices": {},
+   "route": {
+    "case": "course",
+    "fps": 8,
+    "maxMarkerDeltaCm": 9.094947017729282e-13,
+    "maxSampledLag": 0.28065651895133215,
+    "lagGoalIndex": 6,
+    "lagWindow": {
+     "peak": {
+      "world": 332.0,
+      "integrated": 321.34434348104867,
+      "lag": 0.28065651895133215,
+      "center": [
+       4142.194577629011,
+       -0.19381171661552798,
+       -0.05454545454540494
+      ],
+      "moving": [],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ],
+      "method": "Walk",
+      "goal": 7
+     },
+     "period": 0.125,
+     "before": {
+      "world": 331.375,
+      "integrated": 320.9523887733206,
+      "lag": 0.04761122667940754,
+      "center": [
+       4136.677530004283,
+       0.06444871979329037,
+       -0.022710779307999474
+      ],
+      "moving": [
+       0
+      ],
+      "grips": [
+       2,
+       4,
+       6
+      ],
+      "method": "Walk",
+      "goal": 7
+     },
+     "after": {
+      "world": 332.125,
+      "integrated": 321.71433519633507,
+      "lag": 0.03566480366492897,
+      "center": [
+       4144.817052932804,
+       -0.3387556064135424,
+       -0.04552174380978613
+      ],
+      "moving": [
+       6
+      ],
+      "grips": [
+       0,
+       2,
+       4
+      ],
+      "method": "Walk",
+      "goal": 7
+     }
+    },
+    "maxSampledLead": 4.001776687800884e-11,
+    "finishLag": 0.21648758739775076,
+    "held": [
+     {
+      "through": 1,
+      "world": 0.0,
+      "integrated": 0.0,
+      "longest": 0.0,
+      "count": 0,
+      "initial": {
+       "1": {
+        "begin": 17.625,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 17.875
+       }
+      }
+     },
+     {
+      "through": 2,
+      "world": 0.0,
+      "integrated": 0.0,
+      "longest": 0.0,
+      "count": 0,
+      "initial": {
+       "2": {
+        "begin": 98.625,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 98.875,
+        "wall": 0.0,
+        "nextWall": 0.098
+       }
+      }
+     },
+     {
+      "through": 5,
+      "world": 17.0,
+      "integrated": 17.728060695650214,
+      "longest": 2.625,
+      "count": 19,
+      "initial": {
+       "3": {
+        "begin": 140.375,
+        "world": 1.125,
+        "integrated": 1.125,
+        "nextWorld": 141.75,
+        "wall": 0.243,
+        "nextWall": 0.271
+       },
+       "4": {
+        "begin": 167.5,
+        "world": 1.375,
+        "integrated": 1.375,
+        "nextWorld": 169.125,
+        "wall": 0.263,
+        "nextWall": 0.295
+       },
+       "5": {
+        "begin": 200.75,
+        "world": 0.75,
+        "integrated": 0.75,
+        "nextWorld": 201.75
+       }
+      },
+      "begin": 198.875,
+      "end": 201.5,
+      "position": [
+       2840.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 6,
+      "world": 7.375,
+      "integrated": 7.616052956278168,
+      "longest": 1.25,
+      "count": 14,
+      "initial": {
+       "6": {
+        "begin": 235.0,
+        "world": 1.25,
+        "integrated": 1.25,
+        "nextWorld": 236.375,
+        "wall": 0.356,
+        "nextWall": 0.408
+       }
+      },
+      "begin": 235.0,
+      "end": 236.25,
+      "position": [
+       3200.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 8,
+      "world": 8.0,
+      "integrated": 8.49430805238336,
+      "longest": 1.5,
+      "count": 12,
+      "initial": {
+       "7": {
+        "begin": 323.875,
+        "world": 0.75,
+        "integrated": 0.75,
+        "nextWorld": 324.875,
+        "wall": 0.113,
+        "nextWall": 0.14
+       },
+       "8": {
+        "begin": 335.375,
+        "world": 0.75,
+        "integrated": 0.6650000000000773,
+        "nextWorld": 336.25,
+        "wall": 0.085,
+        "nextWall": 0.099
+       }
+      },
+      "begin": 334.625,
+      "end": 336.125,
+      "position": [
+       4180.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 13,
+      "world": 20.5,
+      "integrated": 21.098822339778792,
+      "longest": 1.5,
+      "count": 27,
+      "initial": {
+       "9": {
+        "begin": 383.875,
+        "world": 0.25,
+        "integrated": 0.25,
+        "nextWorld": 384.375,
+        "wall": 0.03,
+        "nextWall": 0.062
+       },
+       "10": {
+        "begin": 458.625,
+        "world": 0.875,
+        "integrated": 0.875,
+        "nextWorld": 459.75,
+        "wall": 0.252,
+        "nextWall": 0.317
+       },
+       "11": {
+        "begin": 505.875,
+        "world": 1.125,
+        "integrated": 1.125,
+        "nextWorld": 507.25,
+        "wall": 0.346,
+        "nextWall": 0.406
+       },
+       "12": {
+        "begin": 567.75,
+        "world": 0.875,
+        "integrated": 0.875,
+        "nextWorld": 568.875,
+        "wall": 0.257,
+        "nextWall": 0.312
+       },
+       "13": {
+        "begin": 604.375,
+        "world": 1.125,
+        "integrated": 1.125,
+        "nextWorld": 605.75,
+        "wall": 0.331,
+        "nextWall": 0.404
+       }
+      },
+      "begin": 524.0,
+      "end": 525.5,
+      "position": [
+       5300.0,
+       247.13227118985014,
+       -266.3053402001408
+      ],
+      "grips": [
+       2,
+       6,
+       3,
+       7
+      ]
+     },
+     {
+      "through": 16,
+      "world": 14.125,
+      "integrated": 15.468195004973495,
+      "longest": 1.5,
+      "count": 21,
+      "initial": {
+       "14": {
+        "begin": 677.875,
+        "world": 1.0,
+        "integrated": 1.0,
+        "nextWorld": 679.0,
+        "wall": 0.118,
+        "nextWall": 0.13
+       },
+       "15": {
+        "begin": 751.625,
+        "world": 0.625,
+        "integrated": 0.625,
+        "nextWorld": 752.5,
+        "wall": 0.172,
+        "nextWall": 0.254
+       },
+       "16": {
+        "begin": 792.125,
+        "world": 0.625,
+        "integrated": 0.625,
+        "nextWorld": 793.0,
+        "wall": 0.173,
+        "nextWall": 0.231
+       }
+      },
+      "begin": 761.0,
+      "end": 762.5,
+      "position": [
+       6100.0,
+       48.0,
+       -14.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 21,
+      "world": 51.25,
+      "integrated": 52.45910720882409,
+      "longest": 7.125,
+      "count": 51,
+      "initial": {
+       "17": {
+        "begin": 829.125,
+        "world": 0.75,
+        "integrated": 0.75,
+        "nextWorld": 830.125,
+        "wall": 0.083,
+        "nextWall": 0.112
+       },
+       "18": {
+        "begin": 899.875,
+        "world": 0.875,
+        "integrated": 0.875,
+        "nextWorld": 901.0,
+        "wall": 0.262,
+        "nextWall": 0.314
+       },
+       "19": {
+        "begin": 992.25,
+        "world": 6.375,
+        "integrated": 6.375,
+        "nextWorld": 998.875,
+        "wall": 0.866,
+        "nextWall": 0.901
+       },
+       "20": {
+        "begin": 1089.0,
+        "world": 0.625,
+        "integrated": 0.625,
+        "nextWorld": 1089.875,
+        "wall": 0.174,
+        "nextWall": 0.251
+       },
+       "21": {
+        "begin": 1180.75,
+        "world": 0.625,
+        "integrated": 0.625,
+        "nextWorld": 1181.625,
+        "wall": 0.172,
+        "nextWall": 0.255
+       }
+      },
+      "begin": 991.5,
+      "end": 998.625,
+      "position": [
+       7110.0,
+       0.0,
+       105.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 22,
+      "world": 2.0,
+      "integrated": 2.2241113077893715,
+      "longest": 0.5,
+      "count": 6,
+      "initial": {
+       "22": {
+        "begin": 1273.125,
+        "world": 0.25,
+        "integrated": 0.25,
+        "nextWorld": 1273.625,
+        "wall": 0.029,
+        "nextWall": 0.072
+       }
+      },
+      "begin": 1326.75,
+      "end": 1327.25,
+      "position": [
+       8488.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 23,
+      "world": 0.0,
+      "integrated": 0.0,
+      "longest": 0.0,
+      "count": 0,
+      "initial": {
+       "23": {
+        "begin": 1459.875,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 1460.125,
+        "wall": 0.0,
+        "nextWall": 0.035
+       }
+      }
+     },
+     {
+      "through": 24,
+      "world": 7.5,
+      "integrated": 9.222665008509466,
+      "longest": 0.75,
+      "count": 16,
+      "initial": {
+       "24": {
+        "begin": 1684.125,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 1684.375,
+        "wall": 0.0,
+        "nextWall": 0.035
+       }
+      },
+      "begin": 1696.25,
+      "end": 1697.0,
+      "position": [
+       11069.836,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 25,
+      "world": 0.25,
+      "integrated": 0.21520402030546393,
+      "longest": 0.25,
+      "count": 1,
+      "initial": {
+       "25": {
+        "begin": 1913.75,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 1914.0,
+        "wall": 0.0,
+        "nextWall": 0.04
+       }
+      },
+      "begin": 1998.375,
+      "end": 1998.625,
+      "position": [
+       13065.71875,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 26,
+      "world": 8.25,
+      "integrated": 8.289999999999964,
+      "longest": 7.75,
+      "count": 2,
+      "initial": {
+       "26": {
+        "begin": 2142.75,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 2143.0,
+        "wall": 0.0,
+        "nextWall": 0.032
+       }
+      },
+      "begin": 2163.0,
+      "end": 2170.75,
+      "position": [
+       13811.269081855527,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     }
+    ],
+    "walking": {
+     "total": {
+      "world": 2887.0,
+      "integrated": 2886.7835124126154,
+      "metres": 185.19999999999933,
+      "transfers": 1245,
+      "stationary": 267.625,
+      "swinging": 1798.125,
+      "stillSwing": 3.125,
+      "movingOnSupports": 824.375,
+      "peakForward": 1.5473147053202123,
+      "minPlanted": 3,
+      "mps": 0.0641496363006579
+     },
+     "goals": {
+      "0": {
+       "world": 81.0,
+       "integrated": 80.94240830478388,
+       "metres": 19.999999999999986,
+       "transfers": 36,
+       "stationary": 0.25,
+       "swinging": 36.125,
+       "stillSwing": 0.0,
+       "movingOnSupports": 44.625,
+       "peakForward": 0.5766929110876923,
+       "minPlanted": 3,
+       "mps": 0.2469135802469134
+      },
+      "1": {
+       "world": 41.75,
+       "integrated": 41.80759169521373,
+       "metres": 8.400000000000007,
+       "transfers": 16,
+       "stationary": 0.0,
+       "swinging": 19.25,
+       "stillSwing": 0.0,
+       "movingOnSupports": 22.5,
+       "peakForward": 0.5671783448495691,
+       "minPlanted": 3,
+       "mps": 0.20119760479041934
+      },
+      "2": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 1.099120794378905e-16,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "3": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 2.0599841277224584e-20,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "4": {
+       "world": 34.25,
+       "integrated": 34.25,
+       "metres": 3.6000000000000005,
+       "transfers": 32,
+       "stationary": 11.375,
+       "swinging": 22.875,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.24975737104425624,
+       "minPlanted": 3,
+       "mps": 0.1051094890510949
+      },
+      "5": {
+       "world": 15.125,
+       "integrated": 15.12499999999983,
+       "metres": 0.5999999999999954,
+       "transfers": 12,
+       "stationary": 8.625,
+       "swinging": 6.5,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.13345386297221234,
+       "minPlanted": 3,
+       "mps": 0.039669421487603
+      },
+      "6": {
+       "world": 11.5,
+       "integrated": 11.500000000000284,
+       "metres": 0.7999999999999999,
+       "transfers": 8,
+       "stationary": 2.75,
+       "swinging": 5.5,
+       "stillSwing": 0.0,
+       "movingOnSupports": 3.25,
+       "peakForward": 0.21893386620271973,
+       "minPlanted": 3,
+       "mps": 0.06956521739130435
+      },
+      "7": {
+       "world": 48.5,
+       "integrated": 48.50000000000193,
+       "metres": 4.2,
+       "transfers": 38,
+       "stationary": 18.875,
+       "swinging": 32.75,
+       "stillSwing": 3.125,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.23851821080589022,
+       "minPlanted": 3,
+       "mps": 0.0865979381443299
+      },
+      "8": {
+       "world": 74.75,
+       "integrated": 74.75000000000153,
+       "metres": 7.000000000000005,
+       "transfers": 56,
+       "stationary": 8.0,
+       "swinging": 40.125,
+       "stillSwing": 0.0,
+       "movingOnSupports": 26.625,
+       "peakForward": 0.23334568191092497,
+       "minPlanted": 3,
+       "mps": 0.09364548494983285
+      },
+      "9": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "10": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 2.6914086304059645e-33,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "11": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "12": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 5.528259992051651e-41,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "13": {
+       "world": 73.75,
+       "integrated": 73.74999999999875,
+       "metres": 8.000000000000005,
+       "transfers": 68,
+       "stationary": 24.375,
+       "swinging": 49.375,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.2547083126269091,
+       "minPlanted": 3,
+       "mps": 0.1084745762711865
+      },
+      "14": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "15": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 6.390956892156245e-40,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "16": {
+       "world": 70.75,
+       "integrated": 70.74999999999625,
+       "metres": 7.000000000000003,
+       "transfers": 64,
+       "stationary": 23.25,
+       "swinging": 47.5,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.2504557641853497,
+       "minPlanted": 3,
+       "mps": 0.09893992932862195
+      },
+      "17": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "18": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "19": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "20": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "21": {
+       "world": 186.75,
+       "integrated": 186.7022853226133,
+       "metres": 15.600000000000003,
+       "transfers": 124,
+       "stationary": 7.5,
+       "swinging": 92.75,
+       "stillSwing": 0.0,
+       "movingOnSupports": 86.5,
+       "peakForward": 0.2387038290017578,
+       "minPlanted": 3,
+       "mps": 0.08353413654618476
+      },
+      "22": {
+       "world": 224.25,
+       "integrated": 224.26012584260047,
+       "metres": 14.000000000000004,
+       "transfers": 100,
+       "stationary": 0.5,
+       "swinging": 127.25,
+       "stillSwing": 0.0,
+       "movingOnSupports": 96.5,
+       "peakForward": 0.5571068801485641,
+       "minPlanted": 3,
+       "mps": 0.062430323299888534
+      },
+      "23": {
+       "world": 229.625,
+       "integrated": 229.5427488447881,
+       "metres": 16.40000000000001,
+       "transfers": 216,
+       "stationary": 90.875,
+       "swinging": 131.75,
+       "stillSwing": 0.0,
+       "movingOnSupports": 7.0,
+       "peakForward": 0.2678513553905809,
+       "minPlanted": 3,
+       "mps": 0.07142079477408823
+      },
+      "24": {
+       "world": 229.0,
+       "integrated": 229.0195839110297,
+       "metres": 10.700000000000017,
+       "transfers": 144,
+       "stationary": 58.125,
+       "swinging": 147.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 23.875,
+       "peakForward": 0.7380371768947531,
+       "minPlanted": 3,
+       "mps": 0.046724890829694395
+      },
+      "25": {
+       "world": 1564.5,
+       "integrated": 1564.3837684915875,
+       "metres": 68.89999999999992,
+       "transfers": 331,
+       "stationary": 11.625,
+       "swinging": 1039.375,
+       "stillSwing": 0.0,
+       "movingOnSupports": 513.5,
+       "peakForward": 1.5473147053202123,
+       "minPlanted": 3,
+       "mps": 0.04403962927452855
+      }
+     }
+    },
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.7531654991364,
+     "integrated": 27.75964060114903,
+     "mps": 0.23204560215664027,
+     "samples": 115,
+     "stops": 0,
+     "minForward": 0.10477859465968059
+    },
+    "total": {
+     "through": 26,
+     "seconds": 3689.625,
+     "integrated": 3689.4085124126022,
+     "swings": 1373,
+     "transfers": 1419
+    },
+    "parts": [
+     {
+      "through": 1,
+      "seconds": 81.0,
+      "integrated": 80.94240830478388,
+      "swings": 36,
+      "transfers": 36
+     },
+     {
+      "through": 2,
+      "seconds": 41.75,
+      "integrated": 41.80759169521373,
+      "swings": 16,
+      "transfers": 16
+     },
+     {
+      "through": 5,
+      "seconds": 94.625,
+      "integrated": 94.62499999999972,
+      "swings": 45,
+      "transfers": 56
+     },
+     {
+      "through": 6,
+      "seconds": 88.875,
+      "integrated": 88.87499999997146,
+      "swings": 37,
+      "transfers": 56
+     },
+     {
+      "through": 8,
+      "seconds": 60.0,
+      "integrated": 60.00000000000222,
+      "swings": 46,
+      "transfers": 46
+     },
+     {
+      "through": 13,
+      "seconds": 294.0,
+      "integrated": 294.00000000000284,
+      "swings": 84,
+      "transfers": 92
+     },
+     {
+      "through": 16,
+      "seconds": 151.25,
+      "integrated": 151.25000000000887,
+      "swings": 82,
+      "transfers": 90
+     },
+     {
+      "through": 21,
+      "seconds": 444.0,
+      "integrated": 444.00000000000045,
+      "swings": 112,
+      "transfers": 112
+     },
+     {
+      "through": 22,
+      "seconds": 186.75,
+      "integrated": 186.7022853226133,
+      "swings": 124,
+      "transfers": 124
+     },
+     {
+      "through": 23,
+      "seconds": 224.25,
+      "integrated": 224.26012584260047,
+      "swings": 100,
+      "transfers": 100
+     },
+     {
+      "through": 24,
+      "seconds": 229.625,
+      "integrated": 229.5427488447881,
+      "swings": 216,
+      "transfers": 216
+     },
+     {
+      "through": 25,
+      "seconds": 229.0,
+      "integrated": 229.0195839110297,
+      "swings": 144,
+      "transfers": 144
+     },
+     {
+      "through": 26,
+      "seconds": 1564.5,
+      "integrated": 1564.3837684915875,
+      "swings": 331,
+      "transfers": 331
+     }
+    ]
+   },
+   "events": {
+    "finish": [
+     3707.25,
+     3696.6585124126022,
+     [
+      20600.0,
+      0.0,
+      0.002110455658112187
+     ],
+     [
+      20.0,
+      -1.7763568394002505e-15,
+      -2.445960101127298e-15
+     ],
+     [
+      18.620689655172413,
+      -1.5351704581885781e-15,
+      -2.1084666579734648e-15
+     ],
+     true,
+     2020.7376182377388,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     26
+    ],
+    "goals": {
+     "0": [
+      17.625,
+      [
+       0.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "1": [
+      98.625,
+      [
+       1999.999999999999,
+       0.0,
+       0.0
+      ]
+     ],
+     "2": [
+      140.375,
+      [
+       2840.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "3": [
+      167.5,
+      [
+       2828.0,
+       0.0,
+       80.0
+      ]
+     ],
+     "4": [
+      200.75,
+      [
+       2840.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "5": [
+      235.0,
+      [
+       3200.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "6": [
+      323.875,
+      [
+       4100.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "7": [
+      335.375,
+      [
+       4180.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "8": [
+      383.875,
+      [
+       4600.0,
+       0.0,
+       -0.01765694981895649
+      ]
+     ],
+     "9": [
+      458.625,
+      [
+       5300.0,
+       0.0,
+       -0.01765694981895649
+      ]
+     ],
+     "10": [
+      505.875,
+      [
+       5300.0,
+       260.0,
+       -260.0
+      ]
+     ],
+     "11": [
+      567.75,
+      [
+       5300.0,
+       0.0,
+       -520.0
+      ]
+     ],
+     "12": [
+      604.375,
+      [
+       5300.0,
+       260.0,
+       -260.0
+      ]
+     ],
+     "13": [
+      677.875,
+      [
+       5300.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "14": [
+      751.625,
+      [
+       6100.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "15": [
+      792.125,
+      [
+       6100.0,
+       0.0,
+       -234.0
+      ]
+     ],
+     "16": [
+      829.125,
+      [
+       6100.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "17": [
+      899.875,
+      [
+       6800.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "18": [
+      992.25,
+      [
+       7110.0,
+       0.0,
+       105.0
+      ]
+     ],
+     "19": [
+      1089.0,
+      [
+       7420.0,
+       0.0,
+       180.0
+      ]
+     ],
+     "20": [
+      1180.75,
+      [
+       7730.0,
+       0.0,
+       105.0
+      ]
+     ],
+     "21": [
+      1273.125,
+      [
+       8040.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "22": [
+      1459.875,
+      [
+       9600.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "23": [
+      1684.125,
+      [
+       11000.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "24": [
+      1913.75,
+      [
+       12640.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "25": [
+      2142.75,
+      [
+       13710.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "26": [
+      3707.25,
+      [
+       20600.0,
+       0.0,
+       0.002110455658112187
+      ]
+     ]
+    },
+    "recoil": 210.54682739675047,
+    "headSpeed": 617.0123474688338,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 29517,
+    "mean": 15.483984385269506,
+    "p95": 20.9448,
+    "maximum": 112.4974,
+    "over100": 4,
+    "over500": 0
+   },
+   "passage": {
+    "reserveX": [],
+    "recovery": 0,
+    "dropCm": 44.0,
+    "loweredX": [
+     5211.835999999999,
+     5564.919372510605
+    ],
+    "samples": 237,
+    "world": 51.75,
+    "integrated": 51.71179981808791,
+    "exitX": 5700.0
+   }
+  },
+  "farmirror": {
+   "tag": "farmirror_493c59f1",
+   "fps": 8,
+   "standSeconds": 566.25,
+   "transfers": 248,
+   "summary": {
+    "case": "farmirror",
+    "passed": true,
+    "frames": 4469,
+    "coupled": 4469,
+    "swings": 248,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3413.403152338623,
+    "finalPIE": false
+   },
+   "fromStance": 558.5,
+   "integrator": 558.5000000000271,
+   "notices": {},
+   "events": {
+    "arrival": [
+     574.5,
+     565.2500000000271,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.8338629720911595e-17,
+      -2.1606818983318014e-17,
+      6.339620118770024e-16
+     ],
+     [
+      2.4429853207682418e-17,
+      -1.8626568089067258e-17,
+      5.465189757560366e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "rest": [
+     575.0,
+     565.7500000000271,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.8338629720911595e-17,
+      -2.1606818983318014e-17,
+      6.339620118770024e-16
+     ],
+     [
+      2.4429853207682418e-17,
+      -1.8626568089067258e-17,
+      5.465189757560366e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "recoil": 37.4298266165943,
+    "headSpeed": 98.03323657408089
+   }
+  },
+  "farwall": {
+   "tag": "farwall_3cc61ae7",
+   "fps": 8,
+   "standSeconds": 570.75,
+   "transfers": 248,
+   "summary": {
+    "case": "farwall",
+    "passed": true,
+    "frames": 4505,
+    "coupled": 4505,
+    "swings": 248,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3460.574501237951,
+    "finalPIE": false
+   },
+   "fromStance": 563.0,
+   "integrator": 563.0000000000206,
+   "notices": {},
+   "events": {
+    "arrival": [
+     579.0,
+     569.7500000000206,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      -7.51589744771994e-17,
+      6.420219623623586e-21,
+      2.3607349957335017e-16
+     ],
+     [
+      -6.479221937689604e-17,
+      5.534672089330675e-21,
+      2.0351163756323285e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "rest": [
+     579.5,
+     570.2500000000206,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      -7.51589744771994e-17,
+      6.420219623623586e-21,
+      2.3607349957335017e-16
+     ],
+     [
+      -6.479221937689604e-17,
+      5.534672089330675e-21,
+      2.0351163756323285e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     -1
+    ],
+    "recoil": 40.57198918460614,
+    "headSpeed": 98.03323657418392
+   }
+  },
+  "walkgrade": {
+   "tag": "walkgrade_0f2ffb18",
+   "fps": 8,
+   "transfers": 333,
+   "summary": {
+    "case": "walkgrade",
+    "passed": true,
+    "frames": 12733,
+    "coupled": 12733,
+    "swings": 333,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3490.3926750284495,
+    "finalPIE": false
+   },
+   "fromStance": 1591.5,
+   "integrator": 1591.4645805617313,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 1591.5,
+     "integrated": 1591.4645805617313,
+     "metres": 70.09999999999995,
+     "transfers": 333,
+     "stationary": 10.625,
+     "swinging": 850.125,
+     "stillSwing": 0.0,
+     "movingOnSupports": 730.75,
+     "peakForward": 0.8099391111067104,
+     "minPlanted": 3,
+     "mps": 0.04404649701539425
+    },
+    "goals": {
+     "24": {
+      "world": 47.5,
+      "integrated": 47.481878078535736,
+      "metres": 1.2000000000000002,
+      "transfers": 12,
+      "stationary": 0.75,
+      "swinging": 19.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 27.5,
+      "peakForward": 0.16139008395804597,
+      "minPlanted": 3,
+      "mps": 0.025263157894736845
+     },
+     "25": {
+      "world": 1544.0,
+      "integrated": 1543.9827024831957,
+      "metres": 68.89999999999995,
+      "transfers": 321,
+      "stationary": 9.875,
+      "swinging": 830.875,
+      "stillSwing": 0.0,
+      "movingOnSupports": 703.25,
+      "peakForward": 0.8099391111067104,
+      "minPlanted": 3,
+      "mps": 0.044624352331606186
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     1609.25,
+     1598.9645805617313,
+     [
+      20600.0,
+      0.0,
+      0.002110455658112187
+     ],
+     [
+      19.999999999999986,
+      0.0,
+      -1.0470790900996008e-14
+     ],
+     [
+      18.6206896551724,
+      3.2541019687289074e-17,
+      -9.026484062118081e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     26
+    ],
+    "goals": {
+     "24": [
+      17.75,
+      [
+       13590.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "25": [
+      65.25,
+      [
+       13710.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "26": [
+      1609.25,
+      [
+       20600.0,
+       0.0,
+       0.002110455658112187
+      ]
+     ]
+    },
+    "recoil": 87.7947217802413,
+    "headSpeed": 339.40132332472365,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 12733,
+    "mean": 15.389938262781747,
+    "p95": 20.4023,
+    "maximum": 112.4453,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "walklane": {
+   "tag": "walklane_c142db12",
+   "fps": 8,
+   "transfers": 284,
+   "summary": {
+    "case": "walklane",
+    "passed": true,
+    "frames": 6647,
+    "coupled": 6647,
+    "swings": 284,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.959353601343,
+    "finalPIE": false
+   },
+   "fromStance": 830.75,
+   "integrator": 830.7347194269181,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 830.75,
+     "integrated": 830.7347194269181,
+     "metres": 30.519999999999992,
+     "transfers": 284,
+     "stationary": 54.625,
+     "swinging": 396.625,
+     "stillSwing": 29.5,
+     "movingOnSupports": 409.0,
+     "peakForward": 0.5241171550670877,
+     "minPlanted": 3,
+     "mps": 0.0367378874510984
+    },
+    "goals": {
+     "22": {
+      "world": 126.625,
+      "integrated": 126.55407264243962,
+      "metres": 3.4200000000000004,
+      "transfers": 28,
+      "stationary": 1.5,
+      "swinging": 51.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 74.0,
+      "peakForward": 0.21263337705135205,
+      "minPlanted": 3,
+      "mps": 0.027008884501480753
+     },
+     "23": {
+      "world": 253.75,
+      "integrated": 253.81531255897983,
+      "metres": 16.400000000000006,
+      "transfers": 92,
+      "stationary": 51.5,
+      "swinging": 118.5,
+      "stillSwing": 29.5,
+      "movingOnSupports": 113.25,
+      "peakForward": 0.5241171550670877,
+      "minPlanted": 3,
+      "mps": 0.0646305418719212
+     },
+     "24": {
+      "world": 450.375,
+      "integrated": 450.36533422549866,
+      "metres": 10.700000000000001,
+      "transfers": 164,
+      "stationary": 1.625,
+      "swinging": 227.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 221.75,
+      "peakForward": 0.3481105324499532,
+      "minPlanted": 3,
+      "mps": 0.023757979461559813
+     }
+    }
+   },
+   "events": {
+    "goals": {
+     "22": [
+      18.0,
+      [
+       10658.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "23": [
+      144.625,
+      [
+       11000.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "24": [
+      398.375,
+      [
+       12640.0,
+       0.0,
+       0.0020958714148946456
+      ]
+     ],
+     "25": [
+      848.75,
+      [
+       13710.0,
+       0.0,
+       0.0020958714148946456
+      ]
+     ]
+    },
+    "recoil": 193.5935515548606,
+    "headSpeed": 516.8159612884218,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 6647,
+    "mean": 14.696366571385589,
+    "p95": 19.5893,
+    "maximum": 176.7708,
+    "over100": 4,
+    "over500": 0
+   },
+   "passage": {
+    "reserveX": [
+     4727.5,
+     5092.5
+    ],
+    "recovery": 0,
+    "dropCm": 43.998040527765625,
+    "loweredX": [
+     5200.725905586412,
+     5561.508026123049
+    ],
+    "samples": 130,
+    "world": 30.0,
+    "integrated": 30.02004418698658,
+    "exitX": 5700.0
+   }
+  },
+  "bare": {
+   "tag": "bare_b7a3c52b",
+   "fps": 8,
+   "transfers": 1079,
+   "summary": {
+    "case": "bare",
+    "passed": true,
+    "frames": 40478,
+    "coupled": 40478,
+    "swings": 1015,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3498.167086776038,
+    "finalPIE": false
+   },
+   "fromStance": 5059.625,
+   "integrator": 5059.515892550695,
+   "notices": {},
+   "route": {
+    "case": "bare",
+    "fps": 8,
+    "maxMarkerDeltaCm": 0.002095980085186966,
+    "maxSampledLag": 0.2462130496660393,
+    "lagGoalIndex": 22,
+    "lagWindow": {
+     "peak": {
+      "world": 2900.0,
+      "integrated": 2889.628786950334,
+      "lag": 0.2462130496660393,
+      "center": [
+       10992.656379063574,
+       0.0,
+       -6.887159997859271e-07
+      ],
+      "moving": [
+       4
+      ],
+      "grips": [
+       0,
+       2,
+       6
+      ],
+      "method": "Terrain",
+      "goal": 23
+     },
+     "period": 0.125,
+     "before": {
+      "world": 2898.875,
+      "integrated": 2888.62721241466,
+      "lag": 0.12278758534012013,
+      "center": [
+       10991.200389976912,
+       0.0,
+       -6.887159997859271e-07
+      ],
+      "moving": [],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ],
+      "method": "Terrain",
+      "goal": 23
+     },
+     "after": {
+      "world": 2900.75,
+      "integrated": 2890.6191109095707,
+      "lag": 0.005889090429263888,
+      "center": [
+       10994.447175574853,
+       0.0,
+       -6.887159997859271e-07
+      ],
+      "moving": [],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ],
+      "method": "Terrain",
+      "goal": 23
+     }
+    },
+    "maxSampledLead": 2.7284841053187847e-12,
+    "finishLag": 0.10910744930515648,
+    "held": [
+     {
+      "through": 1,
+      "world": 0.0,
+      "integrated": 0.0,
+      "longest": 0.0,
+      "count": 0,
+      "initial": {
+       "1": {
+        "begin": 17.375,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 17.625
+       }
+      }
+     },
+     {
+      "through": 2,
+      "world": 0.0,
+      "integrated": 0.0,
+      "longest": 0.0,
+      "count": 0,
+      "initial": {
+       "2": {
+        "begin": 98.375,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 98.625,
+        "wall": 0.0,
+        "nextWall": 0.102
+       }
+      }
+     },
+     {
+      "through": 5,
+      "world": 17.375,
+      "integrated": 17.51050156552796,
+      "longest": 3.125,
+      "count": 11,
+      "initial": {
+       "3": {
+        "begin": 140.125,
+        "world": 3.125,
+        "integrated": 3.125,
+        "nextWorld": 143.5,
+        "wall": 0.438,
+        "nextWall": 0.466
+       },
+       "4": {
+        "begin": 186.0,
+        "world": 2.375,
+        "integrated": 2.375,
+        "nextWorld": 188.625,
+        "wall": 0.388,
+        "nextWall": 0.419
+       },
+       "5": {
+        "begin": 241.75,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 242.0
+       }
+      },
+      "begin": 140.125,
+      "end": 143.25,
+      "position": [
+       2840.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 6,
+      "world": 23.0,
+      "integrated": 23.072597760515578,
+      "longest": 10.0,
+      "count": 20,
+      "initial": {
+       "6": {
+        "begin": 273.5,
+        "world": 10.0,
+        "integrated": 10.0,
+        "nextWorld": 283.625,
+        "wall": 1.624,
+        "nextWall": 1.671
+       }
+      },
+      "begin": 273.5,
+      "end": 283.5,
+      "position": [
+       3200.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 8,
+      "world": 46.875,
+      "integrated": 47.981680922978455,
+      "longest": 6.0,
+      "count": 35,
+      "initial": {
+       "7": {
+        "begin": 433.5,
+        "world": 1.75,
+        "integrated": 1.75,
+        "nextWorld": 435.5,
+        "wall": 0.301,
+        "nextWall": 0.329
+       },
+       "8": {
+        "begin": 459.125,
+        "world": 1.25,
+        "integrated": 1.1412915461659168,
+        "nextWorld": 460.625,
+        "wall": 0.187,
+        "nextWall": 0.211
+       }
+      },
+      "begin": 533.5,
+      "end": 539.5,
+      "position": [
+       4484.456097320679,
+       -0.3601527155151416,
+       -0.01765694981895649
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 13,
+      "world": 53.125,
+      "integrated": 53.328892214490565,
+      "longest": 21.875,
+      "count": 21,
+      "initial": {
+       "9": {
+        "begin": 645.0,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 645.25,
+        "wall": 0.0,
+        "nextWall": 0.159
+       },
+       "10": {
+        "begin": 679.125,
+        "world": 21.875,
+        "integrated": 21.84166666666897,
+        "nextWorld": 701.25,
+        "wall": 2.869,
+        "nextWall": 2.901
+       },
+       "11": {
+        "begin": 876.625,
+        "world": 1.375,
+        "integrated": 1.375,
+        "nextWorld": 878.25,
+        "wall": 0.413,
+        "nextWall": 0.461
+       },
+       "12": {
+        "begin": 1038.75,
+        "world": 0.875,
+        "integrated": 0.875,
+        "nextWorld": 1039.875,
+        "wall": 0.288,
+        "nextWall": 0.353
+       },
+       "13": {
+        "begin": 1152.625,
+        "world": 1.625,
+        "integrated": 1.625,
+        "nextWorld": 1154.5,
+        "wall": 0.516,
+        "nextWall": 0.592
+       }
+      },
+      "begin": 679.125,
+      "end": 701.0,
+      "position": [
+       5299.999999999998,
+       0.0,
+       -3.750096766452771e-08
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 16,
+      "world": 38.0,
+      "integrated": 38.08156955277468,
+      "longest": 13.625,
+      "count": 14,
+      "initial": {
+       "14": {
+        "begin": 1325.625,
+        "world": 2.0,
+        "integrated": 1.9834443040417682,
+        "nextWorld": 1327.875,
+        "wall": 0.227,
+        "nextWall": 0.255
+       },
+       "15": {
+        "begin": 1404.0,
+        "world": 13.625,
+        "integrated": 13.625,
+        "nextWorld": 1417.875,
+        "wall": 1.972,
+        "nextWall": 2.007
+       },
+       "16": {
+        "begin": 1569.0,
+        "world": 2.125,
+        "integrated": 2.125,
+        "nextWorld": 1571.375,
+        "wall": 0.65,
+        "nextWall": 0.685
+       }
+      },
+      "begin": 1404.0,
+      "end": 1417.625,
+      "position": [
+       6099.999999999998,
+       0.0,
+       -1.1118012025690405e-05
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 21,
+      "world": 164.0,
+      "integrated": 164.06481543832638,
+      "longest": 21.375,
+      "count": 39,
+      "initial": {
+       "17": {
+        "begin": 1703.375,
+        "world": 0.25,
+        "integrated": 0.25,
+        "nextWorld": 1703.875,
+        "wall": 0.036,
+        "nextWall": 0.071
+       },
+       "18": {
+        "begin": 1820.25,
+        "world": 21.375,
+        "integrated": 21.345771792314736,
+        "nextWorld": 1841.75,
+        "wall": 2.612,
+        "nextWall": 2.63
+       },
+       "19": {
+        "begin": 1994.25,
+        "world": 8.875,
+        "integrated": 8.872882112063735,
+        "nextWorld": 2003.375,
+        "wall": 1.235,
+        "nextWall": 1.27
+       },
+       "20": {
+        "begin": 2144.25,
+        "world": 0.875,
+        "integrated": 0.8728821120739667,
+        "nextWorld": 2145.375,
+        "wall": 0.225,
+        "nextWall": 0.26
+       },
+       "21": {
+        "begin": 2313.5,
+        "world": 12.375,
+        "integrated": 12.371485340908748,
+        "nextWorld": 2326.125,
+        "wall": 1.538,
+        "nextWall": 1.566
+       }
+      },
+      "begin": 1820.25,
+      "end": 1841.625,
+      "position": [
+       6799.999999999998,
+       0.0,
+       -1.1160052508785157e-06
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 22,
+      "world": 4.5,
+      "integrated": 4.555980734401601,
+      "longest": 4.0,
+      "count": 2,
+      "initial": {
+       "22": {
+        "begin": 2519.5,
+        "world": 0.5,
+        "integrated": 0.5,
+        "nextWorld": 2520.25,
+        "wall": 0.092,
+        "nextWall": 0.14
+       }
+      },
+      "begin": 2563.125,
+      "end": 2567.125,
+      "position": [
+       8100.0,
+       0.0,
+       0.0
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 23,
+      "world": 6.5,
+      "integrated": 6.585144039417173,
+      "longest": 6.25,
+      "count": 2,
+      "initial": {
+       "23": {
+        "begin": 2652.25,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 2652.5,
+        "wall": 0.0,
+        "nextWall": 0.061
+       }
+      },
+      "begin": 2681.75,
+      "end": 2688.0,
+      "position": [
+       10229.0,
+       0.0,
+       -6.887159997859271e-07
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 24,
+      "world": 6.75,
+      "integrated": 7.006320074649921,
+      "longest": 1.25,
+      "count": 10,
+      "initial": {
+       "24": {
+        "begin": 2901.5,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 2901.75,
+        "wall": 0.0,
+        "nextWall": 0.03
+       }
+      },
+      "begin": 2991.375,
+      "end": 2992.625,
+      "position": [
+       12126.671096893999,
+       -3.735226392378536,
+       -35.13534323032036
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 25,
+      "world": 0.75,
+      "integrated": 0.7626838755481913,
+      "longest": 0.75,
+      "count": 1,
+      "initial": {
+       "25": {
+        "begin": 3089.75,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 3090.0,
+        "wall": 0.0,
+        "nextWall": 0.087
+       }
+      },
+      "begin": 3129.5,
+      "end": 3130.25,
+      "position": [
+       12744.449999773671,
+       14.66999973559723,
+       -6.887159997859271e-07
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     },
+     {
+      "through": 26,
+      "world": 7.5,
+      "integrated": 7.748943558657629,
+      "longest": 1.5,
+      "count": 8,
+      "initial": {
+       "26": {
+        "begin": 3536.75,
+        "world": 0.0,
+        "integrated": 0.0,
+        "nextWorld": 3537.0,
+        "wall": 0.0,
+        "nextWall": 0.087
+       }
+      },
+      "begin": 5072.0,
+      "end": 5073.5,
+      "position": [
+       20591.302564146587,
+       2.0733496202592505,
+       0.0021097669423397747
+      ],
+      "grips": [
+       0,
+       2,
+       4,
+       6
+      ]
+     }
+    ],
+    "walking": {
+     "total": {
+      "world": 2983.875,
+      "integrated": 2983.807116184432,
+      "metres": 177.48999999999944,
+      "transfers": 829,
+      "stationary": 218.0,
+      "swinging": 1529.75,
+      "stillSwing": 97.25,
+      "movingOnSupports": 1333.375,
+      "peakForward": 0.8090027478882686,
+      "minPlanted": 3,
+      "mps": 0.05948305475262852
+     },
+     "goals": {
+      "0": {
+       "world": 81.0,
+       "integrated": 80.94240830478388,
+       "metres": 19.999999999999986,
+       "transfers": 36,
+       "stationary": 0.25,
+       "swinging": 36.125,
+       "stillSwing": 0.0,
+       "movingOnSupports": 44.625,
+       "peakForward": 0.5766929110876923,
+       "minPlanted": 3,
+       "mps": 0.2469135802469134
+      },
+      "1": {
+       "world": 41.75,
+       "integrated": 41.80759169521373,
+       "metres": 8.400000000000007,
+       "transfers": 16,
+       "stationary": 0.0,
+       "swinging": 19.25,
+       "stillSwing": 0.0,
+       "movingOnSupports": 22.5,
+       "peakForward": 0.5671783448495691,
+       "minPlanted": 3,
+       "mps": 0.20119760479041934
+      },
+      "2": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 1.099120794378905e-16,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "3": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "4": {
+       "world": 31.75,
+       "integrated": 31.750000000000284,
+       "metres": 3.6,
+       "transfers": 12,
+       "stationary": 0.5,
+       "swinging": 13.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 18.25,
+       "peakForward": 0.35127377227774376,
+       "minPlanted": 3,
+       "mps": 0.11338582677165354
+      },
+      "5": {
+       "world": 49.25,
+       "integrated": 49.250000000000455,
+       "metres": 0.5999999999999958,
+       "transfers": 12,
+       "stationary": 11.625,
+       "swinging": 17.875,
+       "stillSwing": 0.0,
+       "movingOnSupports": 19.75,
+       "peakForward": 0.07007148011191408,
+       "minPlanted": 3,
+       "mps": 0.012182741116751184
+      },
+      "6": {
+       "world": 25.625,
+       "integrated": 25.625000000000057,
+       "metres": 0.8000000000000002,
+       "transfers": 8,
+       "stationary": 6.75,
+       "swinging": 12.25,
+       "stillSwing": 0.0,
+       "movingOnSupports": 6.625,
+       "peakForward": 0.1229947420862319,
+       "minPlanted": 3,
+       "mps": 0.031219512195121958
+      },
+      "7": {
+       "world": 185.875,
+       "integrated": 185.87499999999784,
+       "metres": 4.200000000000001,
+       "transfers": 46,
+       "stationary": 103.0,
+       "swinging": 105.5,
+       "stillSwing": 51.375,
+       "movingOnSupports": 28.75,
+       "peakForward": 0.17321492102099334,
+       "minPlanted": 3,
+       "mps": 0.02259583053127102
+      },
+      "8": {
+       "world": 34.125,
+       "integrated": 34.12499999999977,
+       "metres": 6.999999999999984,
+       "transfers": 14,
+       "stationary": 0.25,
+       "swinging": 14.75,
+       "stillSwing": 0.0,
+       "movingOnSupports": 19.125,
+       "peakForward": 0.5906290220409167,
+       "minPlanted": 3,
+       "mps": 0.20512820512820465
+      },
+      "9": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "10": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "11": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 2.4856138781359766e-23,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "12": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "13": {
+       "world": 78.375,
+       "integrated": 78.37500000001182,
+       "metres": 7.999999999999981,
+       "transfers": 22,
+       "stationary": 28.625,
+       "swinging": 37.125,
+       "stillSwing": 15.25,
+       "movingOnSupports": 27.875,
+       "peakForward": 0.5376303066792012,
+       "minPlanted": 3,
+       "mps": 0.10207336523125973
+      },
+      "14": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "15": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "16": {
+       "world": 116.875,
+       "integrated": 116.8750000000075,
+       "metres": 6.999999999999982,
+       "transfers": 32,
+       "stationary": 21.625,
+       "swinging": 56.0,
+       "stillSwing": 15.0,
+       "movingOnSupports": 54.25,
+       "peakForward": 0.5872708996416305,
+       "minPlanted": 3,
+       "mps": 0.05989304812834209
+      },
+      "17": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "18": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 2.425876596812604e-19,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "19": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 0.0,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "20": {
+       "world": 0.125,
+       "integrated": 0.125,
+       "metres": 0.0,
+       "transfers": 0,
+       "stationary": 0.125,
+       "swinging": 0.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 0.0,
+       "peakForward": 5.493386969598714e-27,
+       "minPlanted": 4,
+       "mps": 0.0
+      },
+      "21": {
+       "world": 132.75,
+       "integrated": 132.65811799134462,
+       "metres": 15.600000000000009,
+       "transfers": 42,
+       "stationary": 22.25,
+       "swinging": 62.75,
+       "stillSwing": 15.625,
+       "movingOnSupports": 63.375,
+       "peakForward": 0.5347846127552133,
+       "minPlanted": 3,
+       "mps": 0.11751412429378537
+      },
+      "22": {
+       "world": 29.5,
+       "integrated": 29.5918820086672,
+       "metres": 6.290000000000001,
+       "transfers": 12,
+       "stationary": 0.0,
+       "swinging": 12.125,
+       "stillSwing": 0.0,
+       "movingOnSupports": 17.375,
+       "peakForward": 0.5388890075317613,
+       "minPlanted": 3,
+       "mps": 0.21322033898305087
+      },
+      "23": {
+       "world": 188.25,
+       "integrated": 188.2500304059663,
+       "metres": 16.40000000000002,
+       "transfers": 80,
+       "stationary": 9.0,
+       "swinging": 86.0,
+       "stillSwing": 0.0,
+       "movingOnSupports": 93.25,
+       "peakForward": 0.4600309487717371,
+       "minPlanted": 3,
+       "mps": 0.08711819389110237
+      },
+      "24": {
+       "world": 447.0,
+       "integrated": 446.9152049483673,
+       "metres": 10.69999999999998,
+       "transfers": 164,
+       "stationary": 1.625,
+       "swinging": 226.125,
+       "stillSwing": 0.0,
+       "movingOnSupports": 219.25,
+       "peakForward": 0.34747719697692103,
+       "minPlanted": 3,
+       "mps": 0.02393736017897087
+      },
+      "25": {
+       "world": 1540.25,
+       "integrated": 1540.266880830071,
+       "metres": 68.89999999999996,
+       "transfers": 333,
+       "stationary": 11.0,
+       "swinging": 830.875,
+       "stillSwing": 0.0,
+       "movingOnSupports": 698.375,
+       "peakForward": 0.8090027478882686,
+       "minPlanted": 3,
+       "mps": 0.04473299788995291
+      }
+     }
+    },
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.7531654991364,
+     "integrated": 27.75964060114903,
+     "mps": 0.23204560215664027,
+     "samples": 115,
+     "stops": 0,
+     "minForward": 0.10477859465968059
+    },
+    "total": {
+     "through": 26,
+     "seconds": 5059.625,
+     "integrated": 5059.515892550695,
+     "swings": 1015,
+     "transfers": 1079
+    },
+    "parts": [
+     {
+      "through": 1,
+      "seconds": 81.0,
+      "integrated": 80.94240830478388,
+      "swings": 36,
+      "transfers": 36
+     },
+     {
+      "through": 2,
+      "seconds": 41.75,
+      "integrated": 41.80759169521373,
+      "swings": 16,
+      "transfers": 16
+     },
+     {
+      "through": 5,
+      "seconds": 133.375,
+      "integrated": 133.37500000000023,
+      "swings": 25,
+      "transfers": 36
+     },
+     {
+      "through": 6,
+      "seconds": 160.0,
+      "integrated": 159.99999999996538,
+      "swings": 37,
+      "transfers": 56
+     },
+     {
+      "through": 8,
+      "seconds": 211.5,
+      "integrated": 211.4999999999979,
+      "swings": 54,
+      "transfers": 54
+     },
+     {
+      "through": 13,
+      "seconds": 680.625,
+      "integrated": 680.6250000000032,
+      "swings": 44,
+      "transfers": 58
+     },
+     {
+      "through": 16,
+      "seconds": 377.75,
+      "integrated": 377.7500000000073,
+      "swings": 40,
+      "transfers": 48
+     },
+     {
+      "through": 21,
+      "seconds": 816.125,
+      "integrated": 816.1250000000111,
+      "swings": 84,
+      "transfers": 96
+     },
+     {
+      "through": 22,
+      "seconds": 132.75,
+      "integrated": 132.65811799134462,
+      "swings": 42,
+      "transfers": 42
+     },
+     {
+      "through": 23,
+      "seconds": 249.25,
+      "integrated": 249.30065837496295,
+      "swings": 60,
+      "transfers": 60
+     },
+     {
+      "through": 24,
+      "seconds": 188.25,
+      "integrated": 188.2500304059663,
+      "swings": 80,
+      "transfers": 80
+     },
+     {
+      "through": 25,
+      "seconds": 447.0,
+      "integrated": 446.9152049483673,
+      "swings": 164,
+      "transfers": 164
+     },
+     {
+      "through": 26,
+      "seconds": 1540.25,
+      "integrated": 1540.266880830071,
+      "swings": 333,
+      "transfers": 333
+     }
+    ]
+   },
+   "events": {
+    "finish": [
+     5077.0,
+     5066.765892550695,
+     [
+      20600.0,
+      0.0,
+      0.0021097669423397747
+     ],
+     [
+      19.999999999999993,
+      1.7763568394002505e-15,
+      1.0910760142590625e-14
+     ],
+     [
+      18.620689655172406,
+      1.5466555239605623e-15,
+      9.409717751752162e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     26
+    ],
+    "goals": {
+     "0": [
+      17.375,
+      [
+       0.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "1": [
+      98.375,
+      [
+       1999.999999999999,
+       0.0,
+       0.0
+      ]
+     ],
+     "2": [
+      140.125,
+      [
+       2840.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "3": [
+      186.0,
+      [
+       2828.0,
+       0.0,
+       80.0
+      ]
+     ],
+     "4": [
+      241.75,
+      [
+       2840.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "5": [
+      273.5,
+      [
+       3200.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "6": [
+      433.5,
+      [
+       4100.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "7": [
+      459.125,
+      [
+       4180.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "8": [
+      645.0,
+      [
+       4600.0,
+       0.0,
+       -3.750096766452771e-08
+      ]
+     ],
+     "9": [
+      679.125,
+      [
+       5299.999999999998,
+       0.0,
+       -3.750096766452771e-08
+      ]
+     ],
+     "10": [
+      876.625,
+      [
+       5300.0,
+       260.0,
+       -260.0
+      ]
+     ],
+     "11": [
+      1038.75,
+      [
+       5300.0,
+       0.0,
+       -520.0
+      ]
+     ],
+     "12": [
+      1152.625,
+      [
+       5300.0,
+       260.0,
+       -260.0
+      ]
+     ],
+     "13": [
+      1325.625,
+      [
+       5300.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "14": [
+      1404.0,
+      [
+       6099.999999999998,
+       0.0,
+       -1.1118012025690405e-05
+      ]
+     ],
+     "15": [
+      1569.0,
+      [
+       6100.0,
+       0.0,
+       -234.0
+      ]
+     ],
+     "16": [
+      1703.375,
+      [
+       6100.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "17": [
+      1820.25,
+      [
+       6799.999999999998,
+       0.0,
+       -1.1160052508785157e-06
+      ]
+     ],
+     "18": [
+      1994.25,
+      [
+       7110.0,
+       0.0,
+       105.0
+      ]
+     ],
+     "19": [
+      2144.25,
+      [
+       7420.0,
+       0.0,
+       180.0
+      ]
+     ],
+     "20": [
+      2313.5,
+      [
+       7730.0,
+       0.0,
+       105.0
+      ]
+     ],
+     "21": [
+      2519.5,
+      [
+       8040.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "22": [
+      2652.25,
+      [
+       9600.0,
+       0.0,
+       -6.887159997859271e-07
+      ]
+     ],
+     "23": [
+      2901.5,
+      [
+       11000.0,
+       0.0,
+       -6.887159997859271e-07
+      ]
+     ],
+     "24": [
+      3089.75,
+      [
+       12640.0,
+       0.0,
+       -6.887159997859271e-07
+      ]
+     ],
+     "25": [
+      3536.75,
+      [
+       13710.0,
+       0.0,
+       -6.887159997859271e-07
+      ]
+     ],
+     "26": [
+      5077.0,
+      [
+       20600.0,
+       0.0,
+       0.0021097669423397747
+      ]
+     ]
+    },
+    "recoil": 215.86650237062187,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "terrainRetry": {
+     "position": "X=6871.269 Y=8372.000 Z=1414.998",
+     "atCm": 13811.269,
+     "refusedSlot": 2,
+     "refusedAt": "X=7657.075 Y=8262.362 Z=1541.926",
+     "proposed": 66,
+     "transfers": 74,
+     "poses": 6078,
+     "retry": 3556.5,
+     "ready": 3557.75,
+     "arrival": 3589.125,
+     "clock": 3589.25,
+     "crossed": 3925.625
+    }
+   },
+   "intervalMs": {
+    "count": 40477,
+    "mean": 15.285828532252884,
+    "p95": 20.3606,
+    "maximum": 125.4124,
+    "over100": 14,
+    "over500": 0
+   },
+   "passage": {
+    "reserveX": [
+     4640.0
+    ],
+    "recovery": 0,
+    "dropCm": 44.000134090664915,
+    "loweredX": [
+     5200.737042102039,
+     5561.519165039059
+    ],
+    "samples": 130,
+    "world": 30.0,
+    "integrated": 30.030392307081456,
+    "exitX": 5700.0
+   }
+  },
+  "roadvary": {
+   "tag": "roadvary_f13df012",
+   "fps": 8,
+   "transfers": 52,
+   "summary": {
+    "case": "roadvary",
+    "passed": true,
+    "frames": 1229,
+    "coupled": 1229,
+    "swings": 52,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.43013869156,
+    "finalPIE": false
+   },
+   "fromStance": 122.79198717139661,
+   "integrator": 122.79198717139445,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 122.79198717139661,
+     "integrated": 122.79198717139445,
+     "metres": 28.400000000000016,
+     "transfers": 52,
+     "stationary": 0.25,
+     "swinging": 56.39387007802725,
+     "stillSwing": 0.0,
+     "movingOnSupports": 66.14811709336936,
+     "peakForward": 0.5766929110876923,
+     "minPlanted": 3,
+     "mps": 0.23128544992401234
+    },
+    "goals": {
+     "0": {
+      "world": 81.01196604780853,
+      "integrated": 80.94240830478395,
+      "metres": 20.000000000000004,
+      "transfers": 36,
+      "stationary": 0.25,
+      "swinging": 36.72440102696419,
+      "stillSwing": 0.0,
+      "movingOnSupports": 44.03756502084434,
+      "peakForward": 0.5766929110876923,
+      "minPlanted": 3,
+      "mps": 0.2468771093420591
+     },
+     "1": {
+      "world": 41.780021123588085,
+      "integrated": 41.8495788666105,
+      "metres": 8.400000000000004,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 19.66946905106306,
+      "stillSwing": 0.0,
+      "movingOnSupports": 22.110552072525024,
+      "peakForward": 0.5680332999611116,
+      "minPlanted": 3,
+      "mps": 0.2010530338209319
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     140.7919871713966,
+     130.04198717139445,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.099120794378905e-14,
+      -6.175222999673048e-15,
+      -1.3075800036114577e-13
+     ],
+     [
+      9.498149393431076e-15,
+      -5.234287984109319e-15,
+      -1.163564925063107e-13
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 206.9776209227544,
+    "headSpeed": 617.0123474688338,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 27.77947900740803,
+     "integrated": 27.759640601149144,
+     "mps": 0.23182580199875702,
+     "samples": 109,
+     "stops": 0,
+     "minForward": 0.10477859465968058
+    },
+    "through": [
+     99.01196604780853,
+     88.19240830478395,
+     [
+      1999.999999999999,
+      0.0,
+      0.0
+     ],
+     [
+      20.00000000000004,
+      6.367965066857675e-15,
+      -5.855029119142509e-14
+     ],
+     [
+      18.620689655172452,
+      5.666253033827494e-15,
+      -5.047438895812508e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ],
+    "cuts": 499
+   },
+   "intervalMs": {
+    "count": 1229,
+    "mean": 17.429210984540276,
+    "p95": 22.1263,
+    "maximum": 120.7813,
+    "over100": 3,
+    "over500": 0
+   }
+  },
+  "walklink": {
+   "tag": "walklink_82efe3c8",
+   "fps": 8,
+   "transfers": 60,
+   "summary": {
+    "case": "walklink",
+    "passed": true,
+    "frames": 2688,
+    "coupled": 2688,
+    "swings": 56,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3409.429279399583,
+    "finalPIE": false
+   },
+   "fromStance": 335.875,
+   "integrator": 335.7831179915656,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 133.0,
+     "integrated": 132.90811799156586,
+     "metres": 15.600000000000001,
+     "transfers": 42,
+     "stationary": 22.25,
+     "swinging": 62.875,
+     "stillSwing": 15.75,
+     "movingOnSupports": 63.625,
+     "peakForward": 0.534784612775182,
+     "minPlanted": 3,
+     "mps": 0.11729323308270678
+    },
+    "goals": {
+     "20": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "21": {
+      "world": 132.875,
+      "integrated": 132.78311799156586,
+      "metres": 15.600000000000001,
+      "transfers": 42,
+      "stationary": 22.125,
+      "swinging": 62.875,
+      "stillSwing": 15.75,
+      "movingOnSupports": 63.625,
+      "peakForward": 0.534784612775182,
+      "minPlanted": 3,
+      "mps": 0.11740357478833491
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     353.25,
+     343.0331179915656,
+     [
+      9600.0,
+      0.0,
+      -6.887159997859271e-07
+     ],
+     [
+      19.999999999999996,
+      1.5009492964536263e-15,
+      8.650022418515149e-14
+     ],
+     [
+      18.62068965517241,
+      1.3773190696420443e-15,
+      7.52799785357287e-14
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     22
+    ],
+    "goals": {
+     "20": [
+      17.375,
+      [
+       7730.0,
+       0.0,
+       105.0
+      ]
+     ],
+     "21": [
+      220.375,
+      [
+       8040.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "22": [
+      353.25,
+      [
+       9600.0,
+       0.0,
+       -6.887159997859271e-07
+      ]
+     ]
+    },
+    "recoil": 215.89322522302814,
+    "headSpeed": 603.7406675067232,
+    "links": [],
+    "descent": {
+     "world": 202.875,
+     "entry": 0.125,
+     "transfers": 18,
+     "paired": 4
+    }
+   },
+   "intervalMs": {
+    "count": 2688,
+    "mean": 15.624819270833333,
+    "p95": 20.3972,
+    "maximum": 92.4008,
+    "over100": 0,
+    "over500": 0
+   }
+  }
+ },
+ "controls": {
+  "road": {
+   "tag": "road_00d8eb53",
+   "fps": 8,
+   "transfers": 58,
+   "summary": {
+    "case": "road",
+    "passed": true,
+    "frames": 1684,
+    "coupled": 1684,
+    "swings": 58,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3477.901612053057,
+    "finalPIE": false
+   },
+   "fromStance": 210.375,
+   "integrator": 210.3750000000001,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 210.375,
+     "integrated": 210.3750000000001,
+     "metres": 28.4,
+     "transfers": 58,
+     "stationary": 0.5,
+     "swinging": 120.0,
+     "stillSwing": 0.0,
+     "movingOnSupports": 89.875,
+     "peakForward": 0.8414400493247537,
+     "minPlanted": 3,
+     "mps": 0.13499702911467618
+    },
+    "goals": {
+     "0": {
+      "world": 128.25,
+      "integrated": 128.2111210594201,
+      "metres": 20.000000000000043,
+      "transfers": 42,
+      "stationary": 0.5,
+      "swinging": 65.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 62.75,
+      "peakForward": 0.7647378269096263,
+      "minPlanted": 3,
+      "mps": 0.15594541910331416
+     },
+     "1": {
+      "world": 82.125,
+      "integrated": 82.16387894058002,
+      "metres": 8.400000000000018,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 55.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 27.125,
+      "peakForward": 0.8414400493247537,
+      "minPlanted": 3,
+      "mps": 0.10228310502283128
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     227.625,
+     217.6250000000001,
+     [
+      2840.0000000000027,
+      0.0,
+      0.0
+     ],
+     [
+      3.774758283725532e-15,
+      1.12472333511209e-15,
+      -1.8897175344927245e-15
+     ],
+     [
+      3.1469080215237204e-15,
+      1.1547439831011167e-15,
+      -4.179105134458204e-16
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     2
+    ],
+    "recoil": 148.84104085544104,
+    "headSpeed": 521.5976326202546,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 53.4108926910601,
+     "integrated": 53.4963526662807,
+     "mps": 0.12057465575889777,
+     "samples": 218,
+     "stops": 0,
+     "minForward": 0.025113512282471703
+    },
+    "through": [
+     145.5,
+     135.4611210594201,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      20.0,
+      -3.1867252895151555e-16,
+      3.580863048234504e-15
+     ],
+     [
+      18.620689655172413,
+      -2.7471769737199655e-16,
+      3.086950903650434e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 1684,
+    "mean": 14.545260095011876,
+    "p95": 17.2244,
+    "maximum": 146.8957,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "road10": {
+   "tag": "road_ec699932",
+   "fps": 10,
+   "transfers": 68,
+   "summary": {
+    "case": "road",
+    "passed": true,
+    "frames": 2442,
+    "coupled": 2442,
+    "swings": 68,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3486.2801563791563,
+    "finalPIE": false
+   },
+   "fromStance": 244.10000363737345,
+   "integrator": 244.05847851480297,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 244.10000363737345,
+     "integrated": 244.05847851480297,
+     "metres": 28.400000000000045,
+     "transfers": 68,
+     "stationary": 10.100000150501728,
+     "swinging": 141.80000211298466,
+     "stillSwing": 0.0,
+     "movingOnSupports": 92.20000137388706,
+     "peakForward": 0.7981701677815184,
+     "minPlanted": 3,
+     "mps": 0.11634575820076638
+    },
+    "goals": {
+     "0": {
+      "world": 128.20000191032887,
+      "integrated": 128.18883213923223,
+      "metres": 19.999999999999993,
+      "transfers": 42,
+      "stationary": 0.30000000447034836,
+      "swinging": 65.90000098198652,
+      "stillSwing": 0.0,
+      "movingOnSupports": 62.000000923871994,
+      "peakForward": 0.7666711205834161,
+      "minPlanted": 3,
+      "mps": 0.15600623792493584
+     },
+     "1": {
+      "world": 115.90000172704458,
+      "integrated": 115.86964637557074,
+      "metres": 8.399999999999983,
+      "transfers": 26,
+      "stationary": 9.80000014603138,
+      "swinging": 75.90000113099813,
+      "stillSwing": 0.0,
+      "movingOnSupports": 30.200000450015068,
+      "peakForward": 0.7981701677815184,
+      "minPlanted": 3,
+      "mps": 0.07247627156885444
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     260.90000388771296,
+     251.25847862209133,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      -2.6645352591003757e-15,
+      -5.146848213615722e-16,
+      -4.023871186283793e-15
+     ],
+     [
+      -2.297013154396874e-15,
+      -4.436938115185967e-16,
+      -3.4688544709343043e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ],
+    "recoil": 150.84771859200066,
+    "headSpeed": 521.5976326202546,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 72.74871368001243,
+     "integrated": 72.76262276738527,
+     "mps": 0.08852390199401393,
+     "samples": 252,
+     "stops": 13,
+     "minForward": -2.0286635315438643e-17
+    },
+    "through": [
+     145.00000216066837,
+     135.3888322465206,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      20.0,
+      4.2656385431992683e-16,
+      -1.6761365140765384e-15
+     ],
+     [
+      18.620689655172413,
+      3.677274606206265e-16,
+      -1.4449452707556365e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ]
+   },
+   "intervalMs": {
+    "count": 2442,
+    "mean": 14.04675941850942,
+    "p95": 16.1661,
+    "maximum": 150.5395,
+    "over100": 2,
+    "over500": 0
+   }
+  },
+  "steps": {
+   "tag": "steps_6887d514",
+   "fps": 20,
+   "standSeconds": 138.15,
+   "transfers": 30,
+   "summary": {
+    "case": "steps",
+    "passed": true,
+    "frames": 2606,
+    "coupled": 2606,
+    "swings": 30,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3499.2065244694627,
+    "finalPIE": false
+   },
+   "fromStance": 130.25000194087625,
+   "integrator": 130.25000194087653,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 130.25000194087625,
+     "integrated": 130.25000194087653,
+     "metres": 8.40000000000002,
+     "transfers": 30,
+     "stationary": 10.600000157952309,
+     "swinging": 88.15000131353736,
+     "stillSwing": 0.0,
+     "movingOnSupports": 31.500000469386578,
+     "peakForward": 0.808805548283724,
+     "minPlanted": 3,
+     "mps": 0.06449136180291952
+    },
+    "goals": {
+     "-1": {
+      "world": 130.25000194087625,
+      "integrated": 130.25000194087653,
+      "metres": 8.40000000000002,
+      "transfers": 30,
+      "stationary": 10.600000157952309,
+      "swinging": 88.15000131353736,
+      "stillSwing": 0.0,
+      "movingOnSupports": 31.500000469386578,
+      "peakForward": 0.808805548283724,
+      "minPlanted": 3,
+      "mps": 0.06449136180291952
+     }
+    }
+   },
+   "events": {
+    "recoil": 98.41715729679014,
+    "headSpeed": 408.10390551931556,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 2606,
+    "mean": 10.641125748273216,
+    "p95": 15.0552,
+    "maximum": 111.0337,
+    "over100": 1,
+    "over500": 0
+   }
+  },
+  "roadvary": {
+   "tag": "roadvary_378e7586",
+   "fps": 8,
+   "transfers": 68,
+   "summary": {
+    "case": "roadvary",
+    "passed": true,
+    "frames": 2546,
+    "coupled": 2546,
+    "swings": 68,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.182734263945,
+    "finalPIE": false
+   },
+   "fromStance": 244.25158842466772,
+   "integrator": 244.21067612100447,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 244.25158842466772,
+     "integrated": 244.21067612100447,
+     "metres": 28.400000000000016,
+     "transfers": 68,
+     "stationary": 10.5,
+     "swinging": 141.74556425586343,
+     "stillSwing": 0.0,
+     "movingOnSupports": 92.00602416880429,
+     "peakForward": 0.8037968755881051,
+     "minPlanted": 3,
+     "mps": 0.11627355295074844
+    },
+    "goals": {
+     "0": {
+      "world": 128.3546321708709,
+      "integrated": 128.21538953295058,
+      "metres": 20.000000000000018,
+      "transfers": 42,
+      "stationary": 0.25,
+      "swinging": 65.39399908296764,
+      "stillSwing": 0.0,
+      "movingOnSupports": 62.71063308790326,
+      "peakForward": 0.7647378269096263,
+      "minPlanted": 3,
+      "mps": 0.15581829546576242
+     },
+     "1": {
+      "world": 115.89695625379682,
+      "integrated": 115.99528658805389,
+      "metres": 8.399999999999999,
+      "transfers": 26,
+      "stationary": 10.25,
+      "swinging": 76.35156517289579,
+      "stillSwing": 0.0,
+      "movingOnSupports": 29.295391080901027,
+      "peakForward": 0.8037968755881051,
+      "minPlanted": 3,
+      "mps": 0.07247817605843995
+     }
+    }
+   },
+   "events": {
+    "finish": [
+     261.7515884246677,
+     251.46067612100447,
+     [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     [
+      7.105427357601002e-15,
+      -9.829393308924248e-16,
+      -2.0310461199063698e-15
+     ],
+     [
+      6.125368411725e-15,
+      -8.473614921486423e-16,
+      -1.75090182750549e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ],
+    "recoil": 148.84104085544104,
+    "headSpeed": 521.5976326202546,
+    "links": [],
+    "lowSteps": {
+     "startCm": 2104.0,
+     "endCm": 2748.0,
+     "world": 72.93298594453302,
+     "integrated": 72.86487458744685,
+     "mps": 0.08830023776755484,
+     "samples": 276,
+     "stops": 17,
+     "minForward": -5.773159728050814e-17
+    },
+    "through": [
+     145.8546321708709,
+     135.46538953295058,
+     [
+      2000.0,
+      0.0,
+      0.0
+     ],
+     [
+      19.999999999999996,
+      -1.3559212947291106e-16,
+      1.1697577028273776e-15
+     ],
+     [
+      18.62068965517241,
+      -1.1688976678699227e-16,
+      1.0084118127822215e-15
+     ],
+     true,
+     0.0,
+     [],
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     "Walk",
+     1
+    ],
+    "cuts": 1198
+   },
+   "intervalMs": {
+    "count": 2546,
+    "mean": 13.433621602513746,
+    "p95": 16.6873,
+    "maximum": 95.6,
+    "over100": 0,
+    "over500": 0
+   }
+  },
+  "duck": {
+   "tag": "duck_9bd85826",
+   "fps": 8,
+   "standSeconds": 371.38,
+   "transfers": 100,
+   "summary": {
+    "case": "duck",
+    "passed": true,
+    "frames": 2904,
+    "coupled": 2904,
+    "swings": 100,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3499.9649990955163,
+    "finalPIE": false
+   },
+   "fromStance": 362.875,
+   "integrator": 362.87500000000006,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 362.875,
+     "integrated": 362.87500000000006,
+     "metres": 8.799999999999994,
+     "transfers": 100,
+     "stationary": 117.875,
+     "swinging": 175.375,
+     "stillSwing": 40.375,
+     "movingOnSupports": 110.0,
+     "peakForward": 0.16834760587187475,
+     "minPlanted": 3,
+     "mps": 0.024250775060282448
+    },
+    "goals": {
+     "-1": {
+      "world": 362.875,
+      "integrated": 362.87500000000006,
+      "metres": 8.799999999999994,
+      "transfers": 100,
+      "stationary": 117.875,
+      "swinging": 175.375,
+      "stillSwing": 40.375,
+      "movingOnSupports": 110.0,
+      "peakForward": 0.16834760587187475,
+      "minPlanted": 3,
+      "mps": 0.024250775060282448
+     }
+    }
+   },
+   "events": {
+    "recoil": 49.56683568489263,
+    "headSpeed": 62.595515769583145,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 2904,
+    "mean": 20.370412431129477,
+    "p95": 29.4056,
+    "maximum": 149.7395,
+    "over100": 6,
+    "over500": 0
+   }
+  },
+  "level80": {
+   "tag": "level80_2c1ad0cc",
+   "fps": 8,
+   "standSeconds": 39.25,
+   "transfers": 8,
+   "summary": {
+    "case": "level80",
+    "passed": true,
+    "frames": 247,
+    "coupled": 247,
+    "swings": 8,
+    "fieldPeak": 0.0,
+    "slip": 0.0,
+    "repeats": 0,
+    "worstDelay": 0.0,
+    "rate": 3496.0315728366677,
+    "finalPIE": false
+   },
+   "fromStance": 30.75,
+   "integrator": 30.750000000000014,
+   "notices": {},
+   "walking": {
+    "total": {
+     "world": 30.75,
+     "integrated": 30.750000000000014,
+     "metres": 0.8,
+     "transfers": 8,
+     "stationary": 0.875,
+     "swinging": 13.125,
+     "stillSwing": 0.0,
+     "movingOnSupports": 16.75,
+     "peakForward": 0.13104036253359666,
+     "minPlanted": 3,
+     "mps": 0.026016260162601626
+    },
+    "goals": {
+     "-1": {
+      "world": 30.75,
+      "integrated": 30.750000000000014,
+      "metres": 0.8,
+      "transfers": 8,
+      "stationary": 0.875,
+      "swinging": 13.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 16.75,
+      "peakForward": 0.13104036253359666,
+      "minPlanted": 3,
+      "mps": 0.026016260162601626
+     }
+    }
+   },
+   "events": {
+    "recoil": 28.237154786767782,
+    "headSpeed": 49.4624266936923,
+    "links": []
+   },
+   "intervalMs": {
+    "count": 247,
+    "mean": 17.844053441295546,
+    "p95": 22.7766,
+    "maximum": 78.2889,
+    "over100": 0,
+    "over500": 0
+   }
+  }
+ },
+ "historical": {
+  "bare": {
+   "case": "bare",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 0.44322969536540313,
+   "lagGoalIndex": 8,
+   "lagWindow": {
+    "peak": {
+     "world": 876.125,
+     "integrated": 865.3067703046346,
+     "lag": 0.44322969536540313,
+     "center": [
+      4608.521962923641,
+      0.0,
+      -3.331911102577578e-08
+     ],
+     "moving": [
+      2
+     ],
+     "grips": [
+      0,
+      4,
+      6
+     ],
+     "method": "Walk",
+     "goal": 9
+    },
+    "period": 0.125,
+    "before": {
+     "world": 875.75,
+     "integrated": 865.25401236196,
+     "lag": 0.12098763803999191,
+     "center": [
+      4608.5,
+      0.0,
+      -3.331911102577578e-08
+     ],
+     "moving": [],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ],
+     "method": "Walk",
+     "goal": 9
+    },
+    "after": {
+     "world": 876.375,
+     "integrated": 866.0000000000558,
+     "lag": -5.582023732131347e-11,
+     "center": [
+      4608.810551714143,
+      0.0,
+      -3.331911102577578e-08
+     ],
+     "moving": [
+      2
+     ],
+     "grips": [
+      0,
+      4,
+      6
+     ],
+     "method": "Walk",
+     "goal": 9
+    }
+   },
+   "maxSampledLead": 1.6916601452976465e-10,
+   "finishLag": 0.02886367857172445,
+   "held": [
+    {
+     "through": 1,
+     "world": 0.0,
+     "integrated": 0.0,
+     "longest": 0.0,
+     "count": 0,
+     "initial": {
+      "1": {
+       "begin": 17.625,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     }
+    },
+    {
+     "through": 2,
+     "world": 0.0,
+     "integrated": 0.0,
+     "longest": 0.0,
+     "count": 0,
+     "initial": {
+      "2": {
+       "begin": 145.875,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     }
+    },
+    {
+     "through": 5,
+     "world": 25.25,
+     "integrated": 25.439014029843435,
+     "longest": 3.5,
+     "count": 17,
+     "initial": {
+      "3": {
+       "begin": 228.0,
+       "world": 2.875,
+       "integrated": 2.875
+      },
+      "4": {
+       "begin": 273.625,
+       "world": 2.375,
+       "integrated": 2.375
+      },
+      "5": {
+       "begin": 329.375,
+       "world": 1.5,
+       "integrated": 1.4367438730233175
+      }
+     },
+     "begin": 327.375,
+     "end": 330.875,
+     "position": [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 6,
+     "world": 22.375,
+     "integrated": 22.01087143108839,
+     "longest": 8.875,
+     "count": 21,
+     "initial": {
+      "6": {
+       "begin": 504.625,
+       "world": 8.875,
+       "integrated": 8.875
+      }
+     },
+     "begin": 504.625,
+     "end": 513.5,
+     "position": [
+      3200.0,
+      0.0,
+      1.0692019714042544e-07
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 8,
+     "world": 44.25,
+     "integrated": 45.98357384426788,
+     "longest": 5.75,
+     "count": 34,
+     "initial": {
+      "7": {
+       "begin": 646.25,
+       "world": 1.25,
+       "integrated": 1.25
+      },
+      "8": {
+       "begin": 670.75,
+       "world": 1.25,
+       "integrated": 1.152158454401956
+      }
+     },
+     "begin": 750.0,
+     "end": 755.75,
+     "position": [
+      4484.456097320541,
+      -0.3601527159753459,
+      -0.017656852047821303
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 13,
+     "world": 53.0,
+     "integrated": 53.24648368448595,
+     "longest": 21.375,
+     "count": 22,
+     "initial": {
+      "9": {
+       "begin": 874.0,
+       "world": 0.0,
+       "integrated": 0.0
+      },
+      "10": {
+       "begin": 941.0,
+       "world": 21.375,
+       "integrated": 21.34166666666897
+      },
+      "11": {
+       "begin": 1136.625,
+       "world": 1.375,
+       "integrated": 1.375
+      },
+      "12": {
+       "begin": 1298.875,
+       "world": 0.875,
+       "integrated": 0.875
+      },
+      "13": {
+       "begin": 1412.75,
+       "world": 1.625,
+       "integrated": 1.625
+      }
+     },
+     "begin": 941.0,
+     "end": 962.375,
+     "position": [
+      5300.0,
+      0.0,
+      -3.3319338399451226e-08
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 16,
+     "world": 26.875,
+     "integrated": 26.833081821966744,
+     "longest": 4.0,
+     "count": 13,
+     "initial": {
+      "14": {
+       "begin": 1587.125,
+       "world": 2.0,
+       "integrated": 1.8789921111949752
+      },
+      "15": {
+       "begin": 1708.625,
+       "world": 2.375,
+       "integrated": 2.375
+      },
+      "16": {
+       "begin": 1862.375,
+       "world": 2.125,
+       "integrated": 2.125
+      }
+     },
+     "begin": 1604.375,
+     "end": 1608.375,
+     "position": [
+      5320.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 21,
+     "world": 186.25,
+     "integrated": 186.01750476974712,
+     "longest": 21.625,
+     "count": 55,
+     "initial": {
+      "17": {
+       "begin": 1996.625,
+       "world": 1.75,
+       "integrated": 1.6456067805559087
+      },
+      "18": {
+       "begin": 2139.25,
+       "world": 21.625,
+       "integrated": 21.595771792322466
+      },
+      "19": {
+       "begin": 2313.875,
+       "world": 9.125,
+       "integrated": 9.006909889857525
+      },
+      "20": {
+       "begin": 2464.125,
+       "world": 1.125,
+       "integrated": 1.0069098898575248
+      },
+      "21": {
+       "begin": 2633.125,
+       "world": 12.625,
+       "integrated": 12.621485340903291
+      }
+     },
+     "begin": 2139.25,
+     "end": 2160.875,
+     "position": [
+      6799.999999999997,
+      0.0,
+      -1.116003886636463e-06
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 22,
+     "world": 20.5,
+     "integrated": 20.55736936909352,
+     "longest": 2.75,
+     "count": 17,
+     "initial": {
+      "22": {
+       "begin": 2839.5,
+       "world": 1.75,
+       "integrated": 1.665026514614965
+      }
+     },
+     "begin": 2869.75,
+     "end": 2872.5,
+     "position": [
+      8100.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 23,
+     "world": 13.0,
+     "integrated": 13.079670731192437,
+     "longest": 12.75,
+     "count": 2,
+     "initial": {
+      "23": {
+       "begin": 3049.125,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 3092.0,
+     "end": 3104.75,
+     "position": [
+      10233.999999999998,
+      0.0,
+      -6.887159997859271e-07
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 24,
+     "world": 180.25,
+     "integrated": 180.3139297768803,
+     "longest": 5.25,
+     "count": 163,
+     "initial": {
+      "24": {
+       "begin": 3410.125,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 3931.375,
+     "end": 3936.625,
+     "position": [
+      12121.836,
+      0.0,
+      0.002096058745564733
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 25,
+     "world": 171.0,
+     "integrated": 172.2261476321346,
+     "longest": 2.0,
+     "count": 172,
+     "initial": {
+      "25": {
+       "begin": 4126.125,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 4299.375,
+     "end": 4301.375,
+     "position": [
+      13121.439151715907,
+      4.817163729681852,
+      0.00209529136918718
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 26,
+     "world": 39.25,
+     "integrated": 39.767079123796066,
+     "longest": 22.0,
+     "count": 10,
+     "initial": {
+      "26": {
+       "begin": 4705.625,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 5417.5,
+     "end": 5439.5,
+     "position": [
+      15444.269089975984,
+      -89.98898252258186,
+      0.00209529136918718
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    }
+   ],
+   "walking": {
+    "total": {
+     "world": 4891.75,
+     "integrated": 4891.75545096484,
+     "metres": 177.53999999999954,
+     "transfers": 1047,
+     "stationary": 807.25,
+     "swinging": 2714.875,
+     "stillSwing": 195.375,
+     "movingOnSupports": 1565.0,
+     "peakForward": 0.8734700844257326,
+     "minPlanted": 3,
+     "mps": 0.036293759901875514
+    },
+    "goals": {
+     "0": {
+      "world": 128.25,
+      "integrated": 128.2111210594201,
+      "metres": 20.000000000000043,
+      "transfers": 42,
+      "stationary": 0.5,
+      "swinging": 65.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 62.75,
+      "peakForward": 0.7647378269096263,
+      "minPlanted": 3,
+      "mps": 0.15594541910331416
+     },
+     "1": {
+      "world": 82.125,
+      "integrated": 82.16387894058002,
+      "metres": 8.400000000000018,
+      "transfers": 16,
+      "stationary": 0.0,
+      "swinging": 55.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 27.125,
+      "peakForward": 0.8414400493247537,
+      "minPlanted": 3,
+      "mps": 0.10228310502283128
+     },
+     "2": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 3.7747582837255325e-17,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "3": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "4": {
+      "world": 175.25,
+      "integrated": 175.24999999999852,
+      "metres": 3.6000000000000005,
+      "transfers": 36,
+      "stationary": 31.625,
+      "swinging": 74.5,
+      "stillSwing": 19.875,
+      "movingOnSupports": 89.0,
+      "peakForward": 0.16055583361924655,
+      "minPlanted": 3,
+      "mps": 0.020542082738944367
+     },
+     "5": {
+      "world": 26.5,
+      "integrated": 26.5,
+      "metres": 0.5999999999999954,
+      "transfers": 4,
+      "stationary": 18.25,
+      "swinging": 6.75,
+      "stillSwing": 6.75,
+      "movingOnSupports": 8.25,
+      "peakForward": 0.16355590112518964,
+      "minPlanted": 3,
+      "mps": 0.022641509433962093
+     },
+     "6": {
+      "world": 24.5,
+      "integrated": 24.5,
+      "metres": 0.8,
+      "transfers": 8,
+      "stationary": 6.375,
+      "swinging": 12.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 5.875,
+      "peakForward": 0.13552029413056085,
+      "minPlanted": 3,
+      "mps": 0.0326530612244898
+     },
+     "7": {
+      "world": 203.25,
+      "integrated": 203.2499999999999,
+      "metres": 4.1999999999999975,
+      "transfers": 46,
+      "stationary": 113.5,
+      "swinging": 122.25,
+      "stillSwing": 64.625,
+      "movingOnSupports": 32.125,
+      "peakForward": 0.15237568996465642,
+      "minPlanted": 3,
+      "mps": 0.020664206642066408
+     },
+     "8": {
+      "world": 67.0,
+      "integrated": 66.99999999999727,
+      "metres": 7.000000000000011,
+      "transfers": 14,
+      "stationary": 0.25,
+      "swinging": 43.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 23.5,
+      "peakForward": 0.8496363504219437,
+      "minPlanted": 3,
+      "mps": 0.10447761194029867
+     },
+     "9": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 2.997602166487923e-16,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "10": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "11": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 4.570948565264697e-19,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "12": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 3.1257303832538653e-19,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "13": {
+      "world": 121.5,
+      "integrated": 121.50000000000682,
+      "metres": 8.000000000000005,
+      "transfers": 22,
+      "stationary": 33.375,
+      "swinging": 75.375,
+      "stillSwing": 19.875,
+      "movingOnSupports": 32.625,
+      "peakForward": 0.8556083519182012,
+      "minPlanted": 3,
+      "mps": 0.065843621399177
+     },
+     "14": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 1.63202784619898e-16,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "15": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "16": {
+      "world": 142.625,
+      "integrated": 142.62499999999955,
+      "metres": 6.999999999999971,
+      "transfers": 32,
+      "stationary": 50.25,
+      "swinging": 84.375,
+      "stillSwing": 20.5,
+      "movingOnSupports": 28.5,
+      "peakForward": 0.8509773164971894,
+      "minPlanted": 3,
+      "mps": 0.04907975460122679
+     },
+     "17": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "18": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 1.6853536088305848e-19,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "19": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 2.0377196707083348e-19,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "20": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 1.6170236356936314e-20,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "21": {
+      "world": 209.625,
+      "integrated": 209.502896232922,
+      "metres": 15.600000000000016,
+      "transfers": 56,
+      "stationary": 47.0,
+      "swinging": 115.0,
+      "stillSwing": 21.375,
+      "movingOnSupports": 69.0,
+      "peakForward": 0.8734700844257326,
+      "minPlanted": 3,
+      "mps": 0.07441860465116286
+     },
+     "22": {
+      "world": 42.875,
+      "integrated": 42.99710376710527,
+      "metres": 6.339999999999985,
+      "transfers": 12,
+      "stationary": 0.0,
+      "swinging": 21.375,
+      "stillSwing": 0.0,
+      "movingOnSupports": 21.5,
+      "peakForward": 0.7444549369647316,
+      "minPlanted": 3,
+      "mps": 0.14787172011661773
+     },
+     "23": {
+      "world": 716.0,
+      "integrated": 715.9394113639178,
+      "metres": 16.40000000000002,
+      "transfers": 224,
+      "stationary": 258.25,
+      "swinging": 338.75,
+      "stillSwing": 42.25,
+      "movingOnSupports": 161.25,
+      "peakForward": 0.2,
+      "minPlanted": 3,
+      "mps": 0.022905027932960922
+     },
+     "24": {
+      "world": 579.5,
+      "integrated": 579.579533710049,
+      "metres": 10.700000000000024,
+      "transfers": 196,
+      "stationary": 203.375,
+      "swinging": 305.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 71.0,
+      "peakForward": 0.3011486251501457,
+      "minPlanted": 3,
+      "mps": 0.01846419327006044
+     },
+     "25": {
+      "world": 2371.25,
+      "integrated": 2371.2365058908435,
+      "metres": 68.90000000000025,
+      "transfers": 339,
+      "stationary": 43.0,
+      "swinging": 1395.875,
+      "stillSwing": 0.125,
+      "movingOnSupports": 932.5,
+      "peakForward": 0.7956242674208188,
+      "minPlanted": 3,
+      "mps": 0.029056404849762886
+     }
+    }
+   },
+   "lowSteps": {
+    "startCm": 2104.0,
+    "endCm": 2748.0,
+    "world": 53.4108926910601,
+    "integrated": 53.4963526662807,
+    "mps": 0.12057465575889777,
+    "samples": 218,
+    "stops": 0,
+    "minForward": 0.025113512282471703
+   },
+   "total": {
+    "through": 26,
+    "seconds": 7059.25,
+    "integrated": 7059.221136321428,
+    "swings": 1239,
+    "transfers": 1301
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 128.25,
+     "integrated": 128.2111210594201,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 82.125,
+     "integrated": 82.16387894058002,
+     "swings": 16,
+     "transfers": 16
+    },
+    {
+     "through": 5,
+     "seconds": 276.625,
+     "integrated": 276.62499999999943,
+     "swings": 49,
+     "transfers": 60
+    },
+    {
+     "through": 6,
+     "seconds": 141.625,
+     "integrated": 141.6250000000564,
+     "swings": 31,
+     "transfers": 48
+    },
+    {
+     "through": 8,
+     "seconds": 227.75,
+     "integrated": 227.7499999999999,
+     "swings": 54,
+     "transfers": 54
+    },
+    {
+     "through": 13,
+     "seconds": 713.125,
+     "integrated": 713.1250000000044,
+     "swings": 44,
+     "transfers": 58
+    },
+    {
+     "through": 16,
+     "seconds": 409.5,
+     "integrated": 409.5000000000116,
+     "swings": 40,
+     "transfers": 48
+    },
+    {
+     "through": 21,
+     "seconds": 842.875,
+     "integrated": 842.8750000000427,
+     "swings": 84,
+     "transfers": 96
+    },
+    {
+     "through": 22,
+     "seconds": 209.625,
+     "integrated": 209.502896232922,
+     "swings": 56,
+     "transfers": 56
+    },
+    {
+     "through": 23,
+     "seconds": 361.0,
+     "integrated": 361.0877891235814,
+     "swings": 64,
+     "transfers": 64
+    },
+    {
+     "through": 24,
+     "seconds": 716.0,
+     "integrated": 715.9394113639178,
+     "swings": 224,
+     "transfers": 224
+    },
+    {
+     "through": 25,
+     "seconds": 579.5,
+     "integrated": 579.579533710049,
+     "swings": 196,
+     "transfers": 196
+    },
+    {
+     "through": 26,
+     "seconds": 2371.25,
+     "integrated": 2371.2365058908435,
+     "swings": 339,
+     "transfers": 339
+    }
+   ]
+  },
+  "course": {
+   "case": "course",
+   "fps": 8,
+   "maxMarkerDeltaCm": null,
+   "maxSampledLag": 0.2806565189559933,
+   "lagGoalIndex": 6,
+   "lagWindow": {
+    "peak": {
+     "world": 428.125,
+     "integrated": 417.344343481044,
+     "lag": 0.2806565189559933,
+     "center": [
+      4142.194577629011,
+      -0.19381171661552798,
+      -0.05454545454540494
+     ],
+     "moving": [],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ],
+     "method": "Walk",
+     "goal": 7
+    },
+    "period": 0.125,
+    "before": {
+     "world": 427.5,
+     "integrated": 416.95238877331593,
+     "lag": 0.0476112266840687,
+     "center": [
+      4136.677530004283,
+      0.06444871979329037,
+      -0.022710779307999474
+     ],
+     "moving": [
+      0
+     ],
+     "grips": [
+      2,
+      4,
+      6
+     ],
+     "method": "Walk",
+     "goal": 7
+    },
+    "after": {
+     "world": 428.25,
+     "integrated": 417.7143351963304,
+     "lag": 0.03566480366959013,
+     "center": [
+      4144.817052932804,
+      -0.3387556064135424,
+      -0.04552174380978613
+     ],
+     "moving": [
+      6
+     ],
+     "grips": [
+      0,
+      2,
+      4
+     ],
+     "method": "Walk",
+     "goal": 7
+    }
+   },
+   "maxSampledLead": 6.394884621840902e-14,
+   "finishLag": 0.21458880244199463,
+   "held": [
+    {
+     "through": 1,
+     "world": 0.0,
+     "integrated": 0.0,
+     "longest": 0.0,
+     "count": 0,
+     "initial": {
+      "1": {
+       "begin": 17.75,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     }
+    },
+    {
+     "through": 2,
+     "world": 5.75,
+     "integrated": 6.290583097024893,
+     "longest": 0.5,
+     "count": 16,
+     "initial": {
+      "2": {
+       "begin": 140.25,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 153.5,
+     "end": 154.0,
+     "position": [
+      2104.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 5,
+     "world": 17.25,
+     "integrated": 17.858470527199557,
+     "longest": 2.625,
+     "count": 19,
+     "initial": {
+      "3": {
+       "begin": 232.5,
+       "world": 1.125,
+       "integrated": 1.125
+      },
+      "4": {
+       "begin": 259.375,
+       "world": 1.375,
+       "integrated": 1.375
+      },
+      "5": {
+       "begin": 292.75,
+       "world": 0.75,
+       "integrated": 0.75
+      }
+     },
+     "begin": 290.875,
+     "end": 293.5,
+     "position": [
+      2840.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 6,
+     "world": 6.625,
+     "integrated": 6.762725281722737,
+     "longest": 1.5,
+     "count": 12,
+     "initial": {
+      "6": {
+       "begin": 327.0,
+       "world": 1.5,
+       "integrated": 1.5
+      }
+     },
+     "begin": 327.0,
+     "end": 328.5,
+     "position": [
+      3200.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 8,
+     "world": 10.0,
+     "integrated": 10.563411566717377,
+     "longest": 1.5,
+     "count": 16,
+     "initial": {
+      "7": {
+       "begin": 420.125,
+       "world": 0.5,
+       "integrated": 0.5
+      },
+      "8": {
+       "begin": 431.5,
+       "world": 0.75,
+       "integrated": 0.6650000000000773
+      }
+     },
+     "begin": 430.75,
+     "end": 432.25,
+     "position": [
+      4180.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 13,
+     "world": 20.75,
+     "integrated": 21.34882233978601,
+     "longest": 1.5,
+     "count": 26,
+     "initial": {
+      "9": {
+       "begin": 480.25,
+       "world": 0.0,
+       "integrated": 0.0
+      },
+      "10": {
+       "begin": 554.875,
+       "world": 1.125,
+       "integrated": 1.125
+      },
+      "11": {
+       "begin": 602.375,
+       "world": 1.125,
+       "integrated": 1.125
+      },
+      "12": {
+       "begin": 664.375,
+       "world": 0.875,
+       "integrated": 0.875
+      },
+      "13": {
+       "begin": 701.125,
+       "world": 1.375,
+       "integrated": 1.375
+      }
+     },
+     "begin": 620.625,
+     "end": 622.125,
+     "position": [
+      5300.0,
+      247.13227118985014,
+      -266.3053402001408
+     ],
+     "grips": [
+      2,
+      6,
+      3,
+      7
+     ]
+    },
+    {
+     "through": 16,
+     "world": 14.125,
+     "integrated": 15.468195004971676,
+     "longest": 1.5,
+     "count": 21,
+     "initial": {
+      "14": {
+       "begin": 774.75,
+       "world": 0.75,
+       "integrated": 0.75
+      },
+      "15": {
+       "begin": 848.375,
+       "world": 0.875,
+       "integrated": 0.875
+      },
+      "16": {
+       "begin": 889.0,
+       "world": 0.625,
+       "integrated": 0.625
+      }
+     },
+     "begin": 847.75,
+     "end": 849.25,
+     "position": [
+      6100.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 21,
+     "world": 46.0,
+     "integrated": 47.20910926825218,
+     "longest": 2.75,
+     "count": 51,
+     "initial": {
+      "17": {
+       "begin": 926.125,
+       "world": 0.75,
+       "integrated": 0.75
+      },
+      "18": {
+       "begin": 996.875,
+       "world": 0.875,
+       "integrated": 0.875
+      },
+      "19": {
+       "begin": 1089.25,
+       "world": 0.875,
+       "integrated": 0.875
+      },
+      "20": {
+       "begin": 1180.5,
+       "world": 0.625,
+       "integrated": 0.625
+      },
+      "21": {
+       "begin": 1272.25,
+       "world": 0.875,
+       "integrated": 0.875
+      }
+     },
+     "begin": 1327.125,
+     "end": 1329.875,
+     "position": [
+      7960.99998152256,
+      0.0,
+      51.450000746250225
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 22,
+     "world": 2.0,
+     "integrated": 2.2241113388217855,
+     "longest": 0.5,
+     "count": 6,
+     "initial": {
+      "22": {
+       "begin": 1364.75,
+       "world": 0.25,
+       "integrated": 0.25
+      }
+     },
+     "begin": 1418.375,
+     "end": 1418.875,
+     "position": [
+      8488.0,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 23,
+     "world": 0.0,
+     "integrated": 0.0,
+     "longest": 0.0,
+     "count": 0,
+     "initial": {
+      "23": {
+       "begin": 1551.5,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     }
+    },
+    {
+     "through": 24,
+     "world": 7.5,
+     "integrated": 9.222664631967973,
+     "longest": 0.75,
+     "count": 16,
+     "initial": {
+      "24": {
+       "begin": 1775.75,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 1787.875,
+     "end": 1788.625,
+     "position": [
+      11069.836,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 25,
+     "world": 0.25,
+     "integrated": 0.21520003282785183,
+     "longest": 0.25,
+     "count": 1,
+     "initial": {
+      "25": {
+       "begin": 2005.375,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 2090.0,
+     "end": 2090.25,
+     "position": [
+      13065.71875,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    },
+    {
+     "through": 26,
+     "world": 11.25,
+     "integrated": 11.289999999999964,
+     "longest": 10.75,
+     "count": 2,
+     "initial": {
+      "26": {
+       "begin": 2233.625,
+       "world": 0.0,
+       "integrated": 0.0
+      }
+     },
+     "begin": 2253.875,
+     "end": 2264.625,
+     "position": [
+      13811.269081855527,
+      0.0,
+      0.0
+     ],
+     "grips": [
+      0,
+      2,
+      4,
+      6
+     ]
+    }
+   ],
+   "walking": {
+    "total": {
+     "world": 2981.25,
+     "integrated": 2981.0354111975844,
+     "metres": 185.19999999999865,
+     "transfers": 1303,
+     "stationary": 287.375,
+     "swinging": 1869.25,
+     "stillSwing": 3.125,
+     "movingOnSupports": 827.75,
+     "peakForward": 1.547314705311561,
+     "minPlanted": 3,
+     "mps": 0.06212159329140416
+    },
+    "goals": {
+     "0": {
+      "world": 122.5,
+      "integrated": 122.41401863473189,
+      "metres": 20.00000000000004,
+      "transfers": 42,
+      "stationary": 0.5,
+      "swinging": 61.375,
+      "stillSwing": 0.0,
+      "movingOnSupports": 60.625,
+      "peakForward": 0.7647378269096263,
+      "minPlanted": 3,
+      "mps": 0.1632653061224493
+     },
+     "1": {
+      "world": 92.25,
+      "integrated": 92.33598136526746,
+      "metres": 8.399999999999995,
+      "transfers": 68,
+      "stationary": 16.5,
+      "swinging": 65.875,
+      "stillSwing": 0.0,
+      "movingOnSupports": 9.875,
+      "peakForward": 0.24691963939153963,
+      "minPlanted": 3,
+      "mps": 0.09105691056910564
+     },
+     "2": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 1.7763568394002505e-17,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "3": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 2.0599841277224584e-20,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "4": {
+      "world": 34.25,
+      "integrated": 34.25000000000091,
+      "metres": 3.600000000000001,
+      "transfers": 32,
+      "stationary": 11.375,
+      "swinging": 22.875,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.24975737104447907,
+      "minPlanted": 3,
+      "mps": 0.10510948905109492
+     },
+     "5": {
+      "world": 15.375,
+      "integrated": 15.374999999999716,
+      "metres": 0.5999999999999954,
+      "transfers": 12,
+      "stationary": 8.875,
+      "swinging": 6.5,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.1334538629721057,
+      "minPlanted": 3,
+      "mps": 0.03902439024390214
+     },
+     "6": {
+      "world": 11.375,
+      "integrated": 11.375000000000512,
+      "metres": 0.8,
+      "transfers": 8,
+      "stationary": 2.5,
+      "swinging": 5.5,
+      "stillSwing": 0.0,
+      "movingOnSupports": 3.375,
+      "peakForward": 0.21893386620271973,
+      "minPlanted": 3,
+      "mps": 0.07032967032967033
+     },
+     "7": {
+      "world": 48.75,
+      "integrated": 48.75000000000165,
+      "metres": 4.200000000000001,
+      "transfers": 38,
+      "stationary": 19.25,
+      "swinging": 32.625,
+      "stillSwing": 3.125,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.23851821080591967,
+      "minPlanted": 3,
+      "mps": 0.08615384615384618
+     },
+     "8": {
+      "world": 74.625,
+      "integrated": 74.62500000000108,
+      "metres": 7.000000000000005,
+      "transfers": 56,
+      "stationary": 7.75,
+      "swinging": 40.125,
+      "stillSwing": 0.0,
+      "movingOnSupports": 26.75,
+      "peakForward": 0.23334568191092497,
+      "minPlanted": 3,
+      "mps": 0.09380234505862654
+     },
+     "9": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "10": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "11": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 2.2511408640781205e-64,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "12": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 2.0605390639496466e-39,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "13": {
+      "world": 73.625,
+      "integrated": 73.62499999999716,
+      "metres": 8.000000000000002,
+      "transfers": 68,
+      "stationary": 24.25,
+      "swinging": 49.375,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.2547083126269105,
+      "minPlanted": 3,
+      "mps": 0.10865874363327677
+     },
+     "14": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "15": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "16": {
+      "world": 70.75,
+      "integrated": 70.7499999999975,
+      "metres": 7.000000000000002,
+      "transfers": 64,
+      "stationary": 23.25,
+      "swinging": 47.5,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.25045576418544957,
+      "minPlanted": 3,
+      "mps": 0.09893992932862193
+     },
+     "17": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "18": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "19": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "20": {
+      "world": 0.125,
+      "integrated": 0.125,
+      "metres": 0.0,
+      "transfers": 0,
+      "stationary": 0.125,
+      "swinging": 0.0,
+      "stillSwing": 0.0,
+      "movingOnSupports": 0.0,
+      "peakForward": 0.0,
+      "minPlanted": 4,
+      "mps": 0.0
+     },
+     "21": {
+      "world": 186.75,
+      "integrated": 186.70228519635384,
+      "metres": 15.600000000000014,
+      "transfers": 124,
+      "stationary": 7.5,
+      "swinging": 92.75,
+      "stillSwing": 0.0,
+      "movingOnSupports": 86.5,
+      "peakForward": 0.23870382894820613,
+      "minPlanted": 3,
+      "mps": 0.08353413654618481
+     },
+     "22": {
+      "world": 224.25,
+      "integrated": 224.2601258211821,
+      "metres": 13.99999999999999,
+      "transfers": 100,
+      "stationary": 0.5,
+      "swinging": 127.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 96.5,
+      "peakForward": 0.5571068801485639,
+      "minPlanted": 3,
+      "mps": 0.06243032329988847
+     },
+     "23": {
+      "world": 229.625,
+      "integrated": 229.5427494204646,
+      "metres": 16.4,
+      "transfers": 216,
+      "stationary": 90.875,
+      "swinging": 131.75,
+      "stillSwing": 0.0,
+      "movingOnSupports": 7.0,
+      "peakForward": 0.26785137924137575,
+      "minPlanted": 3,
+      "mps": 0.07142079477408818
+     },
+     "24": {
+      "world": 228.25,
+      "integrated": 228.24151727014396,
+      "metres": 10.699999999999998,
+      "transfers": 144,
+      "stationary": 57.875,
+      "swinging": 146.5,
+      "stillSwing": 0.0,
+      "movingOnSupports": 23.875,
+      "peakForward": 0.7380371760855498,
+      "minPlanted": 3,
+      "mps": 0.04687842278203723
+     },
+     "25": {
+      "world": 1567.375,
+      "integrated": 1567.2887334894422,
+      "metres": 68.89999999999995,
+      "transfers": 331,
+      "stationary": 14.875,
+      "swinging": 1039.25,
+      "stillSwing": 0.0,
+      "movingOnSupports": 513.25,
+      "peakForward": 1.547314705311561,
+      "minPlanted": 3,
+      "mps": 0.04395884839301376
+     }
+    }
+   },
+   "lowSteps": {
+    "startCm": 2104.0,
+    "endCm": 2748.0,
+    "world": 68.75,
+    "integrated": 68.66477582990021,
+    "mps": 0.09367272727272728,
+    "samples": 306,
+    "stops": 76,
+    "minForward": -1.7763568394002505e-17
+   },
+   "total": {
+    "through": 26,
+    "seconds": 3783.25,
+    "integrated": 3783.035411197558,
+    "swings": 1433,
+    "transfers": 1477
+   },
+   "parts": [
+    {
+     "through": 1,
+     "seconds": 122.5,
+     "integrated": 122.41401863473189,
+     "swings": 42,
+     "transfers": 42
+    },
+    {
+     "through": 2,
+     "seconds": 92.25,
+     "integrated": 92.33598136526746,
+     "swings": 68,
+     "transfers": 68
+    },
+    {
+     "through": 5,
+     "seconds": 94.5,
+     "integrated": 94.50000000000009,
+     "swings": 45,
+     "transfers": 56
+    },
+    {
+     "through": 6,
+     "seconds": 93.125,
+     "integrated": 93.12499999996459,
+     "swings": 39,
+     "transfers": 56
+    },
+    {
+     "through": 8,
+     "seconds": 60.125,
+     "integrated": 60.12500000000216,
+     "swings": 46,
+     "transfers": 46
+    },
+    {
+     "through": 13,
+     "seconds": 294.5,
+     "integrated": 294.5000000000104,
+     "swings": 84,
+     "transfers": 92
+    },
+    {
+     "through": 16,
+     "seconds": 151.375,
+     "integrated": 151.3750000000083,
+     "swings": 82,
+     "transfers": 90
+    },
+    {
+     "through": 21,
+     "seconds": 438.625,
+     "integrated": 438.62499999998647,
+     "swings": 112,
+     "transfers": 112
+    },
+    {
+     "through": 22,
+     "seconds": 186.75,
+     "integrated": 186.70228519635384,
+     "swings": 124,
+     "transfers": 124
+    },
+    {
+     "through": 23,
+     "seconds": 224.25,
+     "integrated": 224.2601258211821,
+     "swings": 100,
+     "transfers": 100
+    },
+    {
+     "through": 24,
+     "seconds": 229.625,
+     "integrated": 229.5427494204646,
+     "swings": 216,
+     "transfers": 216
+    },
+    {
+     "through": 25,
+     "seconds": 228.25,
+     "integrated": 228.24151727014396,
+     "swings": 144,
+     "transfers": 144
+    },
+    {
+     "through": 26,
+     "seconds": 1567.375,
+     "integrated": 1567.2887334894422,
+     "swings": 331,
+     "transfers": 331
+    }
+   ]
+  }
+ },
+ "historicalDLL": "30108270f6c65d985c85411db8ce42ac780996f7017784dad9a5e4b39ad60604",
+ "historicalBuild": "streamTurnF"
+}

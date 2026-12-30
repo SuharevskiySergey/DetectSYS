@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1830" viewBox="0 0 1440 1830" role="img" aria-labelledby="title desc">
+<title id="title">Ходьба на первых 206 м трассы T</title>
+<desc id="desc">8 Гц   ·   от первой стойки   ·   усилие каждой лапы меняется не быстрее 3 500 Н/с   ·   время мира</desc>
+<g font-family="Segoe UI, sans-serif" style="font-variant-numeric: tabular-nums">
+<rect x="0" y="0" width="1440" height="1830" rx="0" fill="#0e1c29"/>
+<text x="48" y="65" font-size="38" font-weight="600" fill="#f1f6fc" text-anchor="start">Ходьба на первых 206 м трассы T</text>
+<text x="1392" y="60" font-size="22" font-weight="400" fill="#aec8dd" text-anchor="end">UE 5.9     /     quartF</text>
+<text x="50" y="108" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="start">8 Гц   ·   от первой стойки   ·   усилие каждой лапы меняется не быстрее 3 500 Н/с   ·   время мира</text>
+<text x="50" y="164" font-size="26" font-weight="600" fill="#f1f6fc" text-anchor="start">Без телекинеза   /   только ходьба</text>
+<text x="1390" y="163" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">Включая разгон, торможение, обходы и остановки</text>
+<rect x="48" y="194" width="438" height="107" rx="12" fill="#172e41"/>
+<text x="70" y="232" font-size="20" font-weight="400" fill="#aec8dd" text-anchor="start">Средняя, м/с</text>
+<text x="70" y="276" font-size="27" font-weight="600" fill="#71e4c4" text-anchor="start">0,0595 → 0,0603</text>
+<rect x="500" y="194" width="438" height="107" rx="12" fill="#172e41"/>
+<text x="522" y="232" font-size="20" font-weight="400" fill="#aec8dd" text-anchor="start">Продвижение по X</text>
+<text x="522" y="276" font-size="27" font-weight="600" fill="#f1f6fc" text-anchor="start">185,20 м за 3 072,88 с</text>
+<rect x="952" y="194" width="438" height="107" rx="12" fill="#172e41"/>
+<text x="974" y="232" font-size="20" font-weight="400" fill="#aec8dd" text-anchor="start">До цели 2 м/с</text>
+<text x="974" y="276" font-size="27" font-weight="600" fill="#ffb484" text-anchor="start">Нужно ещё ×33,2</text>
+<text x="50" y="352" font-size="22" font-weight="600" fill="#f1f6fc" text-anchor="start">Время Walk, с    ·    177,49 м в cadenceT и 185,20 м в quartF</text>
+<text x="50" y="398" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">cadenceT</text>
+<rect x="290" y="378" width="871.991" height="20" rx="4" fill="#95bff9"/>
+<text x="1378" y="398" font-size="21" font-weight="600" fill="#95bff9" text-anchor="end">2 983,875</text>
+<text x="50" y="446" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">quartF</text>
+<rect x="290" y="426" width="898" height="20" rx="4" fill="#71e4c4"/>
+<text x="1378" y="446" font-size="21" font-weight="600" fill="#71e4c4" text-anchor="end">3 072,875</text>
+<text x="50" y="494" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Цель при том же пути</text>
+<rect x="290" y="474" width="27.0609" height="20" rx="4" fill="#ffb484"/>
+<text x="1378" y="494" font-size="21" font-weight="600" fill="#ffb484" text-anchor="end">92,600</text>
+<text x="50" y="548" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="start">Переносов: 835   ·   скорость близка к нулю: 245,38 с   ·   пик в выборке: 0,809 м/с   ·   средняя = продвижение / всё время Walk</text>
+<text x="50" y="619" font-size="26" font-weight="600" fill="#f1f6fc" text-anchor="start">Все способы движения   /   13 участков</text>
+<text x="1390" y="618" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Разница в секундах: зелёный — быстрее, оранжевый — медленнее</text>
+<rect x="335" y="654" width="523" height="101" rx="10" fill="#172e41"/>
+<text x="355" y="692" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="start">Без поля</text>
+<text x="355" y="733" font-size="23" font-weight="600" fill="#f1f6fc" text-anchor="start">5 059,625 → 4 953,125 с</text>
+<text x="837" y="733" font-size="22" font-weight="600" fill="#71e4c4" text-anchor="end">−2,1 %</text>
+<text x="480" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">cadenceT</text>
+<text x="645" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">quartF</text>
+<text x="839" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Разница</text>
+<rect x="39" y="810" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="840" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Прямая, 20 м</text>
+<text x="480" y="840" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">81,000</text>
+<text x="645" y="840" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">73,625</text>
+<text x="839" y="840" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−7,375</text>
+<text x="52" y="886" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Низкие ступени</text>
+<text x="480" y="886" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">41,750</text>
+<text x="645" y="886" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">41,750</text>
+<text x="839" y="886" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<rect x="39" y="902" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="932" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Потолок и ворота</text>
+<text x="480" y="932" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">133,375</text>
+<text x="645" y="932" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">132,750</text>
+<text x="839" y="932" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−0,625</text>
+<text x="52" y="978" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Разрыв</text>
+<text x="480" y="978" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">160,000</text>
+<text x="645" y="978" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">133,125</text>
+<text x="839" y="978" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−26,875</text>
+<rect x="39" y="994" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="1024" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Срыв плитки</text>
+<text x="480" y="1024" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">211,500</text>
+<text x="645" y="1024" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">211,500</text>
+<text x="839" y="1024" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<text x="52" y="1070" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Толстый блок</text>
+<text x="480" y="1070" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">680,625</text>
+<text x="645" y="1070" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">676,125</text>
+<text x="839" y="1070" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−4,500</text>
+<rect x="39" y="1086" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="1116" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Тонкая плита</text>
+<text x="480" y="1116" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">377,750</text>
+<text x="645" y="1116" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">393,250</text>
+<text x="839" y="1116" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+15,500</text>
+<text x="52" y="1162" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Высокие уступы</text>
+<text x="480" y="1162" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">816,125</text>
+<text x="645" y="1162" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">817,000</text>
+<text x="839" y="1162" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,875</text>
+<rect x="39" y="1178" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="1208" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Выход на дорогу</text>
+<text x="480" y="1208" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">132,750</text>
+<text x="645" y="1208" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">132,500</text>
+<text x="839" y="1208" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−0,250</text>
+<text x="52" y="1254" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Первый подъём</text>
+<text x="480" y="1254" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">249,250</text>
+<text x="645" y="1254" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">236,375</text>
+<text x="839" y="1254" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−12,875</text>
+<rect x="39" y="1270" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="1300" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Низкий проход</text>
+<text x="480" y="1300" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">188,250</text>
+<text x="645" y="1300" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">181,250</text>
+<text x="839" y="1300" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−7,000</text>
+<text x="52" y="1346" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Обход стены</text>
+<text x="480" y="1346" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">447,000</text>
+<text x="645" y="1346" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">396,375</text>
+<text x="839" y="1346" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−50,625</text>
+<rect x="39" y="1362" width="1361" height="44" rx="5" fill="#152b3c"/>
+<text x="52" y="1392" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="start">Склоны, сферы и трубы</text>
+<text x="480" y="1392" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">1 540,250</text>
+<text x="645" y="1392" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">1 527,500</text>
+<text x="839" y="1392" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−12,750</text>
+<rect x="868" y="654" width="523" height="101" rx="10" fill="#172e41"/>
+<text x="888" y="692" font-size="21" font-weight="400" fill="#aec8dd" text-anchor="start">С полем</text>
+<text x="888" y="733" font-size="23" font-weight="600" fill="#f1f6fc" text-anchor="start">3 689,625 → 3 695,750 с</text>
+<text x="1370" y="733" font-size="22" font-weight="600" fill="#ffb484" text-anchor="end">0,2 %</text>
+<text x="1013" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">cadenceT</text>
+<text x="1178" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">quartF</text>
+<text x="1372" y="794" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">Разница</text>
+<text x="1013" y="840" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">81,000</text>
+<text x="1178" y="840" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">73,625</text>
+<text x="1372" y="840" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−7,375</text>
+<text x="1013" y="886" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">41,750</text>
+<text x="1178" y="886" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">41,750</text>
+<text x="1372" y="886" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<text x="1013" y="932" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">94,625</text>
+<text x="1178" y="932" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">95,375</text>
+<text x="1372" y="932" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,750</text>
+<text x="1013" y="978" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">88,875</text>
+<text x="1178" y="978" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">89,125</text>
+<text x="1372" y="978" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,250</text>
+<text x="1013" y="1024" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">60,000</text>
+<text x="1178" y="1024" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">60,125</text>
+<text x="1372" y="1024" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,125</text>
+<text x="1013" y="1070" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">294,000</text>
+<text x="1178" y="1070" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">295,875</text>
+<text x="1372" y="1070" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+1,875</text>
+<text x="1013" y="1116" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">151,250</text>
+<text x="1178" y="1116" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">151,750</text>
+<text x="1372" y="1116" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,500</text>
+<text x="1013" y="1162" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">444,000</text>
+<text x="1178" y="1162" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">439,250</text>
+<text x="1372" y="1162" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">−4,750</text>
+<text x="1013" y="1208" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">186,750</text>
+<text x="1178" y="1208" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">186,750</text>
+<text x="1372" y="1208" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<text x="1013" y="1254" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">224,250</text>
+<text x="1178" y="1254" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">224,250</text>
+<text x="1372" y="1254" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<text x="1013" y="1300" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">229,625</text>
+<text x="1178" y="1300" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">229,625</text>
+<text x="1372" y="1300" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="end">0,000</text>
+<text x="1013" y="1346" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">229,000</text>
+<text x="1178" y="1346" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">229,125</text>
+<text x="1372" y="1346" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+0,125</text>
+<text x="1013" y="1392" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">1 564,500</text>
+<text x="1178" y="1392" font-size="19" font-weight="400" fill="#f1f6fc" text-anchor="end">1 579,125</text>
+<text x="1372" y="1392" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">+14,625</text>
+<text x="50" y="1464" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">На препятствиях возможна смена способа движения. Поэтому время всех 13 участков больше времени ходьбы.</text>
+<text x="50" y="1531" font-size="26" font-weight="600" fill="#f1f6fc" text-anchor="start">Из чего складывается время ходьбы без поля</text>
+<text x="1390" y="1531" font-size="18" font-weight="400" fill="#aec8dd" text-anchor="end">По положению кистей и скорости корпуса в начале интервала</text>
+<text x="50" y="1588" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">cadenceT</text>
+<rect x="245" y="1566" width="425.518" height="25" rx="3" fill="#95bff9"/>
+<rect x="670.518" y="1566" width="370.894" height="25" rx="3" fill="#71e4c4"/>
+<rect x="1041.41" y="1566" width="33.588" height="25" rx="3" fill="#ffb484"/>
+<text x="1105" y="1588" font-size="19" font-weight="400" fill="#95bff9" text-anchor="start">1 529,8</text>
+<text x="1274" y="1588" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">1 333,4</text>
+<text x="1390" y="1588" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">120,8</text>
+<text x="50" y="1638" font-size="20" font-weight="400" fill="#f1f6fc" text-anchor="start">quartF</text>
+<rect x="245" y="1616" width="414.781" height="25" rx="3" fill="#95bff9"/>
+<rect x="659.781" y="1616" width="375.176" height="25" rx="3" fill="#71e4c4"/>
+<rect x="1034.96" y="1616" width="40.0431" height="25" rx="3" fill="#ffb484"/>
+<text x="1105" y="1638" font-size="19" font-weight="400" fill="#95bff9" text-anchor="start">1 535,6</text>
+<text x="1274" y="1638" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="end">1 389,0</text>
+<text x="1390" y="1638" font-size="19" font-weight="400" fill="#ffb484" text-anchor="end">148,2</text>
+<rect x="50" y="1672" width="19" height="16" rx="3" fill="#95bff9"/>
+<text x="82" y="1687" font-size="19" font-weight="400" fill="#95bff9" text-anchor="start">Есть перенос кисти, с</text>
+<rect x="437" y="1672" width="19" height="16" rx="3" fill="#71e4c4"/>
+<text x="469" y="1687" font-size="19" font-weight="400" fill="#71e4c4" text-anchor="start">Корпус движется между переносами, с</text>
+<rect x="977" y="1672" width="19" height="16" rx="3" fill="#ffb484"/>
+<text x="1009" y="1687" font-size="19" font-weight="400" fill="#ffb484" text-anchor="start">Покой корпуса без переноса, с</text>
+<text x="50" y="1741" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">Время переноса включает 97,12 с с неподвижным корпусом в quartF. Интервалы на полосе не перекрываются.</text>
+<text x="50" y="1783" font-size="19" font-weight="400" fill="#aec8dd" text-anchor="start">Без поля на тех же 185,2 м (Walk + Terrain): 3 203,625 → 3 072,875 с. Отметка 206 м — контрольная.</text>
+</g></svg>

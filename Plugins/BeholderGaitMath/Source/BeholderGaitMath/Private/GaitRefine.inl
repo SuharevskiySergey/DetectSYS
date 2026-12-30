@@ -51,7 +51,10 @@ static void PaceLandings(FPlan& P,int Last,double Period,TFunctionRef<void()> Up
 // После растяжения соседей перегруженного отсчёта на дуге часто
 // остаётся большой запас. Ищем более короткий график на той же геометрии.
 // Каждый вариант начинается с фактических девяти скоростей и восьми тяг.
-static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunctionRef<void()> Update)
+// При уточнении шага ограничиваем изменение темпа по физическому времени,
+// независимо от числа отсчётов между захватами.
+static bool RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunctionRef<void()> Update,
+    bool Walking=false)
 {
     using namespace GaitDynamics;
     const double Rate=P.ForceRate();
@@ -62,13 +65,14 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
     double Original=0.;
     for (int J=1;J<=Last;++J) Original+=Best[J]=P.Route[J].Seconds;
     const bool LongArc=Last>128;
+    const bool Grade=Walking && LongArc && P.Vault && P.Route[1].TerrainDt>0.;
     auto Restore=[&](int J,double Stretch,int Pass)
     {
         // Неудачная стыковка в конце длинного пути не отменяет ускорение
         // в его начале. Если перегрузка переходит на соседей, постепенно
         // расширить зону возврата к уже проверенным интервалам.
-        const int Neighbors=LongArc ? 2+Pass/2 : 2;
-        const double Keep=Stretch>1.5 || Pass>=6 ? 0. : .38;
+        const int Neighbors=Walking ? 2+Pass : LongArc ? 2+Pass/2 : 2;
+        const double Keep=Walking ? (Stretch>1.15 || Pass>=3 ? 0. : .4) : (Stretch>1.5 || Pass>=6 ? 0. : .38);
         for (int I=FMath::Max(1,J-Neighbors);I<=FMath::Min(Last,J+Neighbors);++I)
             Gain[I]*=Keep;
     };
@@ -86,7 +90,7 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
             const auto Before=F;
             double Stretch=1.;
             const double T=P.Route[J].Seconds;
-            if (!P.Integrate(J,State,F,&Mid,&Stretch))
+            if (!P.Integrate(J,State,F,&Mid,Initial && Walking ? nullptr : &Stretch))
             {
                 if (Initial) return false;
                 Stretch=BIG_NUMBER;
@@ -110,18 +114,21 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
                     if (P.OnFeet())
                         Used=FMath::Max3(Used,(Mid.Feet[K]-Before.Feet[K]).Size(),(F.Feet[K]-Mid.Feet[K]).Size());
                 }
-                const double Factor=FMath::Pow(FMath::Min(1.,2.1*Used/(Rate*T)),1./3.);
-                Gain[J]=FMath::Clamp(1.-FMath::Max(Factor,Minimum[J]/T),0.,.68);
+                const double Factor=FMath::Pow(FMath::Min(1.,(Walking ? 2.04 : 2.1)*Used/(Rate*T)),1./3.);
+                Gain[J]=FMath::Clamp(1.-FMath::Max(Factor,Minimum[J]/T),0.,Walking ? .55 : .68);
             }
         }
         return Valid;
     };
-    if (!Measure(-1)) return;
-    if (P.FinalSpeed && (!P.FinalSpeed->Linear.IsNearlyZero() || !P.FinalSpeed->Angular.IsNearlyZero()))
+    if (!Measure(-1)) return false;
+    if ((P.FinalSpeed && (Walking || !P.FinalSpeed->Linear.IsNearlyZero() || !P.FinalSpeed->Angular.IsNearlyZero())) ||
+        (Walking && !P.CruiseExit.IsNearlyZero()))
         Gain[Last]=0.;
     if (!P.Dynamics.Velocity.IsNearlyZero() || !P.Dynamics.Omega.IsNearlyZero()) Gain[1]=0.;
     double Saved=0.;
-    for (int Pass=0;Pass<(LongArc ? 16 : 9);++Pass)
+    // На длинном склоне один стык может отклонить ускорение остальных
+    // переносов. Расширять зону возврата, пока это ещё даёт выигрыш.
+    for (int Pass=0;Pass<(Grade ? 14 : Walking ? 7 : LongArc ? 16 : 9);++Pass)
     {
         // На плотной сетке резкий скачок темпа сам создаёт перегрузку.
         // Ограничиваем разницу соседей в обе стороны, не меняя поз.
@@ -129,10 +136,10 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
             for (int L=1;L<Last;++L)
             {
                 const int J=D>0 ? 1+L : Last-L;
-                const double Spread=FMath::Min(.15,.012+.35*Best[J]);
+                const double Spread=Walking ? .65*FMath::Min(Best[J],Best[J-D]) : FMath::Min(.15,.012+.35*Best[J]);
                 Gain[J]=FMath::Min(Gain[J],Gain[J-D]+Spread);
             }
-        if (LongArc)
+        if (LongArc || Walking)
         {
             // Изменение длительности влияет на обе производные. Сгладить
             // стык с замедленной зоной в обе стороны, не нарушая минимум
@@ -147,7 +154,7 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
             Trial[J]=Best[J]*(1.-Gain[J]);
             Saved+=Best[J]-Trial[J];
         }
-        if (Saved<.005*Original) break;
+        if (Saved<(Walking && !Grade ? .01 : .005)*Original) break;
         for (int J=1;J<=Last;++J) P.Route[J].Seconds=Trial[J];
         Update();
         if (!Measure(Pass)) continue;
@@ -158,11 +165,13 @@ static void RefineClock(FPlan& P,int Last,TConstArrayView<double> Minimum,TFunct
         for (;J<=Last;++J) if (!P.Integrate(J,State,F)) break;
         if (J>Last)
         {
-            UE_LOG(LogTemp,Verbose,TEXT("Clock %.3f -> %.3f (%d trials)"),Original,Original-Saved,Pass+1);
-            return;
+            UE_LOG(LogTemp,Verbose,TEXT("%sClock %.3f -> %.3f (%d trials, %d intervals)"),
+                Walking ? TEXT("Walk ") : TEXT(""),Original,Original-Saved,Pass+1,Last);
+            return true;
         }
         Restore(J,BIG_NUMBER,Pass);
     }
     for (int J=1;J<=Last;++J) P.Route[J].Seconds=Best[J];
     Update();
+    return false;
 }

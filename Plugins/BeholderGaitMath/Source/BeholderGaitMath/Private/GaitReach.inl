@@ -8,9 +8,11 @@ using namespace GaitDynamics;
 struct FLayout
 {
     const double Scale;
-    double Flight() const { return 11.25*Scale; }
-    double Exchange() const { return 75.*Scale; }
-    double Ramp() const { return 36.*Scale; }
+    // Свыше единичного масштаба удлиняем взмах, сохраняя место
+    // для разгрузки между кистями. Вход зависит от предыдущей диагонали.
+    double Flight() const { return Scale>1. ? 23.25+60.*(Scale-1.) : 23.25*Scale; }
+    double Exchange() const { return Scale>1. ? 51.-22.5*(Scale-1.) : 51.*Scale; }
+    double Ramp() const { return 24.*FMath::Min(1.,Scale); }
     // До отрыва задней кисти центр проходит больше 3,5% ширины
     // опорного квадрата: третья опора нужна уже в начале взмаха.
     static constexpr double Relay=22.5,First=4.,Set=4.5,Short=1.5;
@@ -18,6 +20,14 @@ struct FLayout
     double Pitch() const { return Exchange()+2.*HalfPair(); }
     double Lead() const { return First+2.*Set+Short+Ramp()+HalfPair(); }
     double Span(bool Moving) const { return Lead()+2.*Pitch()+(Moving ? Exchange()+HalfPair() : Lead()); }
+    double Approach(const FLayout& Previous) const
+    {
+        return Previous.Exchange()+Previous.HalfPair()-HalfPair();
+    }
+    bool CanEnter(double Distance) const
+    {
+        return Distance>=.75*Exchange() && Distance<=1.3*Exchange();
+    }
 };
 
 struct FWindow
@@ -30,6 +40,7 @@ struct FWindow
     int Front[2]{},Rear[2]{};
     FSweepBatch Sweeps;
     double Travel=0.;
+    double Fold=1.;
 
     FWindow(FPlan& Plan,FVector Direction,FLayout Shape)
         : P(Plan),Axis(Direction),Side(FVector::UpVector^Axis),Origin(P.Dynamics.Center),
@@ -37,7 +48,7 @@ struct FWindow
 
     bool Ground(const FAnchor& A) const
     {
-        if (!A.Tripod || A.Contoured || A.Normal.Z<.999999 || FMath::Abs(A.Point.Z-Origin.Z+105.)>6.01)
+        if (!A.Tripod || A.Contoured || A.Normal.Z<.999999 || FMath::Abs(A.Point.Z-Origin.Z+105.-Base.Drop)>6.01)
             return false;
         for (const auto& Tip:A.Claws)
         {
@@ -92,7 +103,7 @@ struct FWindow
             const FVector Terminal=S.Last[I].GetAxisZ()*(Seed[40]-Seed[39]).Size();
             const auto Delta=Seed.Last()-Frame.InverseTransformPosition(Hand.Head());
             const auto Up=Frame.InverseTransformVectorNoScale(FVector::UpVector);
-            if (!Arch(Seed,Delta,Terminal,Up,P.Limits[I],Smooth(Travel/8.),0.,S.Points[I],true)) return false;
+            if (!Arch(Seed,Delta,Terminal,Up,P.Limits[I],Smooth(Travel/8.),0.,S.Points[I],Fold>0.,Fold)) return false;
         }
         if (!P.Clear(P.Route.Last(),S,Sweeps,true))
         {
@@ -139,7 +150,7 @@ struct FWindow
     {
         const auto Old=P.Route.Last().Feet[K];
         const auto Up=FVector::UpVector;
-        const FVector At=Origin+Axis*X+Side*Y-Up*105.;
+        const FVector At=Origin+Axis*X+Side*Y-Up*(105.-Base.Drop);
         // Не ставить три когтя поперёк ребра. У промежуточной опоры
         // допускается сдвиг вдоль пути; выходной квадрат оставляем точным.
         for (double Shift:{0.,-4.,4.,-8.,8.,-12.,12.,-16.,16.,-20.,20.})
@@ -156,6 +167,18 @@ struct FWindow
         return false;
     }
 
+    bool ExitFits(double X) const
+    {
+        for (int Bank=0;Bank<2;++Bank)
+        {
+            FAnchor Foot;
+            const double Y=Bank ? 105. : -105.;
+            if (!Landing(Front[Bank],X+105.,Y,Foot,true) ||
+                !Landing(Rear[Bank],X-105.,-Y,Foot,true)) return false;
+        }
+        return true;
+    }
+
     bool Move(int K,double X,double Y,double Distance,bool Neutral=false)
     {
         const auto Old=P.Route.Last().Feet[K];
@@ -165,11 +188,89 @@ struct FWindow
         const bool Riser=Old.Component!=Site.Component || FMath::Abs(Site.Point.Z-Old.Point.Z)>.01 ||
             P.Host->GetWorld()->SweepTestByChannel(Old.Point+Up*2.,Site.Point+Up*2.,FQuat::Identity,
                 ECC_Visibility,FCollisionShape::MakeSphere(1.95f),P.ContactQuery);
+        // Над кромкой нужен запас для подъёма и торможения кисти.
+        // Оставить промежуточный вылет, если проходит вся диагональ.
+        if (Riser && Layout.Scale>1.12) return false;
         Uneven|=Riser;
         Site.LandingIndex=P.Landings.Add(Site);
         P.Goals[K]=Site;
         // Увеличиваем плотность по пути кисти, а не по пути корпуса.
-        const int Count=2*FMath::Max(12,FMath::CeilToInt((Site.Head()-Old.Head()).Size()/(Riser ? 6. : 12.)));
+        const int Samples=2*FMath::Max(12,FMath::CeilToInt((Site.Head()-Old.Head()).Size()/(Riser ? 6. : 12.)));
+        const bool Open=!Riser && !Old.Grip && !Site.Grip && !Base.Drop;
+        const int Count=Open ? 2+4*FMath::DivideAndRoundUp(Samples-2,4) : Samples;
+        // Высота задаётся поверхностью под дугой, включая выступ между
+        // двумя опорами на одной высоте. Лучи — только начальная оценка:
+        // по всей дуге проверяем объём века, кончики, затем цепи и соседей.
+        double Top=FMath::Max(Old.Point.Z,Site.Point.Z);
+        if (Riser)
+            for (int I=1;I<Count;++I)
+            {
+                FPatch Hit;
+                const auto Ray=FMath::Lerp(Old.Point,Site.Point,double(I)/Count);
+                if (P.Probe(Ray+Up*12.,Ray-Up*8.,Hit)) Top=FMath::Max(Top,Hit.Point.Z);
+            }
+        struct FArc { double Delay,Shoulder,Height; };
+        auto Curve=[&](FArc Arc,double U)
+        {
+            const double T=Open ? FreeSwing(U) : WristPhase((U-Arc.Delay)/(1.-2.*Arc.Delay));
+            auto Hand=Old;
+            Hand.Tripod=false;
+            Hand.Rotation=FQuat::Slerp(Old.Rotation,Site.Rotation,T);
+            Hand.Offset=FMath::Lerp(Old.Offset,Site.Offset,T);
+            Hand.Point=FMath::Lerp(Old.Point,Site.Point,T);
+            // Под низким потолком высокий взмах подводит последние секции
+            // под собственное гнездо. На ровном полу проверить низкую дугу.
+            const double Lift=Riser ? (Top-Hand.Point.Z+Arc.Height)*Smooth(FMath::Min(U,1.-U)/Arc.Shoulder) :
+                (Base.Drop>0. ? 320. : Open ? 384. : 640.)*FMath::Pow(U*(1.-U),3.);
+            Hand.Point+=Up*Lift;
+            Hand.Angles=FMath::Lerp(Old.Angles,Site.Angles,T);
+            GaitClaws::Curl(Hand.Angles,U,Lift,P.LidScale,1.);
+            return Hand;
+        };
+        FArc Arc{0.,.48,6.};
+        if (Riser)
+        {
+            auto Clears=[&](FArc Candidate)
+            {
+                auto A=Old;
+                for (int J=1;J<=Count-2;++J)
+                {
+                    auto B=Curve(Candidate,double(J)/(Count-2));
+                    if (!P.ClawsClear(A,B)) return false;
+                    A=B;
+                }
+                return true;
+            };
+            for (auto Option:{Arc,FArc{0.,.38,8.},FArc{.055,.34,8.},FArc{.105,.29,9.},FArc{.18,.26,12.}})
+            {
+                Arc=Option;
+                if (Clears(Arc)) break;
+            }
+            UE_LOG(LogTemp,Verbose,TEXT("Reach arc slot %d top %.2f lift %.2f delay %.3f shoulder %.3f"),
+                FSample::Slot(K),Top-Old.Point.Z,Top-Old.Point.Z+Arc.Height,Arc.Delay,Arc.Shoulder);
+        }
+        // Смена плеча веса зависит от вылета именно этой кисти. Оценить
+        // её отдельным решением на трёх гнёздах при той же позе. Отрыв
+        // разрешает только последующий расчёт с фактической тягой.
+        double Takeoff=.20;
+        if (!ProbeHands && P.ForceRate()>0.)
+        {
+            const auto& Here=P.Route.Last();
+            auto Free=Here;
+            Free.Swing=K;
+            FForces AtRest,Released;
+            const FWrench Hold{Up*Weight};
+            if (P.Coupled(Here,Here,Hold,{},AtRest,1<<K,&P.ReachBeats.Last().Goal) &&
+                P.Coupled(Here,Free,Hold,{},Released,0,&AtRest))
+            {
+                double Change=0.;
+                for (int I=0;I<4;++I)
+                    Change=FMath::Max(Change,(AtRest.Feet[I]-Released.Feet[I]).Size());
+                const double Transfer=2.1*Change/P.ForceRate();
+                const double Air=FMath::Pow((Open ? 1.35 : 1.2)*HeadMass*(Site.Head()-Old.Head()).Size()/P.ForceRate(),1./3.);
+                Takeoff=FMath::Clamp(Transfer/(Transfer+FMath::Max(.2,Air)),.105,.37);
+            }
+        }
         for (int J=1;J<=Count;++J)
         {
             auto S=P.Route.Last();
@@ -179,9 +280,9 @@ struct FWindow
             // При отрыве и захвате меняется плечо реакции навершия.
             // Резервируем время для перераспределения момента на концах,
             // сохраняя мелкие отсчёты над препятствием в середине дуги.
-            const auto Phase=[Count](int Index)
+            const auto Phase=[Count,Takeoff](int Index)
             {
-                return Index==0 ? 0. : Index==Count ? 1. : .315+.64*(Index-1)/(Count-2);
+                return Index==0 ? 0. : Index==Count ? 1. : Takeoff+(.96-Takeoff)*(Index-1)/(Count-2);
             };
             // Два длинных краевых интервала нужны для смены плеча силы.
             // Если двигать кисть там на целый обычный отсчёт, следующий
@@ -197,17 +298,7 @@ struct FWindow
             else
             {
                 S.Swing=K;
-                const double T=Riser ? Smooth((U-.18)/.64) : Smooth(U);
-                // Открываем зазор до пересечения ребра даже когда старая
-                // и новая опоры находятся по разные стороны целой ступени.
-                const double Lift=Riser ? 12.*Smooth(FMath::Min(U,1.-U)/.26) :
-                    640.*FMath::Pow(U*(1.-U),3.);
-                Hand.Tripod=false;
-                Hand.Rotation=FQuat::Slerp(Old.Rotation,Site.Rotation,T);
-                Hand.Offset=FMath::Lerp(Old.Offset,Site.Offset,T);
-                Hand.Point=FMath::Lerp(Old.Point,Site.Point,T)+Up*Lift;
-                Hand.Angles=FMath::Lerp(Old.Angles,Site.Angles,T);
-                GaitClaws::Curl(Hand.Angles,U,Lift,P.LidScale,1.);
+                Hand=Curve(Arc,U);
             }
             if (!Append(S,Distance*(Phase(J)-Phase(J-1)))) return false;
         }
@@ -215,8 +306,11 @@ struct FWindow
         return true;
     }
 
-    bool Build(bool Rolling,double Entry,double Range,bool Stop)
+    // Нулевая ширина: расстановку проверяет вызывающий по фактическим
+    // диагоналям. В остальных случаях нужен правильный входной квадрат.
+    bool Begin(double Width=105.)
     {
+        if (Base.Count()!=4 || Base.Swing>=0 || Base.Partner>=0 || Base.Missing) return false;
         int Seen=0;
         for (int K=0;K<4;++K)
         {
@@ -226,7 +320,7 @@ struct FWindow
             const int Bank=(R|Side)>0. ? 1 : 0;
             const bool Ahead=(R|Axis)>0.;
             if (FMath::Abs(FMath::Abs(R|Axis)-UE_DOUBLE_SQRT_2*.5)>.001 ||
-                (!Rolling && FVector::Dist2D(A.Point,Origin+R*(105.*UE_DOUBLE_SQRT_2))>1.)) return false;
+                (Width>0. && FVector::Dist2D(A.Point,Origin+R*(Width*UE_DOUBLE_SQRT_2))>1.)) return false;
             (Ahead ? Front[Bank] : Rear[1-Bank])=K;
             Seen|=1<<(Bank+2*int(Ahead));
         }
@@ -234,6 +328,79 @@ struct FWindow
         P.FootDrive=P.Flow=true;
         P.ReachAxis=Axis;
         P.ReachScale=Layout.Scale;
+        return true;
+    }
+
+    // Квадраты без промежуточной остановки. Две средние кисти
+    // переносим по очереди, когда центр пересекает середину диагонали
+    // из новой задней и ещё не тронутой передней опоры. Оставить место
+    // для третьей опоры по обе стороны этой диагонали.
+    bool Square(double Range,int Cycles=1,bool Gather=false,double Lane=0.)
+    {
+        double Width=FVector::Dist2D(Base.Feet[0].Point,Origin)/UE_DOUBLE_SQRT_2;
+        if (FMath::Abs(Width-105.)<.001) Width=105.;
+        const bool Regular=Base.Drop>0. || Lane || Gather;
+        if (Width<75. || Width>106. || !Begin(Regular ? Width : 0.)) return false;
+        const int Bank=Base.Repeated(Rear[0]) ? 1 : 0;
+        const double Margin=10.;
+        // После подвеса задние кисти стоят ближе к корпусу, причём на
+        // разном расстоянии от края. Сначала пройти за старую несущую
+        // диагональ. Затем сменить её на диагональ из старой передней
+        // и новой задней кисти. Не подгонять захваты под размер стойки.
+        double Entry=0.,FirstCross=0.;
+        if (!Regular)
+        {
+            auto Along=[&](int K){ return (Base.Feet[K].Point-Origin)|Axis; };
+            auto Across=[&](int K){ return FMath::Abs((Base.Feet[K].Point-Origin)|Side); };
+            for (int I=0;I<2;++I)
+            {
+                const double Sign=I ? 1. : -1.;
+                for (double Span:{Along(Front[I]),-Along(Rear[I]),
+                    Sign*((Base.Feet[Front[I]].Point-Origin)|Side),-Sign*((Base.Feet[Rear[I]].Point-Origin)|Side)})
+                    if (Span<75. || Span>106.) return false;
+            }
+            const int F=Front[1-Bank],R=Rear[1-Bank],A=Front[Bank];
+            const double Old=(Along(F)*Across(R)+Along(R)*Across(F))/(Across(F)+Across(R));
+            Entry=FMath::Max(0.,Old);
+            FirstCross=(Along(A)*105.+(Range/Cycles-105.)*Across(A))/(Across(A)+105.);
+            if (FMath::Abs(Old)>1.)
+                UE_LOG(LogTemp,Verbose,TEXT("Reach support diagonals at %s cross %.3f then %.3f first slot %d"),
+                    *Origin.ToString(),Old,FirstCross,FSample::Slot(Rear[Bank]));
+        }
+        double Depth=Width;
+        for (int J=1;J<=Cycles;++J)
+        {
+            const double X=Range*J/Cycles;
+            // При смене ширины диагональ из старой передней и новой
+            // задней опоры пересекает ось хода не посередине цикла.
+            const double Next=Lane && J<Cycles ? Lane : Gather && J==Cycles ? 82. : Base.Drop>0. ? Width : 105.;
+            // В тесном месте сблизить боковые полосы, но оставить место
+            // задней кисти перед старой передней. Диагональ проходит через
+            // (Depth, Width) и (шаг − NextDepth, −Next).
+            const double NextDepth=Lane ? FMath::Max(80.,Next) : Next;
+            const double SideY=Bank ? Next : -Next;
+            const double Cross=J==1 && !Regular ? FirstCross :
+                (Range/Cycles*Width+(Depth*Next-NextDepth*Width))/(Width+Next);
+            const double Lead=J==1 ? Entry : 0.;
+            const double Before=Cross-Lead-2.*Margin,After=Range/Cycles-Cross-2.*Margin;
+            if (Before<=0. || After<=0.) return false;
+            if (!Shift(J==1 ? Margin+Lead : 2.*Margin,1.,Rear[Bank]) ||
+                !Move(Rear[Bank],X-NextDepth,-SideY,.26*Before,true) ||
+                !Shift(.48*Before,1.,Front[1-Bank]) ||
+                !Move(Front[1-Bank],X+NextDepth,-SideY,.26*Before,true) ||
+                !Shift(2.*Margin,1.,Rear[1-Bank]) ||
+                !Move(Rear[1-Bank],X-NextDepth,SideY,.26*After,true) ||
+                !Shift(.48*After,1.,Front[Bank]) ||
+                !Move(Front[Bank],X+NextDepth,SideY,.26*After,true)) return false;
+            Width=Next;
+            Depth=NextDepth;
+        }
+        return Shift(Margin,0.) && Complete(Range);
+    }
+
+    bool Build(bool Rolling,double Entry,double Range,bool Stop,double Through=0.,double StepEnd=0.)
+    {
+        if (!Begin(Rolling ? 0. : 105.)) return false;
         const double Start=Layout.Lead();
         const double Narrow=2.*Start-105.;
         constexpr double Launch=.115;
@@ -245,8 +412,7 @@ struct FWindow
             // Направляем центр к её фактической середине.
             const auto Middle=(Base.Feet[Rear[1-Bank]].Point+Base.Feet[Front[1-Bank]].Point)*.5;
             const double Approach=((Middle-Origin)|Axis)-Layout.HalfPair();
-            if (Approach<.75*Layout.Exchange() || Approach>1.3*Layout.Exchange() ||
-                !Shift(Approach,1.,Front[Bank])) return false;
+            if (!Layout.CanEnter(Approach) || !Shift(Approach,1.,Front[Bank])) return false;
         }
         else
         {
@@ -284,29 +450,32 @@ struct FWindow
         // Не сдвигать поодиночке последние опоры: найти целый квадрат
         // и изменить расстояние передачи веса перед последней парой.
         const double Nominal=Peak+2.*Layout.Pitch()+Layout.Lead();
-        double Finish=0.;
+        double Finish=StepEnd;
         const double Tail=Range-Nominal;
-        for (double Extra:{Tail,0.,4.,-4.,8.,-8.,12.,-12.,16.,-16.,20.,-20.})
+        if (StepEnd)
+        {
+            if (StepEnd<=Nominal || StepEnd>Range || StepEnd-Nominal>Layout.Exchange() ||
+                !ExitFits(StepEnd)) return false;
+        }
+        else for (double Extra:{Tail,0.,4.,-4.,8.,-8.,12.,-12.,16.,-16.,20.,-20.})
         {
             if (FMath::Abs(Extra)>20. || (Tail-Extra<12. && !(Stop && Extra==Tail))) continue;
-            bool Fits=true;
-            for (int SideIndex=0;SideIndex<2 && Fits;++SideIndex)
-            {
-                FAnchor Foot;
-                const double Y=SideIndex ? 105. : -105.;
-                Fits=Landing(Front[SideIndex],Nominal+Extra+105.,Y,Foot,true) &&
-                    Landing(Rear[SideIndex],Nominal+Extra-105.,-Y,Foot,true);
-            }
-            if (Fits) { Finish=Nominal+Extra; break; }
+            if (ExitFits(Nominal+Extra)) { Finish=Nominal+Extra; break; }
         }
         if (!Finish) return false;
+        // На удлинённой передаче задняя кисть первой пары остаётся
+        // закреплённой дольше. Приблизить обе посадки к середине
+        // диагонали, не смещая момент её пересечения. Более узкая полоса
+        // разводит путь задней кисти и уже стоящую переднюю лапу.
+        const double Depth=StepEnd ? 85.-.75*(Finish-Nominal) : 85.;
+        const double Lane=StepEnd ? 45. : 70.;
         for (int Pair=0;Pair<3;++Pair)
         {
             const double Sign=Bank ? 1. : -1.;
             const double Target=Peak+Layout.Pitch();
-            const double Y=Sign*(Pair ? 105. : 70.);
-            const double Forward=Pair==0 ? Target+85. : Pair==1 ? Finish-Narrow : Finish+105.;
-            const double Back=Pair==0 ? Target-85. : Finish-105.;
+            const double Y=Sign*(Pair ? 105. : Lane);
+            const double Forward=Pair==0 ? Target+Depth : Pair==1 ? Finish-Narrow : Finish+105.;
+            const double Back=Pair==0 ? Target-Depth : Finish-105.;
             // У ребра ближайшая свободная точка для передней лапы может
             // оставить заднюю прямо на шве. Искать общий сдвиг обеих опор,
             // пока ни одна ещё не включена в прогноз.
@@ -333,13 +502,31 @@ struct FWindow
             Bank=1-Bank;
             if (Pair<2 && !Shift(Layout.Exchange()+(Pair ? Finish-Nominal : 0.),1.,Front[Bank])) return false;
         }
-        if (!Shift(Layout.Ramp(),Launch) || !Shift(Layout.Set,Launch,Front[Bank]) ||
-            !Move(Front[Bank],Finish+105.,Bank ? 105. : -105.,Layout.Short,true) ||
-            !Shift(Layout.Set,Launch) || !Shift(.75*Layout.First,.5*Launch)) return false;
-        // Подхват коротким шагом с фактической скоростью либо выход до покоя.
-        P.ReachExit=P.Route.Num()-1;
-        if (!Shift(.25*Layout.First,0.)) return false;
-        if (ProbeHands) return true;
+        // Перед проходной точкой закончить перенос немного раньше.
+        // На разгоне с четырьмя захватами нужны и тяга, и её плавное снятие.
+        const double Runway=Through>0. ? FMath::Min(.15*Through,.25*Layout.Ramp()) : 0.;
+        if (!Shift(Layout.Ramp()-Runway,Launch) || !Shift(Layout.Set,Launch,Front[Bank]) ||
+            !Move(Front[Bank],Finish+105.,Bank ? 105. : -105.,Layout.Short,true)) return false;
+        if (Through>0.)
+        {
+            // Квадрат последней пары уже в проходной точке. Разогнаться на
+            // четырёх захватах, оставив на границе нулевое ускорение.
+            if (FMath::Abs(Finish-Range)>.001 || !Shift(Layout.Set+Layout.First+Runway,0.)) return false;
+            P.FinalSpeed=FSpeed{Axis*Through,FVector::ZeroVector};
+            P.ReachJoin=P.ReachExit=INDEX_NONE;
+        }
+        else
+        {
+            if (!Shift(Layout.Set,Launch) || !Shift(.75*Layout.First,.5*Launch)) return false;
+            // Подхват коротким шагом с фактической скоростью либо выход до покоя.
+            P.ReachExit=P.Route.Num()-1;
+            if (!Shift(.25*Layout.First,0.)) return false;
+        }
+        return ProbeHands || Complete(Finish);
+    }
+
+    bool Complete(double Finish)
+    {
         P.Checked=P.Route.Num()-1;
         P.End=P.Route.Last().Body;
         if (FMath::Abs(Travel-Finish)>=.001) return false;
@@ -466,30 +653,20 @@ struct FClock
     // Обе границы дуги — покой кисти в мире. Вместо независимой оценки
     // касательной по двум соседям согласовать скорости по всей дуге.
     // Крайние интервалы оставлены для передачи момента при смене опоры.
-    bool WristCurve(int Last,int K,double Speed,TArray<FVector>& Velocity) const
+    bool WristCurve(int Last,int K,double Speed,FWristSpeeds& Velocity) const
     {
         if (!(Speed>0.) || K<0 || K>=4 || Last<=At+2) return false;
-        const int N=Last-At;
-        TArray<double> Upper;
-        Upper.SetNumZeroed(N+1);
-        Velocity.Init(FVector::ZeroVector,N+1);
-        const int Start=PoseAt(At).Swing<0 ? 1 : 0;
-        if (!Start) Velocity[0]=Loads.Hands.Velocity[K];
-        for (int I=Start+1;I<N-1;++I)
+        const int Start=At+(PoseAt(At).Swing<0);
+        auto Point=[&](int I){ return P.HandAt(PoseAt(Start+I),K); };
+        auto Dt=[&](int I)
         {
-            const auto& A=PoseAt(At+I-1);
-            const auto& B=PoseAt(At+I);
-            const auto& C=PoseAt(At+I+1);
-            const double T=((P.Center(B)-P.Center(A))|Axis)/Speed;
-            const double U=((P.Center(C)-P.Center(B))|Axis)/Speed;
-            if (!(T>0.) || !(U>0.) || B.Swing!=K) return false;
-            const double Pivot=2.*(T+U)-U*Upper[I-1];
-            Upper[I]=T/Pivot;
-            const auto Point=P.HandAt(B,K);
-            Velocity[I]=(3.*((Point-P.HandAt(A,K))*(U/T)+(P.HandAt(C,K)-Point)*(T/U))-
-                U*Velocity[I-1])/Pivot;
-        }
-        for (int I=N-2;I>Start;--I) Velocity[I]-=Upper[I]*Velocity[I+1];
+            const auto& B=PoseAt(Start+I);
+            return B.Swing==K ? ((P.Center(B)-P.Center(PoseAt(Start+I-1)))|Axis)/Speed : 0.;
+        };
+        if (!WristSpline(Last-Start-1,Start==At ? Loads.Hands.Velocity[K] : FVector::ZeroVector,
+            Point,Dt,Velocity)) return false;
+        if (Start>At) Velocity.Insert(FVector::ZeroVector,0);
+        Velocity.Add(FVector::ZeroVector);
         return true;
     }
 
@@ -551,7 +728,7 @@ struct FClock
         // sweep. Проверяем новую дугу целиком только после проверки тяги.
         // При смене темпа на ходу Fit зависит от результата каждого sweep.
         const bool DeferSweep=!P.TimedForceRate && Ramp && !Flight;
-        TArray<FVector> Wrist;
+        FWristSpeeds Wrist;
         const int Hand=Flight ? PoseAt(At+1).Swing : INDEX_NONE;
         const bool Curve=Flight && WristCurve(B.End,Hand,In,Wrist);
         double Time=0.;
@@ -629,12 +806,8 @@ struct FClock
                     UE_LOG(LogTemp,Verbose,TEXT("Reach wrist %d at %d/%d dt %.6f"),Hand,I,N,Dt);
                     return false;
                 }
-                // При дроблении первого интервала нужно время не только
-                // на смену плеча, но и на гашение начавшегося крена.
-                if (I==1 && Prev->Swing<0)
-                    for (int K=0;K<4;++K)
-                        if ((Mid.Drive(K)-Loads.Drive(K)).Size()>.24*Dt*LegForceRate.GetValueOnGameThread())
-                            return false;
+                // На разрезе исполнение сохраняет оба полушага, включая
+                // смену плеча на отрыве. LimitEffort проверил каждый из них.
             }
             else if (!P.Coupled(*Prev,*Pose,Need,TranslatingHands(*Pose,State.Velocity,Axis*Accel),Next,Release,&Guide) ||
                 !P.LimitEffort(*Pose,Loads,Next,Dt) ||
@@ -736,7 +909,52 @@ struct FClock
         return false;
     }
 
-    bool Schedule(double Speed)
+    // Подбор на паре «передача → взмах». Длительность следующей дуги
+    // определяет скорость выхода с четырёх опор, а не скорость всего окна.
+    // При отказе возвращаемся до разгрузки, не двигая уже принятые кисти.
+    bool Stroke(const FPlan::FReachBeat& Shift,const FPlan::FReachBeat& Flight,double Speed)
+    {
+        const auto Initial=State;
+        const auto Incoming=Loads;
+        const int First=At;
+        const double D=(P.Center(P.Route[Flight.End])-P.Center(P.Route[Shift.End]))|Axis;
+        const double Span=(P.HandAt(P.Route[Flight.End],Shift.Lift)-P.HandAt(P.Route[First],Shift.Lift)).Size();
+        const double Time=FMath::Pow(.6*HeadMass*Span/P.ForceRate(),1./3.);
+        const double MaxSpeed=FMath::Min(Speed,D/FMath::Max(.1,Time));
+        // Быстро найти допустимый интервал, затем уточнить границу между
+        // двумя пробами. Проверенный вариант не расходует входной импульс
+        // следующего кандидата. После уточнения восстанавливаем его точно.
+        auto Try=[&](double Factor)
+        {
+            for (int J=First+1;J<Shift.End;++J) Poses.Remove(J);
+            if (First==P.Cursor) Delayed.Reset();
+            At=First;
+            State=Initial;
+            Loads=Incoming;
+            return Adapt(Shift,MaxSpeed*Factor) && Beat(Flight,0.);
+        };
+        double High=1.;
+        for (double Factor:{.9,.76,.66,.58,.50,.425,.35,.30,.25,.2,.15,.1,.075,.05})
+        {
+            if (!Try(Factor)) { High=Factor; continue; }
+            double Low=Factor;
+            bool Ready=true;
+            for (int J=0;J<3 && High-Low>.015;++J)
+            {
+                const double Mid=.5*(High+Low);
+                Ready=Try(Mid);
+                if (Ready) Low=Mid;
+                else High=Mid;
+            }
+            if (!Ready && !Try(Low)) return false;
+            UE_LOG(LogTemp,Verbose,TEXT("Reach stroke %d end %d v %.3f travel %.2f dt %.4f"),
+                Shift.Lift,Flight.End,State.Velocity|Axis,D,D/(State.Velocity|Axis));
+            return true;
+        }
+        return false;
+    }
+
+    bool Schedule(double Speed,bool Local=false)
     {
         // На разрезе с отдачей до первого целого узла ещё есть крен.
         // Не заменять этот участок прямолинейным разгоном. Проверить
@@ -751,10 +969,19 @@ struct FClock
             Times[J]=P.Route[J].Seconds;
             At=J;
         }
-        for (const auto& B:P.ReachBeats)
+        for (int I=0;I<P.ReachBeats.Num();++I)
         {
+            const auto& B=P.ReachBeats[I];
             if (B.End<=At) continue;
-            if (!Adapt(B,B.Fraction*Speed))
+            if (Local && B.Lift>=0 && P.ReachBeats.IsValidIndex(I+1) && P.ReachBeats[I+1].Fraction<0.)
+            {
+                if (!Stroke(B,P.ReachBeats[++I],Speed)) return false;
+                continue;
+            }
+            const bool Through=P.FinalSpeed && B.End==P.Checked;
+            const bool Entry=Local && !At && !State.Velocity.IsNearlyZero() && B.Fraction<1.;
+            const double Target=Entry ? FMath::Min(3.5,B.Fraction*Speed) : B.Fraction*Speed;
+            if (!Adapt(B,Through ? P.FinalSpeed->Linear|Axis : Target))
             {
                 UE_LOG(LogTemp,Verbose,TEXT("Reach rejected %.2f at %d..%d from %d v %.5f a %.8f travel %.6f"),
                     Speed,At,B.End,P.Cursor,State.Velocity|Axis,(Loads.Total.Force|Axis)*100./Mass,
@@ -816,16 +1043,28 @@ bool FPlan::TimeReach()
     // исходной скорости: допустим другой разгон в том же такте. На ходу
     // Fit и проверка соседних интервалов всегда выполняются вместе.
     Reach::FClock Clock(*this);
-    for (int Pass=(!TimedForceRate && !Cursor && ReachLoads.IsEmpty()) ? 0 : 1;Pass<2;++Pass)
+    const bool Fresh=!TimedForceRate && !Cursor && ReachLoads.IsEmpty();
+    // При изменении тяги сохранить начатый взмах, затем снова подбирать
+    // скорость каждому следующему. Проверять изменённые позы сразу:
+    // ранее принятая сетка уже могла быть подстроена под другой разгон.
+    for (int Pass=-1;Pass<2;Pass+=Fresh ? 1 : 2)
     for (double Factor:{1.,.9,.75,.55,.35,.2,.16,.135,.115,.1,.09,.08,.075,.07,.065,.06,.055,.05,.045,.04,.035,.03,.025,.02,.015})
     {
+        if (Pass<0 && Factor<1.) break;
         Clock.RestartTrial();
-        Clock.CheckWindow=Pass==0;
-        if (!Clock.Schedule(Limit*Factor)) continue;
+        Clock.CheckWindow=Fresh && Pass<=0;
+        if (!Clock.Schedule(Limit*Factor,Pass<0)) continue;
         if (Clock.CheckWindow && !Clock.ClearChanges()) break;
         Clock.Commit();
         TimedForceRate=Rate;
         ReachRequest=Request;
+        if (StepApproach)
+        {
+            // Изменилось расписание подхода: пересчитать вход на уступ
+            // по новым скоростям и реакциям, даже если опоры те же.
+            Ahead.Reset();
+            Previewed=false;
+        }
         if (Ahead && ReachJoin>Cursor)
         {
             // Продолжение подхватывает новые скорость и нагрузку на стыке.
@@ -839,6 +1078,91 @@ bool FPlan::TimeReach()
             }
         }
         UE_LOG(LogTemp,Verbose,TEXT("Reach timing %.2f cm/s, %.1f N/s at %d"),Limit*Factor,Rate,Cursor);
+        return true;
+    }
+    return false;
+}
+
+// Найти выход из узкого места прежде, чем переставлять туда первую
+// лапу. Независимые короткие шаги остаются резервом. Габаритная проба
+// только предлагает ширину; все дуги и усилия проверяет FWindow.
+bool FPlan::Passage(FVector Axis,double Range,int Mode)
+{
+    if (!OnFeet() || Range<280. || Directed || MovingDeck || Assist || LowPass() ||
+        !Waypoints.IsEmpty() || !Traffic || !Traffic->Moving.IsEmpty() ||
+        FacingRequests.Contains(Host) || !Dynamics.Velocity.Equals(Axis*Dynamics.Velocity.Size(),1.e-6) ||
+        !Dynamics.Omega.IsNearlyZero() || FMath::Abs(Axis.Z)>.000001 ||
+        Route.Num()!=1 || !Axis.IsUnit()) return false;
+    const FVector Side=FVector::UpVector^Axis;
+    const FVector Start=Dynamics.Center-FVector::UpVector*78.;
+    auto* World=Host->GetWorld();
+    const auto Shape=FCollisionShape::MakeSphere(16.);
+    auto Blocked=[&](double Width,double From,double To)
+    {
+        for (double Offset:{Width,-Width})
+            if (World->SweepTestByChannel(Start+Axis*From+Side*Offset,Start+Axis*To+Side*Offset,
+                FQuat::Identity,ECC_Visibility,Shape,ContactQuery)) return true;
+        return false;
+    };
+    if (!Blocked(105.,105.,255.)) return false;
+    // Проверка на высоте кисти может пропустить бортик у пола. Проверить
+    // кончики всех четырёх лап до построения дуг. Если не хватает места
+    // на раскрытие, проверить выход на один цикл дальше.
+    const double Bound=FMath::Min3(Range-100.,BrakeDistance,720.);
+    auto Probe=Continuation(Route[0]);
+    Reach::FWindow Window(*Probe,Axis,{1.});
+    if (!Window.Begin()) return false;
+    int Tried=0;
+    for (double Exit=280.;Exit<=Bound && Tried<2;Exit+=20.)
+    {
+        if (Blocked(105.,Exit-225.,Exit+105.) || !Window.ExitFits(Exit)) continue;
+        if (Blocked(0.,0.,Exit)) return false;
+        UE_LOG(LogTemp,Verbose,TEXT("Reach passage at %s exit %.2f v %.3f"),*Dynamics.Center.ToString(),Exit,Dynamics.Velocity.Size());
+        for (double Width:{82.,72.,62.,54.,46.,38.,30.})
+            if (!Blocked(Width,-105.,Exit+105.) && SquareRun(Axis,Exit,Mode,false,Width)) return true;
+        ++Tried;
+        Exit+=80.;
+    }
+    return false;
+}
+
+bool FPlan::SquareRun(FVector Axis,double Range,int Mode,bool Gather,double Lane)
+{
+    if (Route.Num()!=1 || !OnFeet() || Route[0].Missing || Route[0].Count()!=4 ||
+        Route[0].Up().Z<.99999999 || FMath::Abs(Axis.Z)>1.e-8 || !Axis.IsUnit() ||
+        (!Lane && !Dynamics.Velocity.IsNearlyZero()) || !Dynamics.Omega.IsNearlyZero(1.e-8) ||
+        Effort.Field.Spent || (Mode!=0 && Mode!=3 && Mode!=4) ||
+        Flag(Owner.Get(),"Pursuing") || Scalar(Owner.Get(),"AttackRange")) return false;
+    // Пока статическая передача не сняла торможение, любой изгиб
+    // даёт тот же обратный ход в начале первого разгона.
+    if ((Effort.Total.Force|Axis)<-1.e-6) return false;
+    // При сужении стойки уменьшается доступный ход до края треугольника.
+    // Перебираем число полных циклов, не оставляя короткого хвоста.
+    // Погрешность центра на стыке не должна добавлять целую перестановку
+    // четырёх лап. Саму длину пути и координаты посадок не округляем.
+    const double Span=Lane ? 110. : Route[0].Drop>0. ? 104. : 140.;
+    const int First=FMath::Max(1,FMath::CeilToInt((Range-UE_DOUBLE_KINDA_SMALL_NUMBER)/Span));
+    for (int N=First;N<=First+2 && Range/N>=(Route[0].Drop>0. ? 52. : MinSquare);++N)
+    for (double Fold:{1.,.5,0.,1.5})
+    {
+        if (Fold!=1. && !Route[0].Drop) break;
+        auto Trial=Continuation(Route[0]);
+        Trial->RequestedPace=Mode;
+        Trial->Pace=Route[0].Drop>0. ? 1 : Mode ? Mode : 3;
+        Trial->DesiredDrop=Route[0].Drop;
+        Reach::FWindow Window(*Trial,Axis,{1.});
+        Window.Fold=Fold;
+        if (!Window.Square(Range,N,Gather,Lane))
+        {
+            UE_LOG(LogTemp,Verbose,TEXT("Reach square refused at %.2f of %.2f cycles %d fold %.1f lane %.1f"),Window.Travel,Range,N,Fold,Lane);
+            continue;
+        }
+        UE_LOG(LogTemp,Verbose,TEXT("Reach square %.2f cycles %d drop %.2f fold %.1f gather %d lane %.1f"),
+            Range,N,Trial->DesiredDrop,Fold,Gather,Lane);
+        Trial->Serial=Serial;
+        Trial->LastTime=LastTime;
+        Trial->Credit=Credit;
+        *this=MoveTemp(*Trial);
         return true;
     }
     return false;
@@ -861,16 +1185,29 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
         const double Slew=4.*ForceRate()*100./GaitDynamics::Mass;
         if (Accel<0. && Slew>0. && (Dynamics.Velocity|Axis)<FMath::Square(Accel)/(2.*Slew)-1.e-6) return false;
     }
-    const double Entry=Carry ? 0. : Dynamics.Velocity.Size()*.4;
+    // Не уводить заднюю опору так далеко, что в момент освобождения
+    // соседней лапы ей уже не хватит силы компенсировать момент кисти.
+    const double Entry=Carry ? 0. : Dynamics.Velocity.Size()*.15;
+    if (!Carry && Passage(Axis,Range,Mode)) return true;
     const auto* Goal=SurfaceTarget(*this);
+    if (!Carry && Range>=MinSquare && Range<=280. && (!Goal || (Goal->Velocity.IsNearlyZero() &&
+        Goal->AngularVelocity.IsNearlyZero() && Goal->Center.Equals(Dynamics.Center+Axis*Range,.1))))
+        return SquareRun(Axis,Range,Mode);
     // Для обычного навигатора Range уже учитывает дистанцию остановки.
     // Перед проходной целью со скоростью оставлять место для выхода.
     const bool Stop=Carry && (Goal ? Goal->Velocity.IsNearlyZero() && Goal->AngularVelocity.IsNearlyZero() &&
         Goal->Center.Equals(Dynamics.Center+Axis*Range,.1) :
         Target.IsValid() && !Flag(Owner.Get(),"Pursuing") &&
         FVector::Dist2D(Intent.GetLocation(),Dynamics.Center+Axis*Range)<.1);
+    const bool Pass=Carry && Goal && Goal->AngularVelocity.IsNearlyZero() &&
+        Goal->Velocity.GetSafeNormal().Equals(Axis,1.e-6) && Goal->Center.Equals(Dynamics.Center+Axis*Range,.1);
     bool Surveyed=false,CheckHands=false;
-    for (double Scale:{1.,.975,.95,.925,.9,.875,.85,.825,.8,.775,.75,.725,.7,2./3.})
+    double StepRunway=0.;
+    // Сначала пробуем перенести последнюю диагональ сразу к проходной
+    // цели. Если разгон не помещается, нужен обычный выход с торможением.
+    constexpr double Scales[]={1.20,1.16,1.12,1.08,1.04,1.,.975,.95,.925,.9,.875,.85,.825,.8,.775,.75,.725,.7,2./3.};
+    for (int Direct=Pass ? 2 : Stop ? 1 : 0;Direct>=0;--Direct)
+    for (double Scale:Scales)
     {
         if (Carry && Scale<ReachScale-.25) continue;
         const Reach::FLayout Layout{Scale};
@@ -878,12 +1215,35 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
         // поэтому при уменьшении шага он длиннее номинального. Перед
         // остановкой искать квадрат точно у цели, а не в полушаге от неё.
         const Reach::FLayout Previous{ReachScale};
-        const double Adjust=Carry ? Previous.Exchange()+Previous.HalfPair()-Layout.Exchange()-Layout.HalfPair() : 0.;
+        const double Adjust=Carry ? Layout.Approach(Previous)-Layout.Exchange() : 0.;
         const double Tail=Range-Layout.Span(Carry>0.)-Entry-Adjust;
         // Перед самой целью прежнее сужение на ступени уже не обязательно.
         // Вход к стоящей диагонали всё равно проверяет Build.
-        if (Carry && Scale>ReachScale && !(Stop && FMath::Abs(Tail)<=20.)) continue;
-        if (Tail<(Stop ? -20. : 60.) || (Stop && Tail>20. && Tail<60.)) continue;
+        if (Carry && Scale>ReachScale && !((Stop || Direct==2) && FMath::Abs(Tail)<=20.)) continue;
+        if (Direct==2 ? FMath::Abs(Tail)>20. :
+            Tail<(Stop ? -20. : 60.) || (Stop && Tail>20. && Tail<60.)) continue;
+        if (Direct==1)
+        {
+            // Укоротить предпоследнюю передачу заранее, если иначе
+            // с уже поставленной диагонали не войти в заключительный
+            // квадрат. Не исключать обычный выход при отказе пробы.
+            const double Left=Range-Layout.Pitch()-Adjust;
+            if (Left>Reach::FLayout{Scales[0]}.Span(true)+20.) continue;
+            bool Fits=Stop && FMath::Abs(Tail)<=20.;
+            for (double Other:Scales)
+            {
+                const Reach::FLayout Next{Other};
+                const double EntryDistance=Next.Approach(Layout);
+                if (Other>=Scale-.25 && Next.CanEnter(EntryDistance) &&
+                    FMath::Abs(Left-Next.Span(true)-EntryDistance+Next.Exchange())<=20.)
+                {
+                    Fits=true;
+                    break;
+                }
+            }
+            if (!Fits) continue;
+        }
+        const double Through=Direct==2 ? Goal->Velocity.Size() : 0.;
         if (!Surveyed)
         {
             // Длинное окно оставляет широкий квадрат. Нельзя докатиться
@@ -894,32 +1254,54 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
             const double Look=Range-Tail+20.+2.*CruiseLengths[4]+125.;
             bool Low=false;
             auto SurveyPlan=Continuation(Route[0]);
-            SurveyPlan->Headroom(Axis*FMath::Min(Range,Look),&Low);
+            SurveyPlan->Headroom(Axis*FMath::Min(Range,Look),&Low,&StepRunway);
             if (Low)
             {
                 UE_LOG(LogTemp,Verbose,TEXT("Reach reserve before low passage at %s"),*Dynamics.Center.ToString());
+                FHitResult Hit;
+                if (!Carry && Host->GetWorld()->SweepSingleByChannel(Hit,Dynamics.Center,
+                    Dynamics.Center+Axis*FMath::Min(Range,Look),FQuat::Identity,ECC_Visibility,
+                    FCollisionShape::MakeSphere(Radius+3.),ContactQuery) && Hit.Distance>=164.)
+                    return SquareRun(Axis,Hit.Distance-100.,Mode,true) || SquareRun(Axis,Hit.Distance-100.,Mode);
                 return false;
             }
             Surveyed=true;
         }
-        if (CheckHands)
+        auto Attempt=[&](double StepEnd)
         {
-            auto Test=Continuation(Route[0]);
-            for (auto& Chain:Test->Route[0].Points) Chain.Reset();
-            Reach::FWindow Probe(*Test,Axis,Layout);
-            Probe.ProbeHands=true;
-            if (!Probe.Build(Carry>0.,Entry,Range,Stop))
+            if (CheckHands)
             {
-                UE_LOG(LogTemp,Verbose,TEXT("Reach geometry %.2f at %.2f count 0"),Scale,Probe.Travel);
-                continue;
+                auto Test=Continuation(Route[0]);
+                for (auto& Chain:Test->Route[0].Points) Chain.Reset();
+                Reach::FWindow Probe(*Test,Axis,Layout);
+                Probe.ProbeHands=true;
+                if (!Probe.Build(Carry>0.,Entry,Range,Stop || Direct==2,Through,StepEnd))
+                {
+                    UE_LOG(LogTemp,Verbose,TEXT("Reach geometry %.2f at %.2f count 0"),Scale,Probe.Travel);
+                    return false;
+                }
             }
-        }
-        auto Trial=Continuation(Route[0]);
-        Trial->RequestedPace=Mode;
-        Trial->Pace=Mode ? Mode : 3;
-        Reach::FWindow Window(*Trial,Axis,Layout);
-        if (Window.Build(Carry>0.,Entry,Range,Stop))
-        {
+            auto Trial=Continuation(Route[0]);
+            Trial->RequestedPace=Mode;
+            Trial->Pace=Mode ? Mode : 3;
+            Reach::FWindow Window(*Trial,Axis,Layout);
+            if (!Window.Build(Carry>0.,Entry,Range,Stop || Direct==2,Through,StepEnd))
+            {
+                CheckHands|=Window.Sweeps.Slot>=0;
+                UE_LOG(LogTemp,Verbose,TEXT("Reach geometry %.2f at %.2f count %d"),Scale,Window.Travel,Trial->Route.Num());
+                return false;
+            }
+            UE_LOG(LogTemp,Verbose,TEXT("Reach plan %.3f from %s range %.2f tail %.2f through %.2f"),
+                Scale,*Dynamics.Center.ToString(),Range,Range-Window.Travel,Through);
+            if (StepEnd)
+            {
+                // Вход на уступ — в конечном квадрате. Не подменять
+                // его очередным длинным шагом на промежуточной диагонали.
+                Trial->ReachJoin=Trial->ReachExit=INDEX_NONE;
+                Trial->StepApproach=true;
+                UE_LOG(LogTemp,Verbose,TEXT("Reach before step at %s length %.2f extra %.2f"),
+                    *Dynamics.Center.ToString(),StepEnd,StepEnd-(Range-Tail));
+            }
             if (Window.Uneven) UE_LOG(LogTemp,Verbose,TEXT("Reach relief %.2f at %s length %.2f"),
                 Scale,*Dynamics.Center.ToString(),Window.Travel);
             Trial->Serial=Serial;
@@ -927,16 +1309,24 @@ bool FPlan::LongStride(FVector Axis,double Range,int Mode,double Carry)
             Trial->Credit=Credit;
             *this=MoveTemp(*Trial);
             return true;
-        }
-        CheckHands|=Window.Sweeps.Slot>=0;
-        UE_LOG(LogTemp,Verbose,TEXT("Reach geometry %.2f at %.2f count %d"),Scale,Window.Travel,Trial->Route.Num());
+        };
+        // Если до зоны входа на уступ не хватает не больше одной
+        // передачи веса, удлинить её на четырёх захватах. Оставить
+        // десятую часть допуска до границы повторного запроса подхода.
+        // При отказе сил, дуг или посадок остаётся обычный короткий подход.
+        constexpr double Spare=.9*StepSlack;
+        const double Extra=StepRunway-(Range-Tail);
+        if (Carry && !Direct && !Stop && Extra>StepSlack && Extra-Spare<=Layout.Exchange() &&
+            Attempt(StepRunway-Spare))
+            return true;
+        if (Attempt(0.)) return true;
     }
     return false;
 }
 
 void FPlan::ForecastReach()
 {
-    if (Cursor>=ReachJoin || !Traffic->Moving.IsEmpty() || !Target->GetActorTransform().Equals(Intent,.001) ||
+    if (FinalSpeed || Cursor>=ReachJoin || !Traffic->Moving.IsEmpty() || !Target->GetActorTransform().Equals(Intent,.001) ||
         RequestedPace!=IndexOf(Owner.Get(),"Pace") || Tempo!=GaitDrive::MovementRate(Host.Get(),Owner.Get()))
     {
         Ahead.Reset();

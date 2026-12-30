@@ -1,3 +1,79 @@
+// Касательные кубического сплайна на неравномерной сетке с заданными
+// начальной скоростью и остановкой в месте следующего захвата. Время
+// каждого звена берём из текущей пробы, включая растянутые интервалы.
+using FWristSpeeds=TArray<FVector,TInlineAllocator<128>>;
+template<typename FPoint,typename FInterval>
+static bool WristSpline(int End,FVector Initial,FPoint Point,FInterval Interval,FWristSpeeds& V,bool HalfSteps=false)
+{
+    if (End<2) return false;
+    TArray<double,TInlineAllocator<128>> Upper;
+    Upper.SetNumUninitialized(End);
+    Upper[0]=0.;
+    V.SetNumUninitialized(End+1,EAllowShrinking::No);
+    V[0]=Initial;
+    V[End]=FVector::ZeroVector;
+    for (int J=1;J<End;++J)
+    {
+        const double T=Interval(J),U=Interval(J+1);
+        if (!(T>0.) || !(U>0.)) return false;
+        // Для двух постоянных ускорений HandHalf непрерывность на
+        // стыке даёт 3 и 4 вместо 2 и 3 у кубической интерполяции.
+        const double Diagonal=HalfSteps ? 3. : 2.;
+        const double Pivot=Diagonal*(T+U)-U*Upper[J-1];
+        Upper[J]=T/Pivot;
+        const auto B=Point(J);
+        V[J]=((Diagonal+1.)*((B-Point(J-1))*(U/T)+(Point(J+1)-B)*(T/U))-U*V[J-1])/Pivot;
+    }
+    for (int J=End-1;J>0;--J) V[J]-=Upper[J]*V[J+1];
+    return true;
+}
+
+static void JoinSwings(FPlan& P,int Last,bool OnlyAfterLift=false)
+{
+    FWristSpeeds V;
+    for (int J=P.Cursor+1;J<Last;++J)
+    {
+        const int K=P.Route[J].Swing;
+        if (K<0 || K>=4 || P.Route[J-1].Swing>=0 || !P.Route[J-1].Loaded(K)) continue;
+        int First=J-1;
+        while (J<Last && P.Route[J].Swing==K && P.Route[J].Partner<0) ++J;
+        if (P.Route[J].Swing>=0 || !P.Route[J].Loaded(K)) continue;
+        // Если отрыв выделен в отдельный интервал, движение начинается
+        // с нулевой скорости ПОСЛЕ него. Длинный интервал смены момента
+        // не должен искажать касательные в первых точках короткой дуги.
+        const bool Lift=First+2<J && P.HandAt(P.Route[First],K).Equals(P.HandAt(P.Route[First+1],K),1.e-8);
+        if (OnlyAfterLift && !Lift) continue;
+        if (Lift)
+        {
+            auto& Free=P.RatesOfBody[++First];
+            Free.Swing=K;
+            Free.Wrist=FVector::ZeroVector;
+        }
+        auto Point=[&](int I){ return P.HandAt(P.Route[First+I],K); };
+        auto Dt=[&](int I){ return P.Route[First+I].Seconds; };
+        if (!WristSpline(J-First,FVector::ZeroVector,Point,Dt,V,P.Vault)) continue;
+        for (int I=1;I<J-First;++I)
+        {
+            auto& Exit=P.RatesOfBody[First+I];
+            Exit.Swing=K;
+            // Не протягивать касательную за излом между вертикальным
+            // выходом когтей, горизонтальным ходом и погружением.
+            const auto Before=(Point(I)-Point(I-1))/Dt(I);
+            const auto After=(Point(I+1)-Point(I))/Dt(I+1);
+            for (int D=0;D<3;++D)
+            {
+                // У дуги с отдельным отрывом начало хода по каждой оси
+                // может приходиться на свой узел. Для кубического разгона
+                // касательная там равна утроенной скорости хорды.
+                const bool Edge=Lift && (!P.Vault || I==1 || First+I==J-1);
+                const double Bound=(Edge ? 3. : 1.5)*FMath::Min(FMath::Abs(Before[D]),FMath::Abs(After[D]));
+                Exit.Wrist[D]=Before[D]*After[D]>0. && Before[D]*V[I][D]>0. ?
+                    FMath::Clamp(V[I][D],-Bound,Bound) : 0.;
+            }
+        }
+    }
+}
+
 // Общая для прогноза и исполнения обратная динамика. Для каждой кисти
 // подбираем два усилия, приводящие к точке B с заданной выходной скоростью.
 // Усилия реально интегрируются, включая реакцию на движение корпуса.
@@ -9,6 +85,11 @@ GaitDynamics::FHands FPlan::HandExit(const FSample& A,const FSample& B,const FSa
     for (int K=0;K<8;++K)
     {
         if (K<B.Count() && B.Loaded(K)) continue;
+        if (K==Exit.Swing && K==B.Swing && B.Partner<0)
+        {
+            Result.Velocity[K]=Exit.Wrist;
+            continue;
+        }
         const int I=FSample::Slot(K);
         const auto Point=HandAt(B,K);
         if (B.Points[I].Last().IsZero())

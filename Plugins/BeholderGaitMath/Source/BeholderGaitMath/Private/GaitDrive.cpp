@@ -288,7 +288,7 @@ void Tick(UWorld* World,float Dt)
         D->Seconds=D->Distance=0.;
     }
     if (!Player || !Player->IsLocalController()) return;
-    if (World->GetNetMode()==NM_Standalone && !GaitStands::OtherBody(Host))
+    if (World->GetNetMode()==NM_Standalone && !GaitStands::OtherBody(Host) && !Host->ActorHasTag("BeholderJumpStand"))
     {
         if (Player->WasInputKeyJustPressed(EKeys::K))
             D->SelectField(!D->PendingOff && !GaitSurface::IsTelekinesisSuppressed(Host));
@@ -345,7 +345,7 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     }
     // Keep the shortcuts legible over the light-coloured test decks.
     const FString Controls=TEXT("Ctrl+0  Авто     Ctrl+1–4  Темп     Ctrl+5  Максимум ×5     C  Камера     Backspace  Арена");
-    const FString Stands=TEXT("1  Скорость   2  Ступени   3  Стена   4  Разрыв   5  Плитка   6  Качение   7  Трасса   8  Угол   9  Плита   0  Уступ   L  Лианы   J  Прыжки");
+    const FString Stands=TEXT("1  Скорость   2  Ступени   3  Стена   4  Разрыв   5  Плитка   6  Качение   7  Трасса   8  Угол   9  Плита   0  Уступ   L  Лианы   J  Прыжки   P  Разрыв 3 м");
     auto* Small=GEngine->GetSmallFont();
     const double Width=Canvas->K2_TextSize(Small,Stands).X;
     const double Scale=FMath::Clamp((Canvas->SizeX-48.)/FMath::Max(1.,Width),.5,1.);
@@ -372,8 +372,10 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
         D->PendingOff ? TEXT("Телекинез: ВКЛ до опоры") : TEXT("Телекинез: ВКЛ");
     if (Showcase)
     {
-        const FString Keys=TEXT("J  Сначала      O  Скорость      C  Камера      Backspace  Арена");
-        const FString Field=FString(TEXT("K  "))+FieldLabel;
+        const bool Jump=D->Body->ActorHasTag("BeholderJumpStand");
+        const FString Keys=Jump ? TEXT("P  Разрыв 3 м     Shift+P  Серия     O  Скорость     C  Камера     Backspace  Арена") :
+            TEXT("J  Сначала      O  Скорость      C  Камера      Backspace  Арена");
+        const FString Field=Jump ? FString(FieldLabel) : FString(TEXT("K  "))+FieldLabel;
         const double KeysWidth=Canvas->K2_TextSize(Small,Keys).X+30.;
         const double Total=KeysWidth+Canvas->K2_TextSize(Small,Field).X;
         const double Fit=FMath::Clamp((Canvas->SizeX-48.)/Total,0.,1.);

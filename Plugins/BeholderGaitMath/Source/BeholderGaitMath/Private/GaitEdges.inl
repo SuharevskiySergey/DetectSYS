@@ -279,7 +279,7 @@ struct FPlanner : FStroke
         return Round(S,K,Start,Blend,Control,Count);
     }
 
-    bool Round(FSample& S,int K,const FSample& Start,double Blend,const FVector* Control,int Count) const
+    bool Round(FSample& S,int K,const FSample& Start,double Blend,const FVector* Control,int Count,double Reserve=0.) const
     {
         const int I=FSample::Slot(K);
         const auto Frame=P.Roots[I]*S.Body;
@@ -307,8 +307,11 @@ struct FPlanner : FStroke
         int Index=1;
         for (int J=1;J<40;++J)
         {
-            while (Index<Used && Arc[Index]<Step*J) ++Index;
-            const double W=(Step*J-Arc[Index-1])/FMath::Max(1.e-10,Arc[Index]-Arc[Index-1]);
+            // На полном вылете выравнивание крайних звеньев по касательной
+            // удлиняет соседние. Оставить им запас за счёт середины дуги.
+            const double Target=Step*(J+Reserve*(J-20)/18.);
+            while (Index<Used && Arc[Index]<Target) ++Index;
+            const double W=(Target-Arc[Index-1])/FMath::Max(1.e-10,Arc[Index]-Arc[Index-1]);
             FVector At=FMath::Lerp(Curve[Index-1],Curve[Index],W);
             if (J==1) At=Root+Out*Step;
             if (J==39) At=Tip+Back*Step;

@@ -68,8 +68,9 @@ void FPlan::MovingTransfers()
     if (Entry+Exit>.45*Distance) return;
     const int Count=Last/4;
     const double SwingSeconds=Pace==1 ? .9 : Pace==2 ? .65 : Pace==4 ? .36 : .45;
+    const bool Compact=!Turning && !Mixed && OnFeet() && (LowPass() || Narrow || !Waypoints.IsEmpty());
     TArray<FSample> Path;
-    Path.Reserve(Last+6);
+    Path.Reserve(Last+6+4*int(Compact));
     Path.Add(Start);
     if (Entry>0.)
     {
@@ -98,7 +99,7 @@ void FPlan::MovingTransfers()
         // При выходе с длинного шага все четыре лапы могут уже делить
         // вес поровну. Последнее касание тогда не указывает, на какой
         // диагонали стоит корпус. Зарезервировать ход по реальным силам.
-        if (Mixed && J==1 && OnFeet())
+        if ((Mixed || Compact) && J==1 && OnFeet())
         {
             FForces Next;
             if (Resolve(Shift,nullptr,{FVector::UpVector*Weight},Next,1<<K))
@@ -107,10 +108,43 @@ void FPlan::MovingTransfers()
         }
         Shift.Seconds=FMath::Max(.25,1.05*Load/Rate);
         Total+=Shift.Seconds;
+        double TravelTime=SwingSeconds;
+        if (Compact)
+        {
+            // Сначала передать момент свободной кисти на оставшиеся
+            // опоры. На этом интервале кисть уже разгружена, но всё ещё
+            // в исходной точке. Корпус продолжает идти вдоль ребра пути.
+            auto& Free=Path.Add_GetRef(Route[J-1]);
+            Free.Swing=K;
+            Free.Feet[K].Tripod=false;
+            Free.OpenBeforeLoad=Free.MidSwing=Free.InCurl=false;
+            Free.Unload=INDEX_NONE;
+            Free.Transfer=0.;
+            const double Arm=(HandAt(Free,K)-(Roots[2*K]*Free.Body).GetLocation()).Size2D();
+            Free.Seconds=FMath::Max(.12,.025*HeadWeight*Arm/(GaitDynamics::Radius*Rate));
+            // В тесном повороте расстояние по горизонтали не определяет
+            // смену реакций: важна и сторона, с которой уходит кисть.
+            FForces Ready,Released;
+            const FWrench WeightOnly{FVector::UpVector*Weight};
+            if (Coupled(Shift,Shift,WeightOnly,{},Ready,1<<K,nullptr) &&
+                Coupled(Shift,Free,WeightOnly,{},Released,0,&Ready))
+            {
+                double Change=0.;
+                for (int I=0;I<4;++I)
+                    Change=FMath::Max(Change,(Ready.Feet[I]-Released.Feet[I]).Size());
+                Free.Seconds=FMath::Max(.10,2.15*Change/Rate);
+            }
+            Total+=Free.Seconds;
+            // Части одной дуги параметризованы по равным долям времени.
+            // Прижим к углу меняет длину хода каждой кисти независимо.
+            const double Reach=FVector::Dist(HandAt(Free,K),HandAt(Route[J+Count-1],K));
+            TravelTime=FMath::Max(TravelTime,FMath::Pow(.95*HeadMass*(Reach+10.)/Rate,1./3.));
+            for (int L=J;L<J+Count;++L) TravelTime=FMath::Max(TravelTime,StrideTimes[L]*Count);
+        }
         for (int L=J;L<J+Count;++L)
         {
             auto& Pose=Path.Add_GetRef(Route[L]);
-            Pose.Seconds=FMath::Max(StrideTimes[L],SwingSeconds/Count);
+            Pose.Seconds=FMath::Max(StrideTimes[L],TravelTime/Count);
             Total+=Pose.Seconds;
         }
     }
@@ -181,7 +215,7 @@ void FPlan::MovingTransfers()
             End=Brake.Body;
         }
     }
-    if (Mixed)
+    if (Mixed || LowPass() || Narrow || !Waypoints.IsEmpty())
     {
         auto Trial=Continuation(Start);
         Trial->Route=Path;
@@ -199,6 +233,9 @@ void FPlan::MovingTransfers()
             UE_LOG(LogTemp,Verbose,TEXT("Transfer timing rejected %.2f at %s entry %s"),Speed,*Origin.ToString(),*Trial->Dynamics.Velocity.ToString());
             return;
         }
+        if (LowPass() || Narrow || !Waypoints.IsEmpty())
+            UE_LOG(LogTemp,Verbose,TEXT("Compact transfer at %s distance %.2f speed %.2f"),
+                *Origin.ToString(),Distance,Trial->RatesOfBody[1].Linear.Size());
     }
     StrideSpeed=Speed;
     Route=MoveTemp(Path);
@@ -260,6 +297,10 @@ bool FPlan::TimeStride(double Limit)
                     RatesOfBody[J].Angular=((In+Out)*.5).GetClampedToMaxSize(1.5*FMath::Min(In.Size(),Out.Size()));
             }
         }
+        // У компактной дуги отдельный интервал отрыва. Сама геометрия
+        // различает эти пути и в пробном плане, где ещё нет Waypoints.
+        if (!Turning && !Cursor && !BetweenSamples)
+            JoinSwings(*this,EndIndex,true);
         State=Dynamics;
         for (J=Cursor+1;J<=EndIndex;++J) if (!Integrate(J,State,F)) break;
         if (J<=EndIndex) continue;
@@ -472,8 +513,11 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     using namespace GaitDynamics;
     const auto& A=Route[J-1];
     const auto& B=Route[J];
+    // В прыжке можно публиковать часть уже проверенных полушагов,
+    // но нельзя заново решать их с опорой на будущую посадку.
+    const bool Bound=Span && !BoundWindows.IsEmpty();
     if (Seconds<.0002 || B.Seconds-Seconds<.0002 || A.Count()!=B.Count() ||
-        A.Falling || B.Falling || A.Arrest || B.Arrest ||
+        (!Bound && (A.Falling || B.Falling)) || A.Arrest || B.Arrest ||
         // Изменение маски на посадке/втягивании относится только к
         // конечному узлу. До него обе переносимые кисти ещё свободны.
         ((A.Missing^B.Missing)&~((A.Swing>=0 ? 1<<A.Swing : 0)|(A.Partner>=0 ? 1<<A.Partner : 0))) ||
@@ -530,6 +574,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     }
     Pose=A;
     Pose.Seconds=Seconds;
+    if (Bound) Pose.Falling=Pose.Ballistic=B.Ballistic;
     Pose.MidSwing=Pose.OpenBeforeLoad=false;
     Pose.Drop=FMath::Lerp(A.Drop,B.Drop,U);
     Pose.Transfer=FMath::Lerp(A.Transfer,B.Transfer,U);
@@ -559,7 +604,9 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         const auto& Q=B.Points[I];
         auto& Points=Pose.Points[I];
         if (P.Num()!=41 || Q.Num()!=41) return false;
-        if (K==Pose.Swing || K==Pose.Partner)
+        const bool InTransit=K==Pose.Swing || K==Pose.Partner ||
+            (Bound && (!A.Loaded(K) || !B.Loaded(K)) && !(A.FreeSeat(I) && B.FreeSeat(I)));
+        if (InTransit)
         {
             Foot.Tripod=false;
             Foot.Rotation=FQuat::Slerp(From.Rotation,To.Rotation,U);
@@ -613,7 +660,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         // доля времени. Если растянуть секции по времени, поправка к концу
         // цепи развернёт средние звенья назад. Масштабировать исходную
         // кривую по фактическому вылету, в том числе при повторном разрезе.
-        const bool Launch=Moving.Coupled && (K==Pose.Swing || K==Pose.Partner) &&
+        const bool Launch=Moving.Coupled && InTransit &&
             !Q[40].IsZero() && (Span ? (Span->FromSeat&(1<<K))!=0 : A.FreeSeat(I));
         const double Scale=Launch ? Points[40].Size()/Q[40].Size() : 0.;
         auto At=[&](int L){ return Launch ? Q[L]*Scale : FMath::Lerp(P[L],Q[L],U); };
@@ -621,7 +668,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
             FMath::Lerp((P[40]-P[39]).Size(),(Q[40]-Q[39]).Size(),U);
         // При старте из гнезда на коротком кадре ненулевая секция может
         // быть короче порога GetSafeNormal. В Apply ось считается по длине.
-        if (!(Length>0.) || (Length<.0001 && !(Span && EdgePass && (K==Pose.Swing || K==Pose.Partner))))
+        if (!(Length>0.) || (Length<.0001 && !(Span && (EdgePass || Bound) && InTransit)))
         {
             if (Span && EdgePass) UE_LOG(LogTemp,Verbose,TEXT("Span link %d slot %d length %.10g"),J,I,Length);
             return false;

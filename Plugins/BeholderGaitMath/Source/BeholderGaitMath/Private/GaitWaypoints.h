@@ -22,7 +22,7 @@ struct FWaypoint
 
 template<class CanStand,class CanCross>
 void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
-    CanStand Stand,CanCross Cross,double MaxCut=134.);
+    CanStand Stand,CanCross Cross,double MaxCut=134.,double Stride=0.);
 
 // Поиск на горизонтали между окнами движения. Узел — место для корпуса
 // и всех четырёх треног. В очереди остаются только координаты и цены:
@@ -55,7 +55,7 @@ struct FGroundSearch
     TWeakObjectPtr<AActor> Owner,Target;
     uint32 Revision;
     int Serial,Visited=0,Slices=0,Retry=0,Check=INDEX_NONE;
-    double Width=80.,PeakMs=0.,Cut=0.;
+    double Width=80.,PeakMs=0.,Cut=0.,Stride=0.;
     bool More=true;
 
     void Restart()
@@ -82,7 +82,7 @@ struct FGroundSearch
         if (Cut>0.)
         {
             auto Defer=[](FVector,FVector){return true;};
-            RoundGroundPath(Start,Width,Route,Defer,Defer,Cut);
+            RoundGroundPath(Start,Width,Route,Defer,Defer,Cut,Stride);
         }
         Check=Route.Num()-1;
     }
@@ -107,7 +107,10 @@ struct FGroundSearch
                 {
                     if (Cut>0.)
                     {
-                        Sketch(Cut>=48. ? Cut*.5 : 0.);
+                        // Перед уменьшением радиуса проверить тот же поворот
+                        // с более короткими хордами в тесном проходе.
+                        if (Stride>48.) { Stride=0.; Sketch(Cut); }
+                        else Sketch(Cut>=48. ? Cut*.5 : 0.);
                         return false;
                     }
                     if (++Retry>2) { More=false; return false; }
@@ -181,7 +184,7 @@ struct FGroundSearch
 // Admit only arcs whose sampled footprints AND swept chords fit.
 template<class CanStand,class CanCross>
 void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
-    CanStand Stand,CanCross Cross,double MaxCut)
+    CanStand Stand,CanCross Cross,double MaxCut,double Stride)
 {
     const FVector Up=FVector::UpVector;
     TArray<FVector> Corners={Origin};
@@ -227,11 +230,11 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
         Here=W.Point;
         return true;
     };
-    auto Run=[&](FVector To,FVector Tangent,double Curvature)
+    auto Run=[&](FVector To,FVector Tangent,double Curvature,double Step)
     {
         const FVector From=Here;
         const double Length=(To-From).Size();
-        const int Count=FMath::CeilToInt(Length/48.);
+        const int Count=FMath::CeilToInt(Length/FMath::Max(48.,Step));
         for (int J=1;J<=Count;++J)
             if (!Append({FMath::Lerp(From,To,double(J)/Count),Up,Width,Tangent,J==Count ? Curvature : 0.}))
                 return false;
@@ -247,14 +250,16 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
             B.Size()*(I+2==Corners.Num() ? .72 : .46));
         bool Rounded=false;
         if (!Axis.IsZero() && Angle>.01 && Angle<2.95)
-        for (double Cut=Trim;Cut>=17.;Cut*=.73)
+        for (double Cut=Trim;!Rounded && Cut>=17.;Cut*=.73)
+        for (double Step=Stride;;Step=0.)
         {
             const double Radius=Cut/FMath::Tan(Angle*.5);
             const FVector Start=P-In*Cut,Radial=(In^Axis)*Radius;
-            const int Count=FMath::Max(FMath::CeilToInt(Angle/.55),FMath::CeilToInt(Angle*Radius/42.));
+            const int Count=FMath::Max(FMath::CeilToInt(Angle/(Step>48. ? .8 : .55)),
+                FMath::CeilToInt(Angle*Radius/FMath::Max(42.,Step)));
             const int Saved=Curve.Num();
             const FVector Original=Here;
-            bool Fits=Run(Start,In,1./Radius);
+            bool Fits=Run(Start,In,1./Radius,Step);
             for (int J=1;Fits && J<=Count;++J)
             {
                 const FQuat Q(Axis,Angle*J/Count);
@@ -264,10 +269,11 @@ void RoundGroundPath(FVector Origin,double Width,TArray<FWaypoint>& Path,
             if (Fits) { Rounded=true; break; }
             Curve.SetNum(Saved,EAllowShrinking::No);
             Here=Original;
+            if (Step<=48.) break;
         }
-        if (!Rounded && !Run(P,Out,BIG_NUMBER)) return;
+        if (!Rounded && !Run(P,Out,BIG_NUMBER,Stride)) return;
     }
-    if (!Run(Corners.Last(),(Corners.Last()-Here).GetSafeNormal(),0.)) return;
+    if (!Run(Corners.Last(),(Corners.Last()-Here).GetSafeNormal(),0.,Stride)) return;
     Path.Reset();
     for (int I=Curve.Num()-1;I>=0;--I) Path.Add(Curve[I]);
 }

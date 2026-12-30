@@ -187,12 +187,13 @@ struct FHands
     FVector Velocity[8],Inertial[8]; // см/с, m*a в Н (без веса)
     FVector Seat[8]; // реакция механической посадки на корпус, не активная тяга
     FVector Passive[8]; // средняя сила троса за подшаг
+    FVector Suspension[8]{}; // пружина и амортизатор; отдельно от троса и привода
     FVector Contact[8]; // удар свободной кисти о поверхность
     double Tension[8]{}; // Н·с
     bool Coupled=false;
     FHands()
     {
-        for (int K=0;K<8;++K) Velocity[K]=Inertial[K]=Seat[K]=Passive[K]=Contact[K]=FVector::ZeroVector;
+        for (int K=0;K<8;++K) Velocity[K]=Inertial[K]=Seat[K]=Passive[K]=Suspension[K]=Contact[K]=FVector::ZeroVector;
     }
 };
 
@@ -212,7 +213,7 @@ struct FForces
     // Feet — полная внешняя реакция, включая вес самой опорной кисти.
     FVector Drive(int K) const
     {
-        return Feet[K]+Hands.Contact[K]-FVector::UpVector*HeadWeight-Hands.Inertial[K]-Hands.Seat[K]-Hands.Passive[K];
+        return Feet[K]+Hands.Contact[K]-FVector::UpVector*HeadWeight-Hands.Inertial[K]-Hands.Seat[K]-Hands.Passive[K]-Hands.Suspension[K];
     }
     void LoseGrip(int K,FVector Arm,FVector HandArm)
     {
@@ -221,7 +222,10 @@ struct FForces
             // Исчезновение опоры меняет ускорение кисти, а не тягу
             // привода. Компенсирующий момент появляется сразу.
             Total.Torque+=(HandArm-Arm)^Drive(K);
-            Hands.Inertial[K]-=Feet[K];
+            Total.Torque-=Arm^Hands.Suspension[K];
+            Total.Force-=Hands.Suspension[K]*(Mass/BodyMass);
+            Hands.Inertial[K]+=Hands.Suspension[K]-Feet[K];
+            Hands.Suspension[K]=FVector::ZeroVector;
         }
         else Total.Add(Arm,-Feet[K]);
         Feet[K]=FVector::ZeroVector;
@@ -416,6 +420,10 @@ inline bool Allocate(const FSupport (&Legs)[8],const FWrench& Request,double Bud
 struct FSpeed
 {
     FVector Linear=FVector::ZeroVector,Angular=FVector::ZeroVector;
+    // Касательная свободной кисти хранится вместе с той же сеткой
+    // скоростей корпуса, в том числе при передаче из фонового расчёта.
+    FVector Wrist=FVector::ZeroVector;
+    int Swing=INDEX_NONE;
 };
 
 // Два равных интервала постоянного ускорения. Промежуточная скорость —

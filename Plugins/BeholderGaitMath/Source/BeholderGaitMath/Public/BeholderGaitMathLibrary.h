@@ -24,6 +24,8 @@ struct FBeholderMotionGoal
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Jump=false;
     /** Отпустить потолок, разогнаться вниз, затормозить и встать на пол. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Drop=false;
+    /** Для Jump: 1…8 прыжков с переносом всей стойки вперёд. 0 — обычный прыжок или перехват. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") int32 Bounds=0;
 };
 
 USTRUCT(BlueprintType)
@@ -49,6 +51,11 @@ struct FBeholderMotionState
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SeatForces;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> TetherForces;
     UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<double> TensionImpulses;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") TArray<FVector> SuspensionForces;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double CompressionCm=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double StoredJoules=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double ReturnedJoules=0.;
+    UPROPERTY(BlueprintReadOnly,Category="Gait") double DissipatedJoules=0.;
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector SystemCenter=FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly,Category="Gait") FVector SystemVelocity=FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly,Category="Gait") bool CoupledHands=false;
