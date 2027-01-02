@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бехолдер · Поворот вокруг блока</title>
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{color-scheme:dark;--mint:#65ebcc;--gold:#ffcd74;--muted:#a4b9cc;--line:#293d50}
+  body{margin:0;background:#09131e;color:#edf6fc;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  main{max-width:1060px;margin:auto;padding:clamp(12px,2.6vw,30px)}
+  header,nav,.bar,.caption,.key,.buttons{display:flex;align-items:center;gap:12px}
+  header,.caption,nav{justify-content:space-between}
+  header,nav,.buttons{flex-wrap:wrap}
+  h1,h2,p{margin:0}
+  h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em;line-height:1.25}
+  h2{font-size:17px;letter-spacing:-.015em}
+  .overline,.measure{font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
+  .overline{color:var(--mint);margin-bottom:6px}
+  .key,footer,details{color:var(--muted);font-size:14px}
+  a{color:var(--mint);text-underline-offset:3px}
+  .key{gap:8px}
+  .key svg{color:var(--gold)}
+  #whole{display:grid;grid-template-columns:1.16fr 1fr;grid-template-rows:minmax(0,1fr);gap:14px;margin:18px 0 12px;height:clamp(418px,100svh - 275px,610px)}
+  #whole section{display:flex;flex-direction:column}
+  #around{flex:1;min-height:0;max-height:none}
+  #around text{font-size:13px;font-weight:500}
+  #around .nearest text{fill:var(--mint)}
+  #around .nearest path{stroke:var(--mint)}
+  #poses{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px}
+  #poses button{--ink:#9fc1d2;display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:center;height:100%;padding:5px 8px 5px 14px;background:#0e1e2c;border-color:var(--line);text-align:left;border-radius:12px}
+  #poses svg{width:100%;height:100%;min-height:0;min-width:0}
+  #poses b{display:block;font-size:21px;line-height:1.2;font-weight:600;color:#eff6fb;margin-bottom:7px}
+  #poses small{font-size:14px;color:var(--muted)}
+  #poses button:hover{border-color:#5b8196}
+  #poses button[aria-pressed=true]{--ink:var(--mint);border-color:var(--mint);background:#113639}
+  #poses button[aria-pressed=true] b,#poses button[aria-pressed=true] small{color:var(--mint)}
+  .settings{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 13px;font-size:14px}
+  .settings label{display:flex;gap:9px;align-items:center;cursor:pointer}
+  .settings input{width:17px;height:17px;margin:0;accent-color:var(--mint)}
+  #switch{font-size:14px;min-height:32px;padding:5px 12px}
+  #description strong{color:#dbe8f2;font-weight:550}
+  .figures{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:19px 0 14px}
+  section{--ink:var(--mint);border:1px solid var(--line);background:#0e1e2c;border-radius:15px;overflow:hidden}
+  section+section{--ink:#b3aeff}
+  .caption{padding:12px 18px;border-bottom:1px solid var(--line)}
+  .caption h2:before{display:inline-block;content:"";width:9px;height:9px;margin:0 9px 2px 0;background:var(--ink);border-radius:50%}
+  .caption output{font:600 24px/1.3 system-ui;color:var(--ink)}
+  .scene{width:100%;display:block;max-height:56vh;background:#0b1926}
+  .scene text{fill:var(--muted);font-size:14px}
+  .scene .measure{font-size:11px;fill:#9db4c6}
+  .scene .value{font-size:28px;fill:white;font-weight:600;letter-spacing:-.04em}
+  .scene .track{stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-dasharray:3 6}
+  .scene .done{stroke-dasharray:none;stroke-width:2.6}
+  .scene .guide{stroke:var(--gold);stroke-dasharray:3 4;stroke-width:1.8}
+  .scene .ghost{color:var(--ink);opacity:.45}
+  .scene .pin{fill:var(--ink);stroke:#0b1926;stroke-width:2}
+  .socket{fill:#152d3f;stroke:#aec6d5;stroke-width:1.4}
+  .note{padding:12px 18px 15px;color:#ccdae6;font-size:14px;border-top:1px solid var(--line)}
+  .note b{color:var(--ink)}
+  button{font:inherit;color:inherit;cursor:pointer;background:#142738;border:1px solid #324960;border-radius:9px;min-height:40px;padding:7px 13px}
+  button:hover{background:#1b354a;border-color:#7392a6}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  .bar{gap:16px;padding:2px 0}
+  #play{min-width:117px;display:flex;gap:9px;align-items:center;justify-content:center;color:#061e1c;background:var(--mint);border-color:transparent;font-weight:650}
+  #play:hover{background:#a1f7e3}
+  #play svg{flex:0 0 16px}
+  input[type=range]{margin:0;flex:1;min-width:50px;height:34px;accent-color:var(--mint);cursor:pointer}
+  #percent{min-width:45px;text-align:right;font-weight:600}
+  nav{margin:10px 0 18px;font-size:14px;color:var(--muted)}
+  .buttons{gap:6px}
+  .buttons button{min-height:33px;padding:5px 12px;color:#e4eff7}
+  .buttons [aria-pressed=true]{background:#153d3e;color:var(--mint);border-color:#43736f}
+  footer{border-top:1px solid var(--line);padding-top:12px}
+  summary{cursor:pointer;color:#bfcede;width:fit-content;margin-top:7px}
+  details p{margin-top:8px}
+  @media(min-width:741px) and (max-height:810px){
+    main{padding:14px 22px}
+    h1{font-size:25px}
+    .overline{margin-bottom:1px}
+    .caption{padding:7px 15px}
+    #whole{margin:12px 0 8px;height:clamp(394px,100svh - 235px,575px)}
+    .figures{margin:12px 0 8px}
+    .note{padding:8px 15px}
+    .scene{max-height:clamp(310px,calc(100vh - 335px),470px)}
+    nav{margin:6px 0 10px}
+    footer{padding-top:8px}
+  }
+  @media(max-width:740px){
+    main{max-width:540px}
+    #whole{height:auto;grid-template-columns:1fr;grid-template-rows:auto auto;gap:8px;margin:12px 0 0}
+    #around{flex:none;height:clamp(268px,44svh,420px)}
+    #poses{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,100px);gap:5px}
+    #poses button{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);padding:5px 6px;border-radius:8px}
+    #poses span{display:flex;align-items:center;justify-content:space-between}
+    #poses b{font-size:15px;margin:0}
+    #poses small{font-size:12px}
+    #whole .caption{padding:6px 12px}
+    #whole h2{font-size:15px}
+    .figures{grid-template-columns:1fr;gap:10px;margin-top:12px}
+    .bar{position:sticky;bottom:0;background:#09131ef7;padding:9px 4px;gap:10px}
+    .buttons button{padding:5px 8px}
+    nav{margin-top:3px;gap:7px}
+    #play{min-width:104px;font-size:14px}
+    header{gap:7px}
+    .scene{max-height:50vh}
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <div class="overline">Бехолдер &nbsp; / &nbsp; вид сбоку</div>
+      <h1>Поворот вокруг блока</h1>
+    </div>
+    <div class="key">
+      <svg width="23" height="24" viewBox="0 0 23 24" aria-hidden="true">
+        <path d="M12 2v17m-7-6 7 8 7-8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </svg>
+      Низ корпуса
+      <svg width="37" height="18" aria-hidden="true">
+        <path d="M8 9h28" stroke="#aac2d4" stroke-width="2" stroke-dasharray="3 4"/>
+      </svg>
+      Путь центра
+    </div>
+  </header>
+  <div id="whole">
+    <section>
+      <div class="caption"><h2 id="phase"></h2><output id="angle"></output></div>
+      <svg id="around" class="scene" viewBox="-200 -141 400 394" role="img" aria-label="Поворот над верхним ребром, движение вдоль стенки и поворот под блок">
+        <rect x="-560" y="-141" width="1120" height="394" fill="url(#grid)"/>
+        <path d="M-560 0H0V88H-560" fill="#182c3c"/>
+        <path d="M-560 0H0V88H-560V77H-11V11H-560Z" fill="url(#hatch)"/>
+        <path d="M-560 0H0V88H-560" fill="none" stroke="#99b3c6" stroke-width="2"/>
+        <g text-anchor="end" stroke-linecap="round">
+          <g id="topEdge">
+            <text x="-55" y="-14">Верхнее ребро</text>
+            <path d="M-47 -18H-22L-5 -4" fill="none" stroke="#6d8ea2"/>
+          </g>
+          <g id="wall">
+            <text x="-55" y="48">Стенка</text>
+            <path d="M-47 44H-6" stroke="#6d8ea2"/>
+          </g>
+          <g id="bottomEdge">
+            <text x="-55" y="110">Нижнее ребро</text>
+            <path d="M-47 106H-22L-5 92" fill="none" stroke="#6d8ea2"/>
+          </g>
+        </g>
+        <circle r="3.6" fill="#dceaf6"/>
+        <circle cy="88" r="3.6" fill="#dceaf6"/>
+        <path class="track route"/>
+        <path class="track done"/>
+        <g class="knots"></g>
+        <g class="ghost">
+          <use class="first" href="#outline" y="-75"/>
+          <use class="last" href="#outline"/>
+        </g>
+        <line class="guide"/>
+        <circle id="target" r="4.5" fill="#ffcd74" stroke="#0b1926" stroke-width="1.4"/>
+        <use class="body" href="#sphere"/>
+      </svg>
+    </section>
+    <nav id="poses" aria-label="Восемь положений по рисунку"></nav>
+  </div>
+  <div class="figures" hidden>
+    <section>
+      <div class="caption"><h2>Дуга по рисунку</h2><output id="turn"></output></div>
+      <div id="arc"></div>
+      <p class="note"><b>Поворот на 90°.</b> На дуге стрелка смотрит точно на ребро. При спуске она направлена в стену.</p>
+    </section>
+    <section>
+      <div class="caption"><h2>Раньше на T · №10 · riseGripX</h2><output id="flip"></output></div>
+      <div id="block"></div>
+      <p class="note"><b>Переворот на 180°.</b> К стене обращена бывшая передняя сторона корпуса. Стрелка смотрит вверх.</p>
+    </section>
+  </div>
+  <div class="bar">
+    <button id="play" type="button">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor"/></svg>
+      <span></span>
+    </button>
+    <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Ход показа">
+    <output id="percent" for="seek"></output>
+  </div>
+  <nav id="compareNav" aria-label="Положения на дуге" hidden>
+    <div class="buttons">
+      <button>Старт</button><button>Вход</button><button>45°</button><button>Выход</button><button>На стене</button>
+    </div>
+    <span>Одинаковая доля пути · время условное</span>
+  </nav>
+  <div class="settings">
+    <label><input type="checkbox" id="wider">Увеличить зазор у нижнего ребра</label>
+    <button id="switch">Сравнить с прежним поворотом на T</button>
+  </div>
+  <footer id="description">
+    <strong>1–5</strong> · поворот на 90° &nbsp; → &nbsp; <strong>5–6</strong> · вдоль стенки без вращения &nbsp; → &nbsp; <strong>6–8</strong> · ещё 90° под блок.
+    <p><a href="Replay.html">Показать движение корпуса и восьми лап по записи Play</a></p>
+    <details>
+      <summary>Как смотреть схему</summary>
+      <p>Нажмите на любой из восьми кадров или клавишу 1–8. Пробел запускает и останавливает показ. Жёлтая точка отмечает, куда направлен низ корпуса. На дугах она остаётся на ребре, между ними перемещается по стенке.</p>
+      <p>На схеме сохранены направления стрелок с рисунка. Промежуточные углы, пропорции и время показа условные. При увеличенном нижнем зазоре центр плавно отходит от стенки между кадрами 5 и 6. Схема показывает геометрию движения корпуса без расчёта усилий лап.</p>
+    </details>
+  </footer>
+  <footer id="source" hidden>
+    На обеих схемах радиус шара 50 см. <a href="Replay.html">Посмотреть поворот с захватами лап на T в arcFaceK</a>.
+    <details>
+      <summary>Геометрия и источник сравнения</summary>
+      <p>На прямых центр идёт в 105 см от плоскости. Между ними он описывает четверть окружности радиусом 105 см с центром на ребре. Радиус взят из исходной стойки на блоке. Зазор от шара до ближайшей поверхности составляет 105 − 50 = 55 см.</p>
+      <p>Для сравнения использован изолированный проход <code>riseGripX / bare_43b1b3b1</code>, цель «Бок блока». Путь центра упрощён до прямых между узлами, поворот восстановлен по этапам <code>TurnOver</code>. В записи наименьший зазор составил 10,8 см. При показе пропущено время на перестановку лап.</p>
+    </details>
+  </footer>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+        <path d="M0 25V0H25" stroke="#1c3142" fill="none"/>
+      </pattern>
+      <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse">
+        <path d="M0 10 10 0" stroke="#314758" opacity=".55" fill="none"/>
+      </pattern>
+      <radialGradient id="shell" cx=".3" cy=".22" r=".85">
+        <stop stop-color="#48657d"/>
+        <stop offset=".55" stop-color="#243f54"/>
+        <stop offset="1" stop-color="#102334"/>
+      </radialGradient>
+      <path id="arrow" d="M-3.3 -6 H3.3 V17 H13 L0 34 -13 17 H-3.3Z"/>
+      <g id="outline">
+        <circle r="50" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <use href="#arrow" fill="currentColor"/>
+      </g>
+      <g id="sphere">
+        <circle r="50" fill="url(#shell)" stroke="var(--ink)" stroke-width="2.2"/>
+        <circle r="44" stroke="#94b0be" opacity=".42" fill="none" stroke-dasharray="1 4"/>
+        <circle class="socket" cx="-29" cy="-29" r="4.8"/>
+        <circle class="socket" cx="29" cy="-29" r="4.8"/>
+        <circle class="socket" cx="-29" cy="29" r="4.8"/>
+        <circle class="socket" cx="29" cy="29" r="4.8"/>
+        <path d="M-4-40h8" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+        <use href="#arrow" fill="#ffcd74"/>
+        <circle r="5.5" fill="#162e40" stroke="#ffcd74" stroke-width="2.8"/>
+      </g>
+    </defs>
+</svg>
+<template id="drawing">
+  <svg class="scene" viewBox="-242 -190 448 426" role="img">
+    <rect x="-520" y="-190" width="1040" height="426" fill="url(#grid)"/>
+    <path d="M-520 236V0H0V236" fill="#182c3c"/>
+    <path d="M-520 16V0H0V236H-16V16Z" fill="url(#hatch)"/>
+    <path d="M-520 0H0V236" fill="none" stroke="#88a2b7" stroke-width="2.5"/>
+    <g transform="translate(-213 71)">
+      <text class="measure">Зазор до блока</text>
+      <text class="value gap" y="36"></text>
+      <path d="M0 54h156" stroke="#365064"/>
+      <text y="79" class="minimum"></text>
+      <path d="M0 127v6m0-3h50m0-3v6" stroke="#93aec3" stroke-width="1.5" fill="none"/>
+      <text x="60" y="135" style="font-size:12px">50 см</text>
+    </g>
+    <path d="M-67 31h26L-6 6" stroke="#7c98ae" fill="none"/>
+    <text x="-74" y="36" text-anchor="end">ребро</text>
+    <circle cx="0" cy="0" r="4.5" fill="#f3fafc"/>
+    <g class="ghost">
+      <use class="first" href="#outline" x="-155" y="-105"/>
+      <use class="last" href="#outline"/>
+    </g>
+    <path class="track route"/>
+    <path class="track done" pathLength="1"/>
+    <g class="knots"></g>
+    <line class="guide"/>
+    <use class="body" href="#sphere"/>
+  </svg>
+</template>
+<script>
+  const $ = s => document.querySelector(s);
+  // Кадр в сантиметрах: начало на ребре, вправо +Y трассы, вниз −Z.
+  const approach = 155, radius = 105, ball = 50, arcLength = radius*Math.PI/2;
+  const length = 2*approach + arcLength;
+  const stops = [0, approach/length, .5, 1-approach/length, 1];
+  function arcPose(t) {
+    const distance = length*t - approach;
+    const theta = Math.max(0, Math.min(arcLength, distance))/radius;
+    return [radius*Math.sin(theta) + Math.min(distance, 0),
+            -radius*Math.cos(theta) + Math.max(distance-arcLength, 0),
+            theta*180/Math.PI];
+  }
+
+  // riseGripX, bare_43b1b3b1.json → rows, selected_goal = 9.
+  // Между узлами раздельного TurnOver центр и поворот имеют общий параметр.
+  const knots = [[-155,-105,0],[-173,-105,0],[-70,-64,0],[65,-58,90],[78,6,180],[105,155,180]];
+  const distances = [0];
+  for (let i=1; i<knots.length; ++i) {
+    const [x,y] = knots[i-1];
+    distances.push(distances[i-1] + Math.hypot(knots[i][0]-x, knots[i][1]-y));
+  }
+  function flipPose(t) {
+    const distance = t*distances.at(-1);
+    let i = 1;
+    while (distance > distances[i]) ++i;
+    const u = (distance-distances[i-1])/(distances[i]-distances[i-1]);
+    return knots[i-1].map((v,j) => v + (knots[i][j]-v)*u);
+  }
+
+  function draw(id, angle, pose, d, points, minGap) {
+    const holder = $('#'+id);
+    holder.append($('#drawing').content.cloneNode(true));
+    const find = s => holder.querySelector(s);
+    find('svg').setAttribute('aria-label',holder.parentElement.querySelector('h2').textContent);
+    find('.minimum').textContent = 'Минимум: '+minGap+' см';
+    find('.last').setAttribute('transform',`translate(105 155) rotate(${pose(1)[2]})`);
+    find('.knots').innerHTML = points.map(([x,y])=>`<circle class="pin" cx="${x}" cy="${y}" r="3.5"/>`).join('');
+    const done = find('.done'), body = find('.body'), guide = find('.guide');
+    find('.route').setAttribute('d',d);
+    done.setAttribute('d',d);
+    const gap = find('.gap'), reading = $(angle);
+    const first = find('.first'), last = find('.last');
+    return t => {
+      const [x,y,a] = pose(t);
+      const edgeX = Math.min(x,0), edgeY = Math.max(y,0);
+      const cm = Math.hypot(x-edgeX,y-edgeY)-ball;
+      guide.setAttribute('x1',x); guide.setAttribute('y1',y);
+      guide.setAttribute('x2',edgeX); guide.setAttribute('y2',edgeY);
+      body.setAttribute('transform',`translate(${x} ${y}) rotate(${a})`);
+      first.style.opacity = Math.min(1,t*6);
+      last.style.opacity = Math.min(1,(1-t)*6);
+      done.style.strokeDasharray = `${t} 2`;
+      gap.textContent = cm.toLocaleString('ru-RU',{maximumFractionDigits:1})+' см';
+      reading.textContent = Math.round(a)+'°';
+    };
+  }
+  const arc = draw('arc','#turn',arcPose,'M-155 -105H0A105 105 0 0 1 105 0V155',
+                   stops.map(arcPose),'55');
+  const flip = draw('block','#flip',flipPose,'M'+knots.map(([x,y])=>x+' '+y).join('L'),knots,'10,8');
+
+  // Схема по восьми кадрам. Единицы рисунка не задают размеры игрового блока.
+  const frames = [0,.08,.18,.28,.36,.64,.82,1];
+  const upper = 75, height = 88;
+  const wider = $('#wider');
+  const lower = () => wider.checked ? 100 : upper;
+  function blockPose(t) {
+    // Между 5 и 6 угол остаётся прямым. В обеих точках стыка
+    // производная выноса по высоте равна нулю: касательная вертикальна.
+    const u = Math.min(1, Math.max(0, (t-frames[4])/(frames[5]-frames[4])));
+    const angle = 90*(Math.min(1,t/frames[4]) + Math.max(0,(t-frames[5])/(1-frames[5])));
+    const theta = angle*Math.PI/180;
+    const r = upper + (lower()-upper)*u*u*(3-2*u);
+    const y0 = height*u;
+    return {x:r*Math.sin(theta), y:y0-r*Math.cos(theta), y0, angle, u};
+  }
+  function pathTo({x,y,angle,u}) {
+    const start = `M0 -${upper}A${upper} ${upper} 0 0 1 `;
+    if (angle < 90) return start+`${x} ${y}`;
+    // Частичный кубический участок до текущей высоты.
+    const endX = angle>90 ? lower() : x;
+    const h = height*u;
+    const side = start+`${upper} 0C${upper} ${h/3} ${upper+(lower()-upper)*u*u} ${2*h/3} ${endX} ${h}`;
+    return angle>90 ? side+`A${lower()} ${lower()} 0 0 1 ${x} ${y}` : side;
+  }
+
+  const cards = frames.map((t,i)=>{
+    const card = document.createElement('button');
+    card.onclick = () => select(t);
+    $('#poses').append(card);
+    return card;
+  });
+  function updateSketch() {
+    $('#around .route').setAttribute('d',pathTo(blockPose(1)));
+    $('#around .last').setAttribute('transform',`translate(0 ${height+lower()}) rotate(180)`);
+    $('#around .knots').innerHTML = frames.map((t,i)=>{
+      const {x,y,y0,angle} = blockPose(t);
+      const a = Math.round(angle);
+      const left = -115, top = Math.min(-9,y-58);
+      const width = Math.max(67,x+58)-left;
+      const bottom = Math.max(i<5 ? 77 : height+8,y+58);
+      const wallPath = i<5 ? 'M-108 0H0V70' : `M-108 0H0V${height}H-108`;
+      const hatch = i<5 ? 'V60H-10V10H-108Z' : `V${height-10}H-10V10H-108Z`;
+      const card = cards[i];
+      card.setAttribute('aria-label',`Кадр ${i+1}, ${a}°`);
+      card.innerHTML = `<span><b>${i+1}</b><small>${a}°</small></span>
+        <svg viewBox="${left} ${top} ${width} ${bottom-top}" aria-hidden="true">
+          <path d="${wallPath + hatch}" fill="url(#hatch)"/>
+          <path d="${wallPath}" stroke="#a8becf" stroke-width="3" fill="none"/>
+          <path d="M0 ${y0}L${x} ${y}" stroke="#ffcd74" stroke-dasharray="5 5" stroke-width="2.5"/>
+          <circle cy="${y0}" r="4" fill="#ffcd74"/>
+          <use href="#sphere" transform="translate(${x} ${y}) rotate(${angle})"/>
+        </svg>`;
+      return `<circle class="pin" cx="${x}" cy="${y}" r="3.5"/>`;
+    }).join('');
+  }
+  const edges = [$('#topEdge'),$('#wall'),$('#bottomEdge')];
+  const phases = ['1–5 · Верхнее ребро','5–6 · Вдоль стенки','6–8 · Нижнее ребро'];
+  function showBlock(t) {
+    const pose = blockPose(t);
+    const {x,y,y0,angle} = pose;
+    const phase = t<=frames[4] ? 0 : t<frames[5] ? 1 : 2;
+    $('#phase').textContent = phases[phase];
+    $('#angle').textContent = Math.round(angle)+'°';
+    edges.forEach((g,i)=>g.classList.toggle('nearest',i===phase));
+    $('#around .done').setAttribute('d',pathTo(pose));
+    $('#around .body').setAttribute('transform',`translate(${x} ${y}) rotate(${angle})`);
+    const guide = $('#around .guide');
+    guide.setAttribute('x1',x); guide.setAttribute('y1',y);
+    guide.setAttribute('y2',y0);
+    $('#target').setAttribute('cy',y0);
+    $('#around .first').style.opacity = Math.min(1,t*4);
+    $('#around .last').style.opacity = Math.min(1,(1-t)*4);
+    const nearest = frames.reduce((a,b)=>Math.abs(b-t)<Math.abs(a-t) ? b : a);
+    cards.forEach((card,i)=>card.setAttribute('aria-pressed',frames[i]===nearest));
+  }
+
+  const seek = $('#seek'), play = $('#play'), buttons = [...document.querySelectorAll('#compareNav button')];
+  let position = 0, direction = 1, playing = false, lastTime = 0, request, comparing = false;
+  function show(t) {
+    position = t;
+    if (comparing) {
+      arc(t); flip(t);
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',Math.abs(t-stops[i])<.001));
+    } else {
+      showBlock(t);
+    }
+    seek.value = Math.round(t*1000);
+    $('#percent').textContent = Math.round(t*100)+'%';
+  }
+  function tick(time) {
+    const dt = Math.max(0,Math.min(64,time-lastTime));
+    if (time>=lastTime) {
+      lastTime = time;
+      const next = position + direction*dt/8200;
+      show(Math.min(1,Math.max(0,next)));
+      if (next >= 1 || next <= 0) {
+        direction *= -1;
+        lastTime += 1250;
+      }
+    }
+    request = requestAnimationFrame(tick);
+  }
+  function run(value) {
+    playing = value;
+    cancelAnimationFrame(request);
+    play.querySelector('span').textContent = value ? 'Пауза' : 'Пуск';
+    play.querySelector('path').setAttribute('d',value ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M3 1 15 8 3 15Z');
+    if (value) {
+      lastTime = performance.now();
+      request = requestAnimationFrame(tick);
+    }
+  }
+  function select(t) {
+    run(false);
+    direction = t===1 ? -1 : 1;
+    show(t);
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>select(stops[i]));
+  seek.oninput = () => select(seek.valueAsNumber/1000);
+  play.onclick = () => run(!playing);
+  wider.onchange = () => {
+    updateSketch();
+    show(position);
+  };
+  $('#switch').onclick = () => {
+    comparing = !comparing;
+    $('#whole').hidden = $('#description').hidden = wider.parentElement.hidden = comparing;
+    $('.figures').hidden = $('#compareNav').hidden = $('#source').hidden = !comparing;
+    $('h1').textContent = comparing ? 'Поворот вокруг ребра' : 'Поворот вокруг блока';
+    $('#switch').textContent = comparing ? 'Вернуться к восьми кадрам' : 'Сравнить с прежним поворотом на T';
+    direction = 1;
+    show(comparing ? .5 : frames[2]);
+  };
+  document.addEventListener('keydown',e=>{
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!comparing && /^[1-8]$/.test(e.key)) select(frames[Number(e.key)-1]);
+    if (e.code==='Space' && e.target===document.body) {
+      e.preventDefault();
+      if (!e.repeat) run(!playing);
+    }
+  });
+  const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  updateSketch();
+  show(animate ? 0 : frames[2]);
+  run(animate);
+</script>
+</html>

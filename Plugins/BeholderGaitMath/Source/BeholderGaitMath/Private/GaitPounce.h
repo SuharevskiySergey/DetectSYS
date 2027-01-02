@@ -1,6 +1,8 @@
 #pragma once
 
 #include "GaitCat.h"
+#include <algorithm>
+#include <vector>
 
 // Локальная система плана: начало на полу под шаром, X вдоль первой
 // дуги, Z вверх. В отличие от начального приближения нет зеркальных лап.
@@ -14,10 +16,27 @@ using GaitCat::Offset;
 using GaitCat::Height;
 using GaitCat::Wrist;
 using GaitCat::FWork;
+constexpr int MaxFlights=11;
+constexpr double SurfaceFacing=.965; // та же граница поворота, что во внутренних узлах шага
+inline bool Supported(int Count) { return Count==1 || Count==3 || Count==MaxFlights; }
 
 inline FVector Arm(int K)
 {
     return FVector((K&2) ? R : -R,(K&1) ? R : -R,K<4 ? -R : R);
+}
+
+// У ближнего шага и торможения после перехвата общая плоскость
+// разделения передней и задней лап. Все расстояния здесь в метрах.
+constexpr double MountGap=.105,HandGap=.145,HeadGap=.32;
+inline FVector PairNormal(FVector Rear,FVector Mount,FVector Hand)
+{
+    // Ближайшая к нулю точка отрезка нормированных проекций даёт
+    // наибольший из возможных минимумов двух относительных зазоров.
+    auto Project=[&](FVector X){return X-Rear*(X|Rear);};
+    const auto Start=Project(Mount)/MountGap;
+    const auto Diff=Project(Hand)/HandGap-Start;
+    const double U=std::clamp(-(Start|Diff)/std::max(1.e-8,Diff.SizeSquared()),0.,1.);
+    return (Start+Diff*U).GetSafeNormal();
 }
 
 struct FRole
@@ -43,6 +62,7 @@ struct FPose
     FVector Socket(int K) const { return Center()+Q.RotateVector(Arm(K)); }
     FVector Span(int K) const { return Socket(K)-Hand[K]; }
     FVector Omega() const;
+    void SetVelocity(FVector Ball,FVector Spin);
     FVector Velocity() const { return V-(Omega()^Bias()); }
     FVector Travel() const { return (V*Group+(Speed[0]+Speed[1]+Speed[2]+Speed[3])*HeadMass)/Mass; }
 };
@@ -58,6 +78,8 @@ struct FInterval
     FWork Work;
     double Returned=0.,Dissipated=0.;
     FVector Accel,Jerk,FirstMoment,LastMoment;
+    bool UnloadWrist=false;
+    FVector SupportMoment(const FPose& Pose,int K,FVector Force) const;
     bool Held(int K) const { return (Mask & (1<<K))!=0; }
     FVector Reaction(int K,double U) const
     {
@@ -73,18 +95,25 @@ struct FInterval
 
 struct FSeed
 {
-    // Узлы интегрированного прямого толчка служат только начальным приближением.
+    // Узлы интегрированного толчка служат только начальным приближением.
     struct FPoint
     {
         GaitCat::FBody Pose;
-        FVector Drive[2];
+        FVector Drive[4];
         double Time;
     };
     struct FArc { int Leave,Lift,Touch,Land; };
     TArray<FPoint> Nodes;
     TArray<FArc> Arcs;
-    GaitCat::FSpring Laws[4][2]{};
+    // У длинной серии даже в начальном приближении кисти независимы.
+    // У плоских профилей используются только два первых канала.
+    TArray<FPose> Spatial;
+    GaitCat::FSpring Laws[MaxFlights+1][4]{};
     double Unload=0.;
+    bool Cruise();
+    FVector Center(int I) const { return Spatial.Num() ? Spatial[I].Center() : Nodes[I].Pose.Center(); }
+    FVector Travel(int I) const { return Spatial.Num() ? Spatial[I].Travel() : Nodes[I].Pose.SystemVelocity(); }
+    double Vertical(int I) const { return Spatial.Num() ? Spatial[I].Velocity().Z : Nodes[I].Pose.Velocity().Z; }
 };
 
 struct FRequest
@@ -92,12 +121,39 @@ struct FRequest
     FPose Start;
     FVector Drive[4],Goal;
     FQuat Face;
-    FVector Course[3]; // единичные направления полётов
+    FVector Course[MaxFlights]; // единичные направления полётов
     double Rate=0.,Limit=0.,MinAir=0.,MinApex=0.,FarEdge=0.;
     double LastAir=0.,NearEdge=0.;
+    double Approach=0.,WalkAfter=0.;
+    double Cruise=0.;
+    bool WalkOnly=false;
+    int Swing=-1;
+    bool OnStride=false;
+    double ExitSpeed=0.; // скорость шара на передаче четвёрки ходьбе, м/с
+    FVector ExitHand[4]{}; // центры кистей на принимающем квадрате проходной прямой
+    // Выход на измеренные опоры, в том числе с разных высот после срыва.
+    // Keep — пригодные старые захваты, Recent — запрет повторного отрыва.
+    bool Surface=false,Single=false;
+    int Keep=0,Recent=0;
+    int FirstPivot=INDEX_NONE; // кисть для первого переноса после поворота пути
+    // Поперечные стыки настила слева и справа от направления движения.
+    TArray<double> Seams[2];
+    TArray<double> Levels[2]; // поправка высоты относительно последней площадки
+    double ToeBack[4]{},ToeFront[4]{}; // от центра каждой кисти до крайних кончиков вдоль пути
+    // До какой границы можно выносить кисть, пока она ниже нового настила.
+    struct FLip { FVector Along=FVector::ZeroVector; double Run=0.; };
+    FLip Lip[4];
+    int ProofFoot=-1;
+    double ProofAt=0.,ProofNear=0.,ProofFar=0.;
+    FWork Work;
+    // Последовательность разрывов: каждой дуге соответствует свой берег.
+    struct FGap { double Lip,Landing,Level; };
+    TArray<FGap> Gaps;
+    double Level(int Bank) const { return Bank && Gaps.Num() ? Gaps[Bank-1].Level : 0.; }
     double Minimum(int Arc,int Count) const
     {
-        return Arc+1==Count ? FMath::Max(LastAir,MinAir) : MinAir;
+        const double Required=Arc+1==Count ? FMath::Max(LastAir,MinAir) : MinAir;
+        return Gaps.Num() ? FMath::Max(Required,Gaps[Arc].Landing-Gaps[Arc].Lip) : Required;
     }
     double Strength[4]{};
     // Полосы рельефа в плоскости первой дуги. Полная форма проверяется в мире.
@@ -107,22 +163,45 @@ struct FRequest
 
 struct FResult
 {
+    enum class EPace : unsigned char { Step, Fast, Trot, Run, Gallop };
+    TArray<EPace> Pace; // по физическим интервалам, пусто у отдельного прыжка
     TArray<FInterval> Steps;
     double Score=0.,Peak=0.,PeakRate=0.,Reserve=1.,Seconds=0.,Retention=1.,Apex=0.;
-    double Residual=0.,MinSpeed[2]{},Speed[3]{},Flight[3]{};
+    double Residual=0.,MinSpeed[MaxFlights-1]{},Speed[MaxFlights]{},Flight[MaxFlights]{};
     struct FShare { double Limb[4]{},Four=0.,Total=0.; };
-    FShare Thrust[3],Brake[3];
-    double PeakRise=0.,CompressionTime[3]{};
+    FShare Thrust[MaxFlights],Brake[MaxFlights];
+    double PeakRise=0.,CompressionTime[MaxFlights]{};
     int Pattern=0;
     int Iterations=0;
+    int WalkIntervals=0,ExitIntervals=0;
 };
 
-bool Solve(const FRequest& Request,const FSeed& Seed,int Pattern,double HeightBias,FResult& Result);
+// Только начальное приближение двух систем уравнений. Не содержит
+// ни исполняемых интервалов, ни привязок к поверхности.
+struct FEstimate
+{
+    std::vector<double> Jump,Exit;
+};
+bool EstimateLanding(FRequest Request,const FSeed& Seed,int Pattern,double HeightBias,FEstimate& Estimate);
+bool Solve(const FRequest& Request,const FSeed& Seed,int Pattern,double HeightBias,FResult& Result,
+    FEstimate* Estimate=nullptr);
+bool Stride(const FRequest& Request,int Pattern,FResult& Result);
+bool Shorten(const FResult& Source,int Cursor,FRequest Request,int& Keep,FResult& Result);
 
 struct FPath : FResult
 {
     FVector Origin;
     FQuat Frame,Down[4];
+    FVector SeatDelta[4];
+    TArray<FVector> EntryBend[4];
+    double WristDelta[4]{},ReleaseTime[4]{};
+    FQuat EntryRotation[4];
+    FVector EntryAngles[4],DownAngles[4];
+    bool Linked=false,Surface=false;
+    bool WalkingOut(int Cursor) const
+    {
+        return ExitIntervals && Slices[Cursor].Step>=Steps.Num()-ExitIntervals;
+    }
     TArray<GaitCat::FSlice> Slices;
     FVector World(FVector Local) const { return Origin+Frame.RotateVector(Local)*100.; }
     FState State(const FPose& S) const

@@ -13,9 +13,13 @@ static bool LowerGrip(const FPlan& P,const FSample& A,int K,double Dt,
     for (int Pass=0;Pass<2;++Pass)
     {
         const auto X=H.Position+Move*T;
+        // У кисти на взмахе нет прежнего треугольника опоры. Искать
+        // его под фактическим центром глаза без бокового сдвига кисти.
+        const bool Free=Wrist.Offset.IsZero();
         const auto Ray=X+Wrist.Offset;
-        if (!P.Probe(Ray+Up*(1.-Move.Z),Ray-Up*1.,Site) || Site.Normal.Z<.99999 ||
-            Site.Grip>0. || !P.Plant(Wrist,Site,0.)) return false;
+        const double Depth=Free ? 1.+77.*P.LidScale : 1.;
+        if (!P.Probe(Ray+Up*(1.-Move.Z),Ray-Up*Depth,Site) || Site.Normal.Z<.99999 ||
+            Site.Grip>0. || !P.FitClaws(Wrist,Site,0.,false,FVector::ZeroVector,Free)) return false;
         T=(Site.Head().Z-H.Position.Z)/Move.Z;
         if (T<-.00001 || T>1.) return false;
     }

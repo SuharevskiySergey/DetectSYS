@@ -511,7 +511,9 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     GaitDynamics::FForces& First,GaitDynamics::FForces& Last,const FForceSpan* Span) const
 {
     using namespace GaitDynamics;
-    const auto& A=Route[J-1];
+    // В интервале передачи вычислять форму от начала того же полушага,
+    // не накапливать поправку изгиба при разном числе кадров до команды.
+    const auto& A=Span && Span->InitialShape ? *Span->InitialShape : Route[J-1];
     const auto& B=Route[J];
     // В прыжке можно публиковать часть уже проверенных полушагов,
     // но нельзя заново решать их с опорой на будущую посадку.
@@ -538,8 +540,9 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
     }
     Cut=State;
     const double Half=(Span ? Span->Duration : B.Seconds)*.5;
-    const double Time=Span ? (Span->Duration-B.Seconds)+Seconds : Seconds;
-    const double U=Seconds/B.Seconds;
+    const bool AtGate=Span && J==PounceAt && PounceTail>0. && FMath::Abs(B.Seconds-Seconds-PounceTail)<1.e-10;
+    const double Time=AtGate ? Span->Duration-PounceTail : Span ? (Span->Duration-B.Seconds)+Seconds : Seconds;
+    const double U=Span && Span->InitialShape ? Time/Span->Duration : Seconds/B.Seconds;
     const bool Swing=A.Swing>=0 || B.Swing>=0;
     FHands Moving;
     FVector HandPoint[8];
@@ -573,6 +576,10 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         if (Seconds>Half) Cut.Advance(Last.Total,Seconds-Half);
     }
     Pose=A;
+    // Разрез обычного торможения после переворота уже относится к
+    // полушагам B. Не интегрировать повторно последний интервал Sling.
+    Pose.Sling.Reset();
+    Pose.SlingTime=0.;
     Pose.Seconds=Seconds;
     if (Bound) Pose.Falling=Pose.Ballistic=B.Ballistic;
     Pose.MidSwing=Pose.OpenBeforeLoad=false;
@@ -684,7 +691,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
         if (Tight && (!Span || !FitBow(Points,Points,Limits[I]))) return false;
     }
     FSweepBatch Batch;
-    if (!Clear(A,Pose,Batch,true) || !Clear(Pose,B,Batch,true))
+    if (!Clear(Route[J-1],Pose,Batch,true) || !Clear(Pose,B,Batch,true))
     {
         if (Span) UE_LOG(LogTemp,Verbose,TEXT("Span geometry %d %s"),Batch.Slot,Batch.Obstruction ? Batch.Obstruction : TEXT("?"));
         return false;
@@ -728,7 +735,7 @@ bool FPlan::FrameSample(int J,double Seconds,FSample& Pose,GaitDynamics::FState&
                 if (Pose.Loaded(K))
                     Request.Add(((Roots[FSample::Slot(K)]*Pose.Body).GetLocation()-Cut.Center)*.01,Out.Feet[K]);
             FForces Fit;
-            if (!Resolve(Pose,&A,Request,Fit,0,&Out,&Out.Hands)) return false;
+            if (!Resolve(Pose,&Route[J-1],Request,Fit,0,&Out,&Out.Hands)) return false;
             for (int K=0;K<8;++K) Out.Feet[K]=Fit.Feet[K];
             if (!LimitEffort(Pose,Prior,Out,Seconds)) return false;
         }

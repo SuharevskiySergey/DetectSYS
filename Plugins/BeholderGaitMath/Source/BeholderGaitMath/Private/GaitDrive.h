@@ -8,6 +8,7 @@ class UWorld;
 namespace GaitDrive
 {
 constexpr double Speeds[]={0.,30.,100.,200.,350.};
+const TCHAR* PaceName(FName Method);
 double MovementRate(AActor* Body,AActor* Navigator=nullptr);
 struct FSupport
 {

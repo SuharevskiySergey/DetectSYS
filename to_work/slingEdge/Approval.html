@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Бехолдер · Кувырок через ребро · 4 → 2 → 4</title>
+<style>
+:root{color-scheme:dark;--bg:#0a111b;--panel:#101d2b;--line:#2b3e51;--ink:#f1f6fb;--muted:#a8bbcc;--blue:#69ddff;--orange:#ffaf76;--purple:#dfacff;--mint:#7aefd3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:20px clamp(12px,2.4vw,28px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.1vw,36px);font-weight:620;letter-spacing:-.035em;line-height:1.16;margin-top:4px}
+h2{font-size:22px;letter-spacing:-.02em;font-weight:600;margin:6px 0}
+header,.edges,.card span,.playback,.settings,label,.role,.options,.support,footer{display:flex;align-items:center}
+header,footer,.role{justify-content:space-between}
+header{gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.kicker{color:var(--blue);font-size:11px;letter-spacing:.13em;font-weight:700}
+button,input{color:inherit;font:inherit;cursor:pointer;margin:0;min-width:0;accent-color:var(--blue)}
+button{border:1px solid transparent;background:transparent;font-weight:600}
+a{color:var(--blue);text-underline-offset:3px}
+button:hover{background:#1c3043}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.edges{background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:10px}
+.edges button{border-radius:7px;padding:8px 14px;color:var(--muted);font-size:14px}
+.edges [aria-pressed=true]{background:#263c4d;border-color:#3b546a;color:white}
+.poses{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.card,.stage{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.card{padding:0;text-align:left;transition:border-color .15s,background .15s}
+.card[aria-pressed=true]{background:#122b3e;border-color:var(--blue)}
+.card span{padding:10px 14px 0;gap:9px}
+.card em{font-size:14px;font-style:normal;width:24px;text-align:center;border-radius:50%;line-height:24px;background:#263d50;color:#cee1ef}
+.card[aria-pressed=true] em{background:var(--blue);color:#102536}
+.card small{margin-left:auto;color:var(--muted);font-size:14px;font-weight:500}
+.card[aria-pressed=true] small{color:var(--blue)}
+svg{display:block;width:100%;user-select:none;height:auto;overflow:hidden}
+.stage{display:grid;grid-template-columns:58% 42%;align-items:stretch}
+.board{display:grid;align-items:center;position:relative;background:#0e1b29;border-right:1px solid var(--line)}
+.angle{position:absolute;top:10px;left:18px;font-size:32px;letter-spacing:-.04em;font-weight:600;color:var(--blue)}
+#state{position:absolute;right:16px;top:16px;color:var(--muted);font-size:14px}
+.details{padding:16px 22px;display:flex;flex-direction:column;justify-content:center}
+.support{gap:9px;color:#8399ad;font-size:14px}
+.support span{padding:3px 10px;border:1px solid var(--line);border-radius:6px}
+.support .current{color:var(--blue);background:#16364a;border-color:#317086;font-weight:600}
+#explain{color:#ccdae7;min-height:4.2em}
+.roles{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.role{padding:4px 0;gap:8px;font-size:14px}
+.role b{font-weight:600}
+.role i{display:inline-block;width:17px;height:4px;vertical-align:middle;margin-right:8px;background:currentColor;border-radius:4px}
+.role small{font-size:13px;color:var(--muted);font-weight:400}
+.role span:last-child{text-align:right}
+.playback{gap:18px;padding:13px 0}
+#play{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--blue);color:#0b2333;min-width:104px;height:39px;border-radius:9px}
+#play:hover{background:#9beaff}
+#play:before{content:"";border:6px solid transparent;border-right:none;border-left:9px solid currentColor}
+#play.playing:before{border:0 solid currentColor;border-width:0 3px;height:13px;width:4px}
+input[type=range]{flex:1;height:26px}
+.track{flex:1;min-width:0}
+.track input{display:block;width:100%}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;line-height:1}
+#reset,#bend{padding:7px 11px;color:#c1d2e0;border-color:var(--line);font-size:14px;border-radius:8px}
+#bend{color:var(--blue)}
+#bend.playing{background:#16364a;border-color:var(--blue)}
+.settings{border-block:1px solid var(--line);gap:18px;padding:10px 0;font-size:14px}
+label{gap:9px;white-space:nowrap}
+.knob{flex:1}
+.knob input{min-width:60px}
+.knob output{color:var(--blue);font-weight:600;min-width:40px;text-align:right}
+.options{gap:14px}
+footer{gap:20px;color:var(--muted);font-size:13px;align-items:baseline;padding-top:12px}
+footer div{display:flex;gap:16px;white-space:nowrap}
+@media(max-width:960px){
+ .details{padding:12px 15px}.settings{gap:14px}.card span{padding:9px 10px 0;gap:6px}
+ .role,.settings,#explain{font-size:13px}h2{font-size:20px}footer{display:block}footer div{margin-top:6px}
+}
+@media(max-width:880px){
+ .settings{flex-wrap:wrap}.options{width:100%}
+}
+@media(max-width:800px){
+ .poses{gap:7px}.card small{font-size:12px}.card{font-size:13px}
+ .stage{grid-template-columns:54% 46%}.support{font-size:12px;gap:6px}.support span{padding:3px 6px}
+ .angle{font-size:25px;top:6px;left:9px}#state{font-size:12px;top:11px;right:10px}
+}
+@media(max-width:680px){
+ main{padding-top:12px}.edges{width:100%}.edges button{flex:1;padding:6px}.card span{padding:7px 0 2px;justify-content:center}
+ .card em,.card small{display:none}.card,.stage{border-radius:10px}.card svg{height:18vw}
+ .stage{display:flex;flex-direction:column}.board{border-right:0;border-bottom:1px solid var(--line)}
+ .details{padding:12px}.board svg{max-height:38vh}.support{display:none}h2{font-size:18px;margin:0 0 4px}
+ #explain{min-height:0}.roles{padding-top:5px;margin-top:7px}.role{padding:2px 0}.playback{gap:10px}
+ .playback{flex-wrap:wrap;justify-content:space-between}.track{order:1;flex-basis:100%}
+ #play{min-width:76px;font-size:13px}#reset,#bend{font-size:12px;padding:7px}.settings{display:grid;gap:6px;grid-template-columns:1fr}
+}
+</style>
+<main>
+  <header>
+    <div><div class="kicker">БЕХОЛДЕР &nbsp; / &nbsp; ЭСКИЗ ПО РИСУНКУ</div>
+      <h1>Кувырок через ребро</h1></div>
+    <nav class="edges" aria-label="Ребро блока">
+      <button aria-pressed="true">Верхнее ребро</button><button aria-pressed="false">Нижнее ребро</button>
+    </nav>
+  </header>
+  <nav class="poses" aria-label="Три позы с рисунка">
+    <button class="card" data-angle="45"><span><em>1</em>Толчок<small>4 опоры</small></span>
+      <svg viewBox="0 0 312 156" aria-hidden="true"></svg></button>
+    <button class="card" data-angle="90"><span><em>2</em>За краем<small>2 опоры</small></span>
+      <svg viewBox="0 0 312 156" aria-hidden="true"></svg></button>
+    <button class="card" data-angle="165" title="Сравнить изгиб обеих лап крупно"><span><em>3</em>Подхват 165°<small>4 опоры</small></span>
+      <svg viewBox="0 0 312 156" aria-hidden="true"></svg></button>
+  </nav>
+  <section class="stage">
+    <div class="board">
+      <svg id="scene" viewBox="0 0 560 306" role="img" aria-label="Спуск в проекции вдоль ребра"></svg>
+      <output id="angle" class="angle" for="time"></output><span id="state"></span>
+    </div>
+    <div class="details">
+      <div class="support" aria-label="Число опор"><span>4 опоры</span>→<span>2 опоры</span>→<span>4 опоры</span></div>
+      <h2 id="caption"></h2>
+      <p id="explain"></p>
+      <div class="roles">
+        <div class="role"><b style="color:var(--orange)"><i></i>Задние <small></small></b><span></span></div>
+        <div class="role"><b style="color:var(--blue)"><i></i>Поворотные <small></small></b><span></span></div>
+        <div class="role"><b style="color:var(--purple)"><i></i>Верхние <small></small></b><span></span></div>
+      </div>
+    </div>
+  </section>
+  <div class="playback">
+    <button id="play">Пуск</button>
+    <div class="track">
+      <input type="range" min="0" max="180" step="0.1" value="165" id="time" aria-label="Угол корпуса от начала переворота">
+      <div class="ticks" aria-hidden="true"><span>0°</span><span>45°</span><span>90°</span><span>135°</span><span>180°</span></div>
+    </div>
+    <button id="bend" title="Показать крупно и вдвое медленнее">Изгиб 125–180°</button>
+    <button id="reset">Сбросить</button>
+  </div>
+  <div class="settings">
+    <label class="knob">До края<input type="range" id="inset" min="12" max="34" value="20"><output id="distance" for="inset"></output></label>
+    <label class="knob">Выход верхних лап<input type="range" id="extend" min="50" max="115" value="90"><output id="degrees" for="extend"></output></label>
+    <div class="options">
+      <label><input type="checkbox" id="axis" checked>Прямая A–B–C</label>
+      <label><input type="checkbox" id="forces" checked>Силы</label>
+      <label><input type="checkbox" id="trace" checked>Путь центра</label>
+    </div>
+  </div>
+  <footer>
+    <p>A — захват на плите, B — гнездо синей лапы, C — центр шара. Вид вдоль ребра, одна линия — пара лап.
+      Эскиз без телекинеза. Время и силы условны, расчёт в UE предстоит.</p>
+    <div><a href="SixSupports.html">Прежний эскиз</a><a href="Replay.html">Запись T</a></div>
+  </footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cards=[...document.querySelectorAll('.card')];
+const edges=[...document.querySelectorAll('.edges button')];
+const counts=[...document.querySelectorAll('.support span')];
+const roles=[...document.querySelectorAll('.role')];
+const orange='#ffaf76',blue='#69ddff',purple='#dfacff',mint='#7aefd3';
+// Углы — ориентиры эскиза, не параметры исполнителя. Отсчёт как в записи T:
+// в первой нарисованной позе поворотное гнездо уже под центром шара.
+const release=45,stowed=82,bendStart=125,upperBend=135,catchAngle=160,compare=165;
+let lower=false,angle=compare,inset=20,extend=90,detail=true;
+const clamp=u=>Math.max(0,Math.min(1,u));
+const smooth=u=>clamp(u)**2*(3-2*clamp(u));
+const mix=(a,b,u)=>a+(b-a)*u;
+const xy=(a,b,u)=>[mix(a[0],b[0],u),mix(a[1],b[1],u)];
+const add=([x,y],[u,v])=>[x+u,y+v];
+const rad=deg=>deg*Math.PI/180;
+function rotate([x,y],deg){
+  const a=rad(deg);
+  return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
+}
+// Координаты в плоскости рисунка, см. Меняется расстояние до захвата,
+// но не направление A → B → C относительно вращающегося корпуса.
+function anchor(){return [-inset,0]}
+function center(a){
+  const reach=inset+73;
+  const radius=a<release
+    ?(78+5*smooth(1-a/release))/Math.cos(rad(a-release))
+    :mix(78,reach,smooth((a-release)/90))+
+      ((inset+64)*Math.SQRT2-reach)*clamp((a-135)/45)**2;
+  return add(anchor(),rotate([radius,0],a-135));
+}
+function pose(a){
+  const c=center(a);
+  const socket=(x,y)=>add(c,rotate([27.5*x,27.5*y],a));
+  return {
+    a,c,tip:anchor(),rear:socket(-1,1),pivot:socket(1,1),hook:socket(1,-1),spare:socket(-1,-1),
+    phase:a<=release?0:a<catchAngle?1:2,
+    retract:smooth((a-release)/(stowed-release)),
+    reach:smooth((a-extend)/(catchAngle-extend))
+  };
+}
+const circle=([x,y],r,fill,stroke='none',width=1)=>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+const line=(d,color,width,extra='')=>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" ${extra}/>`;
+function arrow(p,dir,length,color){
+  return `<g transform="translate(${p}) rotate(${dir})">
+    ${line(`M0 0H${length}m-6 -4l6 4 -6 4`,color,2.8)}</g>`;
+}
+function forceLabel(p,text,color,s){
+  return `<text transform="translate(${p}) rotate(${lower?-90:0})" fill="${color}" font-size="${14/s}"
+    font-style="italic" font-weight="650" text-anchor="middle" stroke="#102030" stroke-width="3" paint-order="stroke">${text}</text>`;
+}
+function forces({c,rear},tip,s){
+  // F показана на корпусе, N — у опоры. Сила тяжести остаётся вертикальной
+  // и при переходе с наружной стены на нижнюю грань.
+  const weight=lower?[1,0]:[0,1];
+  return arrow(add(rear,[4,0]),0,c[0]-rear[0]-11,orange)
+    +forceLabel(add(rear,lower?[10,-14]:[13,-7]),'F',orange,s)
+    +arrow(add(tip,[0,-5]),-90,22,blue)
+    +forceLabel(add(tip,lower?[14,-16]:[13,-11]),'N',blue,s)
+    +arrow(add(c,weight.map(x=>x*5)),lower?0:90,23,'#ffdf86')
+    +forceLabel(add(c,lower?[18,-17]:[19,22]),'mg','#ffdf86',s);
+}
+function limb(path,root,tip,color,attached){
+  return line(path,'#091724',8)+line(path,color,4.6,attached?'':'stroke-dasharray="4 5"')
+    +circle(root,4.4,color,'#091724',1.8)+circle(tip,5.7,'#0a1826',color,2.5)
+    +(attached?circle(tip,2.3,color):'');
+}
+// Профиль подхватывающей лапы на 165° в долях хорды «захват → гнездо».
+// На другой грани изгиб отражён относительно хорды.
+function arcControls(hand,root,side){
+  const dx=root[0]-hand[0],dy=root[1]-hand[1];
+  const at=(u,h)=>add(xy(hand,root,u),[-side*dy*h,side*dx*h]);
+  return [at(.27,.32),at(.65,.165)];
+}
+function pivotPath({a,tip,pivot:root}){
+  if(a<=bendStart)return `M${tip}L${root}`;
+  // К 135° уже виден небольшой прогиб. К 165° проявляется весь профиль.
+  const early=smooth((a-bendStart)/(upperBend-bendStart));
+  const bend=(early+2*smooth((a-bendStart)/(compare-bendStart)))/3;
+  const [u,v]=arcControls(tip,root,-bend);
+  // По ходу изгиба x монотонен. Измеряем высоту дуги сразу за ребром
+  // и плавно поднимаем её середину, сохраняя и захват, и гнездо.
+  const margin=3.5;
+  let lo=0,hi=1;
+  for(let i=0;i<16;i++){
+    const t=(lo+hi)/2,k=1-t;
+    const x=k**3*tip[0]+3*k*t*(k*u[0]+t*v[0])+t**3*root[0];
+    if(x<margin)lo=t;else hi=t;
+  }
+  const t=hi,k=1-t,w=3*k*t;
+  const y=w*(k*u[1]+t*v[1])+t**3*root[1];
+  const need=y+margin*early;
+  const lift=(need+Math.hypot(need,early))/(2*w);
+  u[1]-=lift;v[1]-=lift;
+  return `M${tip}C${u} ${v} ${root}`;
+}
+function upperLeg(p){
+  // Выдвижение и сгиб — разные фазы. До порога кисть идёт по оси
+  // вращающегося гнезда. Затем плавно разворачивается к новой грани.
+  const target=[0,145],start=p.hook;
+  const length=(target[1]-start[1])*p.reach;
+  const straight=add(start,rotate([length,0],p.a-45));
+  if(p.a<=upperBend)return limb(`M${start}L${straight}`,start,straight,purple,false);
+  const bend=smooth((p.a-upperBend)/(catchAngle-upperBend));
+  const [via,out]=arcControls(target,start,1);
+  const u=xy(xy(start,straight,1/3),out,bend);
+  const v=xy(xy(start,straight,2/3),via,bend);
+  const hand=xy(straight,target,bend);
+  return limb(`M${start}C${u} ${v} ${hand}`,start,hand,purple,p.phase===2);
+}
+function legs(p){
+  let svg='';
+  if(p.retract<1){
+    const foot=xy([-180,0],p.rear,p.retract);
+    foot[1]-=18*Math.sin(Math.PI*p.retract);
+    svg+=limb(`M${p.rear}L${foot}`,p.rear,foot,orange,p.phase===0);
+  }
+  if(p.reach>0)svg+=upperLeg(p);
+  return svg+limb(pivotPath(p),p.pivot,p.tip,blue,true);
+}
+function sphere(p){
+  return `<g transform="translate(${p.c}) rotate(${p.a})">
+    ${circle([0,0],50,'#142e43','#c1d6e5',1.9)}
+    ${line('M-28 -28H28V28H-28Z','#426076',1.2)}
+    ${line('M-9 -45Q0 -48 9 -45',mint,3.6)}
+    ${circle([0,0],2.8,'#b7d4e4')}
+    </g>`+circle(p.spare,3.6,'#618198')+circle(p.rear,3.6,'#618198')+circle(p.hook,3.6,'#618198');
+}
+function motionArrows(p){
+  if(p.a===180)return '';
+  const forward=p.phase===0?arrow(add(p.c,[59,0]),0,lower?17:28,mint):'';
+  return forward+`<g transform="translate(${p.c})">
+    ${line('M-24 -54A59 59 0 0 1 47 -36M38 -36L47 -36L46 -45',mint,2.7)}
+    </g>`;
+}
+function dimension(){
+  const label=lower?[-inset/2,62]:[-25,41];
+  return line(`M${-inset} 6V25M0 8V25M${-inset} 19H0`,blue,1.3)
+    +`<text transform="translate(${label}) rotate(${lower?-90:0})" fill="${blue}"
+        font-size="${lower?17:15}" text-anchor="middle" font-weight="600">${inset} см</text>`;
+}
+function axis({a,tip,pivot,c,phase},s){
+  const color='#f4f9ff';
+  const label=(p,offset,name)=>`<text transform="translate(${add(p,offset)}) rotate(${lower?-90:0})"
+    text-anchor="middle" dy=".35em" font-size="${15/s}" font-weight="650" fill="${color}"
+    stroke="#0e1b29" stroke-width="${3.5/s}" paint-order="stroke">${name}</text>`;
+  // Прямая строится только по A и C. Точка B остаётся на корпусе.
+  return line(`M${tip}L${c}`,color,1.6/s,`stroke-dasharray="${5/s} ${5/s}"`)
+    +label(tip,phase===0?[-19,10]:lower?[-7,-15]:[-16,-12],'A')
+    +label(pivot,rotate([0,16],a-135),'B')
+    +label(c,lower&&phase===0?[-10,-15]:[13,-12],'C');
+}
+function centerTrace(){
+  const start=detail?bendStart:0;
+  const marks=detail?[bendStart,compare,180]:[45,90,180];
+  let path='M'+center(start);
+  for(let a=start+1;a<=180;a++)path+='L'+center(a);
+  return line(path,mint,1.7,'stroke-dasharray="1 6" opacity=".68"')
+    +marks.map(a=>circle(center(a),3.5,'#102030',mint,1.5)).join('');
+}
+function render(el,p,index){
+  // В большой проекции камера и край неподвижны во всех фазах.
+  const large=index===3;
+  const views=lower?
+    [[123,119,.60],[116,43,.94],[210,44,.84],[280,172,.85]]:
+    [[209,132,.91],[127,127,.96],[125,25,.81],[284,148,1]];
+  const closeUp=lower?[320,80,1.62]:[222,104,1.25];
+  const [ox,oy,s]=large&&detail?closeUp:views[index];
+  const grid=large?25:22;
+  const trace=large&&$('trace').checked?centerTrace():'';
+  el.innerHTML=`<defs>
+    <pattern id="graph${index}" width="${grid}" height="${grid}" patternUnits="userSpaceOnUse">
+      <path d="M0 ${grid}V0H${grid}" stroke="#45617b" opacity=".34" fill="none"/></pattern>
+    <pattern id="hatch${index}" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#324b60" stroke-width="1.2"/></pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#graph${index})"/>
+    <g transform="translate(${ox},${oy}) scale(${s}) rotate(${lower?90:0})" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-600 0H0V600H-600Z" fill="#1b3042"/>
+      <path d="M-600 0H0V600H-600Z" fill="url(#hatch${index})"/>
+      ${line('M-600 0H0V600','#9bb5cb',1.8/s)}
+      ${line('M-6 0H0V6','#f3f8fa',2.4/s)}
+      ${large?dimension():''}${trace}${sphere(p)}
+      ${large&&$('axis').checked?axis(p,s):''}
+      ${legs(p)}${motionArrows(p)}
+      ${p.phase===0&&$('forces').checked?forces(p,p.tip,s):''}
+    </g>`;
+}
+function refresh(){
+  const p=pose(angle);
+  const landing=lower?'нижнюю грань':'стену';
+  const reaching=p.reach>0&&p.phase===1;
+  const [title,text]=[
+    ['Толчок у кромки','Задние лапы разгоняют шар. F — сила толчка, N — реакция опоры по нормали, mg — сила тяжести корпуса.'],
+    angle>=bendStart?['Обход ребра',`С ${bendStart}° синие лапы плавно огибают угол. Точки A, B и C остаются на одной прямой. С ${upperBend}° фиолетовые лапы сгибаются для подхвата.`]:
+    reaching?['Прямые лапы',`Верхняя пара выдвигается по оси гнёзд. Синие лапы пока прямые. На ${bendStart}° они начнут огибать ребро.`]:
+      ['На синей паре',`Задние лапы отпустили опору. Шар по инерции выходит за край и опускается. Когти синих лап остаются на месте. Верхние убраны до ${extend}°.`],
+    angle===compare?['Сравнение на 165°','Синяя лапа огибает ребро примерно такой же дугой, как фиолетовая у подхвата. Захват A, гнездо B и центр C остаются на одной прямой.']:
+      ['Подхват и торможение',`Верхние лапы захватили ${landing} и принимают нагрузку. Синие удерживают прежний захват до конца переворота.`]
+  ][p.phase];
+  const status=[
+    p.phase===0?'Толкают':p.retract<1?'Втягиваются':'В гнёздах',
+    angle>bendStart?'Огибают ребро':'Держат край',
+    p.phase===2?'Держат '+landing:angle>upperBend?'Подводят кисти':reaching?'Выдвигаются':'В гнёздах'
+  ];
+  render($('scene'),p,3);
+  $('caption').textContent=title;
+  $('explain').textContent=text;
+  $('state').textContent=(detail&&request?'×0,5 · ':'')+counts[p.phase].textContent;
+  $('angle').textContent=String(Math.round(angle*10)/10).replace('.',',')+'°';
+  $('time').value=angle;
+  $('time').setAttribute('aria-valuetext',`${$('angle').textContent}, ${title}, ${$('state').textContent}`);
+  cards.forEach((card,i)=>{
+    card.setAttribute('aria-pressed',p.phase===i);
+    counts[i].classList.toggle('current',p.phase===i);
+    roles[i].querySelector('span').textContent=status[i];
+  });
+}
+function configure(){
+  inset=Number($('inset').value);extend=Number($('extend').value);
+  $('distance').textContent=inset+' см';
+  $('degrees').textContent=extend+'°';
+  edges.forEach((el,i)=>el.setAttribute('aria-pressed',lower===Boolean(i)));
+  const ids=lower?['2/6','3/7','1/5']:['0/4','2/6','3/7'];
+  roles.forEach((el,i)=>el.querySelector('small').textContent=ids[i]);
+  cards.forEach((card,i)=>render(card.querySelector('svg'),pose(Number(card.dataset.angle)),i));
+  refresh();
+}
+let request=0,previous=0,fromStart=true;
+function pause(){
+  cancelAnimationFrame(request);request=0;previous=0;
+  $('play').classList.remove('playing');$('play').textContent='Пуск';
+  $('bend').classList.remove('playing');
+  $('state').textContent=counts[pose(angle).phase].textContent;
+}
+function jump(a){
+  if(a<bendStart)detail=false;
+  pause();fromStart=false;angle=a;refresh();
+}
+function frame(now){
+  if(previous){
+    // Условный темп просмотра: разгон при толчке, без паузы на 90°,
+    // замедление только после захвата. Перемотка остаётся линейной по углу.
+    const dt=Math.min(now-previous,250)/(detail?2000:1000);
+    const speed=12+9*smooth(angle/release);
+    if(angle<catchAngle)angle=Math.min(180,angle+dt*speed);
+    else{
+      const left=Math.max(0,Math.sqrt(180-angle)-dt*speed/(2*Math.sqrt(180-catchAngle)));
+      angle=180-left*left;
+    }
+  }
+  previous=now;refresh();
+  if(angle===180)pause();else request=requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{
+  if(request){pause();return}
+  if(fromStart||angle===180){detail=false;angle=0}
+  fromStart=false;
+  $('bend').classList.toggle('playing',detail);
+  $('play').classList.add('playing');$('play').textContent='Пауза';
+  request=requestAnimationFrame(frame);
+};
+$('bend').onclick=()=>{
+  detail=true;
+  jump(bendStart);
+  $('play').click();
+};
+$('time').oninput=e=>jump(Number(e.target.value));
+cards.forEach((card,i)=>card.onclick=()=>{
+  detail=i===2;
+  jump(Number(card.dataset.angle));fromStart=i===0;
+});
+edges.forEach((button,i)=>button.onclick=()=>{lower=Boolean(i);configure()});
+$('axis').onchange=$('forces').onchange=$('trace').onchange=configure;
+$('inset').oninput=()=>{pause();configure()};
+$('extend').oninput=e=>{pause();fromStart=false;detail=false;angle=Number(e.target.value);configure()};
+$('reset').onclick=()=>{
+  pause();fromStart=true;detail=true;angle=compare;
+  $('inset').value=20;$('extend').value=90;
+  $('axis').checked=$('forces').checked=$('trace').checked=true;configure();
+};
+configure();
+</script>
+</html>

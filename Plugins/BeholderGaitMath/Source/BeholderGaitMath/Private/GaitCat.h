@@ -26,6 +26,7 @@ constexpr FStance Raised{Rise,Rear,Front,Lane};
 // В низкой стойке до отрыва меньше вертикального хода. Передние кисти
 // выносим дальше: при проходе корпуса над ними работают обе пружины.
 constexpr FStance Normal{1.05,-.1,1.4346980871907387,.7};
+constexpr FStance Walking{1.05,-.58,.68,.65};
 inline FVector Plane(FVector V) { return FVector(V.X,0.,V.Z); }
 inline FVector Rotate(FVector V,double Q)
 {
@@ -304,6 +305,7 @@ struct FSlice
 {
     int Step;
     double Until;
+    double Elapsed=0.;
 };
 
 }

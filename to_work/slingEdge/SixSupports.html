@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Бехолдер · Прежний эскиз с шестью опорами</title>
+<style>
+:root{color-scheme:dark;--bg:#0a111b;--line:#293948;--muted:#a1b2c2;--ink:#f4f7fc;--blue:#69ddff;--green:#7aefd3;--orange:#ffaf76;--purple:#dfacff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.42 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:22px clamp(12px,2.4vw,28px) 20px}
+header,.row,.split,.control,.legend,.pane h2,.tuning,label,.key{display:flex;align-items:center}
+header,.split,.pane h2{justify-content:space-between}
+header{gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.1vw,36px);letter-spacing:-.035em;line-height:1.15;margin-top:5px;font-weight:620}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--blue)}
+.row{gap:12px}.split{gap:7px}.control{gap:16px;margin:9px 0 13px}
+button,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--blue);margin:0;min-width:0}
+button{background:transparent;border:1px solid transparent;font-weight:600;transition:background .15s,border-color .15s}
+button:hover{background:#203042}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.choice{display:flex;border:1px solid var(--line);border-radius:10px;background:#101c29;padding:3px}
+.choice button{padding:8px 14px;border-radius:7px;font-size:14px;color:var(--muted)}
+.choice [aria-pressed=true]{background:#263c4d;color:white;border-color:#3b546a}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pane{background:#101c29;border:1px solid var(--line);border-radius:15px;overflow:hidden;min-width:0}
+.before{color:#c2ceda}.after{border-color:#356577;background:#102130;color:var(--blue)}
+.pane h2{padding:10px 17px 2px;font-size:16px;font-weight:600;gap:4px}
+.pane h2 span{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.pane h2 small{font-size:13px;font-weight:400;color:var(--muted)}
+.angle{line-height:1.1;font-weight:600;font-size:32px;letter-spacing:-.04em}
+svg{display:block;width:100%;height:auto;overflow:hidden;user-select:none}
+.legend{justify-content:center;flex-wrap:wrap;gap:7px 24px;color:#c8d5df;font-size:14px;margin:11px 0 7px}
+.key{gap:7px}.key b{font-weight:500;color:var(--muted)}
+.key i{width:17px;height:4px;border-radius:3px;background:var(--c);position:relative}
+.key i:after{content:"";position:absolute;top:-2px;right:0;border:2px solid var(--c);border-radius:50%;width:5px;height:5px;background:#101c29}
+.key strong{color:var(--green);font-size:19px;line-height:1}
+#play{background:var(--blue);color:#092132;border-radius:9px;height:39px;display:flex;align-items:center;justify-content:center;gap:9px;min-width:104px}
+#play:hover{background:#a3ecff}
+#play:before{content:"";border:6px solid transparent;border-right:none;border-left:9px solid currentColor}
+#play.playing:before{height:12px;border:0 solid currentColor;width:4px;border-width:0 3px}
+input[type=range]{height:28px;flex:1;background:none}
+#counter{min-width:42px;color:var(--muted);font-size:14px}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.step{padding:0 0 8px;border-radius:10px;overflow:hidden;background:#101c29;border-color:var(--line);font-size:14px;color:#d7e1e9}
+.step .split{padding:0 10px}
+.step b{color:var(--muted);font-size:13px;font-weight:500}
+.step[aria-pressed=true]{background:#163449;border-color:var(--blue);color:var(--blue)}
+.step[aria-pressed=true] b{color:inherit}
+.note{display:flex;gap:18px;align-items:baseline;padding:14px 0;min-height:68px}
+.note h2{font-weight:600;font-size:16px;white-space:nowrap;color:var(--green)}
+.note p{color:#d2dce5}
+.tuning{border-block:1px solid var(--line);gap:26px;padding:10px 0;flex-wrap:wrap;font-size:14px}
+label{flex:1;gap:9px;white-space:nowrap}label input{min-width:60px}label output{color:var(--blue);font-weight:650;min-width:40px;text-align:right}
+#reset{color:#c1d1df;border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+footer{margin-top:12px;color:var(--muted);font-size:13px}a{color:var(--blue);text-underline-offset:3px}
+@media(min-width:881px) and (max-height:760px){
+ main{padding-top:12px}header{margin-bottom:10px}.pane h2{padding:7px 16px 0}
+ .legend{margin:7px 0}.control{margin:6px 0 9px}.note{min-height:60px;padding:9px 0}.tuning{padding:6px 0}
+}
+@media(max-width:880px){
+ .step .split{flex-direction:column;gap:0}.step{font-size:13px}
+ .tuning{gap:12px}label{gap:6px}.note{display:block}.note h2{margin-bottom:4px}
+ .legend{gap:6px 14px}.pane h2 small{display:none}
+}
+@media(max-width:640px){
+ main{padding-top:14px}.compare{gap:7px}.pane{border-radius:10px}.pane h2{padding:8px 9px 0;font-size:13px}.angle{font-size:22px}
+ .choice{width:100%}.choice button{flex:1;padding:6px;font-size:13px}
+ .strip{grid-template-columns:repeat(3,1fr);gap:6px}.step .split{flex-direction:row;padding:0 6px}.step{font-size:12px}
+ .legend{display:grid;grid-template-columns:auto auto;font-size:12px;justify-content:space-around}
+ .control{gap:10px}#play{min-width:82px}.tuning{display:grid;grid-template-columns:1fr}#reset{justify-self:start}
+ .note{font-size:14px}.note h2{white-space:normal}
+}
+@media(max-width:520px){
+ .compare{grid-template-columns:1fr}.pane svg{max-height:23vh}
+}
+</style>
+<main>
+  <header>
+    <div><div class="kicker">ПРЕЖНИЙ ЭСКИЗ · 4 → 6 → 4 &nbsp; / &nbsp; <a href="Approval.html">ПО РИСУНКУ · 4 → 2 → 4</a></div>
+      <h1>Спуск через ребро</h1></div>
+    <nav class="choice" aria-label="Ребро блока">
+      <button aria-pressed="true">Верхнее ребро</button><button aria-pressed="false">Нижнее ребро</button>
+    </nav>
+  </header>
+  <div class="compare">
+    <article class="pane before">
+      <h2><span>Было <small>по повтору без поля</small></span><output id="oldAngle" class="angle"></output></h2>
+      <svg id="old" viewBox="0 0 500 286" role="img" aria-label="Прежнее движение с захватом в 46 сантиметрах от ребра"></svg>
+    </article>
+    <article class="pane after">
+      <h2><span>С шестью опорами <small id="timing"></small></span><output id="newAngle" class="angle"></output></h2>
+      <svg id="proposal" viewBox="0 0 500 286" role="img" aria-label="Ранний толчок задних лап, прямые поворотные лапы и отложенное выдвижение верхней пары"></svg>
+    </article>
+  </div>
+  <div class="legend">
+    <span class="key"><i style="--c:var(--orange)"></i>Толчок <b></b></span>
+    <span class="key"><i style="--c:var(--blue)"></i>Поворот <b></b></span>
+    <span class="key"><i style="--c:var(--purple)"></i>Верхние <b></b></span>
+    <span class="key"><strong>↓</strong>Низ корпуса</span>
+  </div>
+  <div class="control">
+    <button id="play">Пуск</button>
+    <input id="time" type="range" min="0" max="5000" step="1" value="2000" aria-label="Положение в манёвре">
+    <output id="counter"></output>
+  </div>
+  <nav class="strip" aria-label="Фазы предлагаемого спуска"></nav>
+  <div class="note"><h2 id="caption"></h2><p id="explain"></p></div>
+  <div class="tuning">
+    <label>Захват до края<input type="range" id="inset" min="18" max="34" value="20"><output for="inset" id="distance"></output></label>
+    <label>Выдвижение верхних лап<input type="range" id="extend" min="50" max="65" value="50"><output for="extend" id="degrees"></output></label>
+    <button id="reset">Сбросить</button>
+  </div>
+  <footer>Вид вдоль ребра. Одна линия обозначает пару лап, пунктир — движение без опоры. Угол отсчитан от начала каждого переворота.
+    Слева — схема по <a href="Replay.html" target="_blank" rel="noopener">записи T</a>, справа — предлагаемые позы.
+    Время условное. Расстояние указано до центра кисти. Положение трёх когтей и усилия предстоит проверить в UE.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const edges = document.querySelectorAll('.choice button');
+const roles = document.querySelectorAll('.key b');
+const titles = ['Толчок','Кувырок','Выход','Захват','Поворот','Доворот'];
+const phases = titles.map((name,i)=>{
+  const b=document.createElement('button');
+  b.className='step';
+  b.innerHTML=`<svg viewBox="0 0 160 78" aria-hidden="true"></svg><span class="split">${name}<b></b></span>`;
+  b.onclick=()=>jump(i);
+  document.querySelector('.strip').append(b);
+  return b;
+});
+const pushEnd=18,gripAngle=70,releaseAngle=74;
+let lower=false, progress=2, inset=20, extendAngle=50, running=false, previous=0;
+const blue='#69ddff', orange='#ffaf76', purple='#dfacff', mint='#7aefd3';
+const clamp=t=>Math.max(0,Math.min(1,t));
+const smooth=t=>clamp(t)**2*(3-2*clamp(t));
+const mix=(a,b,t)=>a+(b-a)*t;
+const xy=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
+const add=([x,y],[u,v])=>[x+u,y+v];
+const rad=d=>d*Math.PI/180;
+const rot=([x,y],d)=>[x*Math.cos(rad(d))-y*Math.sin(rad(d)),x*Math.sin(rad(d))+y*Math.cos(rad(d))];
+// Первая кромка, trailblock_eb81eeb4: характерные положения центра и точек
+// синей лапы в проекции (ход, вниз). На втором ребре те же фазы повёрнуты
+// вместе с плоскостью опоры. Все промежуточные позы на схеме условны.
+// Фаза, центр X/Y, старый угол, пять внутренних точек ствола.
+const keys=[
+  [0,-119.6,-85.8,0, -84,-50.6,-71.4,-40.5,-62.1,-36.6,-52.7,-33.3,-46.3,-16],
+  [.36,-79.8,-72.8,0, -46.6,-39.3,-41.3,-31.8,-43,-30,-44.9,-27.9,-46,-14],
+  [1,-77,-64,0, -44.1,-31,-39.9,-25.3,-42.1,-25.3,-44.3,-25.3,-45.9,-13.5],
+  [2,-62,-64,5, -32.2,-28,-31.7,-22.9,-36.6,-23.7,-41.6,-24.5,-45.8,-13.7],
+  [2.62,-20,-62,32.4, -10.4,-15,-18.3,-12.8,-26.6,-17.3,-35.2,-21.7,-45.4,-15],
+  [3,19.8,-61.1,50.8, 13,-10.5,-2.3,-8.2,-14.9,-15,-27.7,-21.7,-44.9,-17.3],
+  [3.44,43.4,-60.2,64.2, 24.4,-11.1,5.8,-6.3,-8.9,-13.4,-23.7,-20.5,-44.5,-18.4],
+  [4,65,-58,90, 26.7,-21.3,6.4,-14.3,-9,-18.8,-24.5,-23.9,-44.6,-18.4],
+  [4.46,72.4,-41.3,138.4, 19.7,-44.1,-1.5,-43.1,-16.1,-39.4,-30.8,-35.3,-45.1,-18.1],
+  [5,79,3,180, 39,-34.9,14.9,-42,-3.5,-38.7,-22,-35.3,-44.1,-19.9]
+];
+// Монотонные касательные между позами: у 90° нет паузы или смены знака.
+function sample(t,table){
+  const last=table.length-1;
+  let i=0;
+  while(i<last-1 && t>table[i+1][0])i++;
+  const a=table[i],b=table[i+1],span=b[0]-a[0],u=clamp((t-a[0])/span);
+  return a.map((v,k)=>{
+    const slope=j=>(table[j+1][k]-table[j][k])/(table[j+1][0]-table[j][0]);
+    function tangent(j){
+      if(!j||j===last)return 0;
+      const p=slope(j-1),q=slope(j);
+      return p*q>0?2*p*q/(p+q):0;
+    }
+    return mix(v,b[k],smooth(u))+span*u*(1-u)*((1-u)*tangent(i)-u*tangent(i+1));
+  });
+}
+// Фаза эскиза, положение на прежней траектории центра, новый угол.
+// Сравниваем при одинаковом положении центра. Силовой толчок заканчивается
+// задолго до отрыва: задняя пара страхует до захвата следующей грани.
+function motion(t){
+  return sample(t,[[0,0,0],[1,.36,pushEnd],[2,2,extendAngle],[3,2.5,gripAngle],
+    [3.2,2.62,releaseAngle],[3.6,3,80],[4,4,90],[4.46,4.46,138.4],[5,5,180]]);
+}
+function curve(points){
+  let d=`M${points[0]}`;
+  for(let i=1;i<points.length-1;i++)
+    d+=` Q${points[i]} ${i===points.length-2?points[i+1]:xy(points[i],points[i+1],.5)}`;
+  return d;
+}
+function limb(d,root,tip,color,held=true){
+  const stroke=held||color===purple?color:'#dce8f1';
+  return `<path d="${d}" stroke="#091520" stroke-width="8" fill="none"/>
+    <path d="${d}" stroke="${stroke}" ${held?'':'stroke-dasharray="4 5"'} stroke-width="4.8" fill="none"/>
+    <circle cx="${root[0]}" cy="${root[1]}" r="4.4" stroke="#0a1926" stroke-width="2" fill="${color}"/>
+    <circle cx="${tip[0]}" cy="${tip[1]}" r="6" fill="#0a1926" stroke="${stroke}" stroke-width="2.5"/>
+    ${held?`<circle cx="${tip[0]}" cy="${tip[1]}" r="2.4" fill="${color}"/>`:''}`;
+}
+function drawing(movement,proposed,tiny,id){
+  const [,t,turn]=movement;
+  const pose=sample(t,keys),c=pose.slice(1,3),a=proposed?turn:pose[3];
+  const z=lower?90:0,dist=proposed?inset:46;
+  const slot=(x,y)=>add(c,rot([x*27.5,y*27.5],a));
+  const pivot=slot(1,1),rear=slot(-1,1),hook=slot(1,-1),blueTip=[-dist,-7];
+  const pan=smooth((t-2.62)/.68),brake=smooth(t-4);
+  const w=tiny?160:500,h=tiny?78:286;
+  const scale=lower?mix(0.88,1.38,pan):mix(1.21,1.42,pan);
+  const s=tiny?(lower?mix(.262,.385,pan):mix(.35,.395,pan)):scale;
+  const focus=lower?[mix(40,30,pan),mix(tiny?-102:-90,27,pan)+brake*11]:
+    [mix(-92,38,pan),mix(tiny?-32:-39,-27,pan)+brake*29];
+  const ox=w/2-focus[0]*s,oy=h/2-focus[1]*s;
+  const grid=tiny?'':`<pattern id="grid${id}" width="18" height="18" patternUnits="userSpaceOnUse">
+    <circle r=".85" cx="2" cy="2" fill="#6e9cb4" opacity=".23"/></pattern>`;
+  let art=`<defs>${grid}<pattern id="hatch${id}" width="12" height="12" patternUnits="userSpaceOnUse">
+    <path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#2b4052" stroke-width="1"/></pattern></defs>
+    ${tiny?'':`<rect width="100%" height="100%" fill="url(#grid${id})"/>`}
+    <g transform="translate(${ox},${oy}) scale(${s}) rotate(${z})" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#1c3040" d="M-700 0H0V700H-700Z"/>
+    <path fill="url(#hatch${id})" stroke="#8da5b8" stroke-width="${tiny?3:1.6}" d="M-700 0H0V700"/>
+    <path d="M-6 0H0V6" fill="none" stroke="#edf6ff" stroke-width="2.4"/>`;
+  if(!tiny){
+    const size=16/s;
+    const label=lower?[-dist/2,29+size*1.85]:[-Math.max(dist/2,size*1.7),25+size];
+    art+=`<path stroke="${blue}" stroke-width="${1.35/s}" fill="none" d="M${-dist} 6V25M0 8V25M${-dist} 19H0"/>
+      <g transform="translate(${label}) rotate(${-z})"><text font-size="${size}" text-anchor="middle" font-weight="650" fill="${blue}">${dist} см</text></g>`;
+  }
+  // После первого переворота низ корпуса смотрит вверх. Начало отсчёта
+  // следующего угла меняется вместе с гранью, а метка на шаре та же.
+  art+=`<g transform="translate(${c}) rotate(${a+z})">
+    <circle r="50" fill="#152a3c" stroke="#b2c9d9" stroke-width="1.9"/>
+    <circle r="43" fill="none" stroke="#365365" stroke-dasharray="1 6" stroke-width="1.5"/>
+    <path d="M-28 -27.5H28V27.5H-28Z M-32 0H32M0 -32V32" stroke="#3c596c" stroke-width="1.25" fill="none"/>
+    <path d="M-12 -45Q0 -49 12 -45" stroke="#82a1b7" stroke-width="3" fill="none"/>
+    ${[-1,1].map(x=>[-1,1].map(y=>`<circle cx="${x*27.5}" cy="${y*27.5}" r="3" fill="#58758a"/>`).join('')).join('')}
+    <path d="M0 0V32M-7 25L0 33L7 25" stroke="${mint}" stroke-width="${tiny?7:4}" fill="none"/>
+    <circle r="4.6" fill="${mint}" stroke="#102431" stroke-width="1.7"/>
+    </g>`;
+  if(!tiny && a>.05 && a<179.99){
+    art+=`<g transform="translate(${c})"><path d="M-43 -43A61 61 0 0 1 46 -40" stroke="${mint}" fill="none" stroke-width="2.6"/>
+      <path d="M39 -36L53 -31L50 -46Z" fill="${mint}"/></g>`;
+  }
+  // Отделяем момент толчка от момента снятия опоры.
+  const pushing=proposed && a<pushEnd;
+  const held=proposed?a<=releaseAngle:t<=2;
+  const retract=proposed?smooth((a-releaseAngle)/(80-releaseAngle)):smooth((t-2)/.62);
+  if(retract<1){
+    const foot=xy([lower?-235:-260,-7],rear,retract);
+    foot[1]-=19*Math.sin(Math.PI*retract);
+    const mid=xy(rear,foot,.5);
+    const d=curve([rear,xy(add(rear,[-26,24]),rear,retract),mid,xy(add(foot,[0,-23]),foot,retract),foot]);
+    art+=limb(d,rear,foot,orange,held);
+    if(pushing){
+      const dir=Math.atan2(rear[1]-foot[1],rear[0]-foot[0])*180/Math.PI;
+      art+=`<g transform="translate(${mid}) rotate(${dir}) translate(0 -21)" opacity="${smooth((pushEnd-a)/5)}">
+        <path d="M-28 0H27M18 -7L27 0L18 7" stroke="${orange}" stroke-width="4" fill="none"/></g>`;
+    }
+  }
+  if(proposed){
+    // До порога нет ни одного выдвинутого звена. Начало отсчитывается
+    // по углу корпуса, независимо от частоты кадров и ориентации ребра.
+    const reach=smooth((a-extendAngle)/(gripAngle-extendAngle));
+    if(reach===0){
+      art+=`<circle cx="${hook[0]}" cy="${hook[1]}" r="5" fill="#322749" stroke="${purple}" stroke-width="2"/>`;
+    }else{
+      // Выход из гнезда, вынос за край, подвод кисти по нормали к грани.
+      // До касания показываем только пройденную часть кривой.
+      const out=add(hook,rot([35,-35],a)),via=[47,56],target=[7,56];
+      const u=xy(hook,out,reach),v=xy(out,via,reach),w=xy(via,target,reach);
+      const front=xy(u,v,reach),back=xy(v,w,reach),tip=xy(front,back,reach);
+      art+=limb(`M${hook} C${u} ${front} ${tip}`,hook,tip,purple,a>=gripAngle);
+    }
+    // На самом пороге длина ещё нулевая: отмечаем направление выхода.
+    if(a>=extendAngle && reach<.2){
+      art+=`<path transform="translate(${hook}) rotate(${a-45})" opacity="${1-smooth(reach/.2)}"
+        d="M20 -6L26 0L20 6M31 -6L37 0L31 6" fill="none" stroke="${purple}" stroke-width="3"/>`;
+    }
+  }else if(t>.36){
+    const tip=t<1?sample(t,[[.36,...hook],[.54,1,-111],[.72,42,-31],[.87,32,46],[1,7,56]]).slice(1):[7,56];
+    const bend=smooth((t-.54)/.32);
+    const mid=[Math.max(24,hook[0]*.72+6),mix(hook[1],tip[1],.54)];
+    const d=curve([hook,xy(hook,add(hook,rot([22,-22],a)),smooth((t-.36)/.2)),xy(xy(hook,tip,.55),mid,bend),
+      add(tip,[Math.min(22,Math.hypot(tip[0]-hook[0],tip[1]-hook[1])*.27)*bend,0]),tip]);
+    art+=limb(d,hook,tip,purple,t>=1);
+  }
+  // В предлагаемой позе основная часть прямая, короткие сопряжения
+  // сохраняют выход из гнезда и направление неподвижной кисти.
+  let path;
+  if(proposed){
+    const out=add(pivot,rot([3,3],a)),end=add(blueTip,[0,-4]);
+    path=`M${pivot} Q${out} ${xy(out,end,.12)} L${xy(out,end,.88)} Q${end} ${blueTip}`;
+  }else{
+    path=curve([pivot,...[4,6,8,10,12].map(i=>pose.slice(i,i+2)),blueTip]);
+  }
+  art+=limb(path,pivot,blueTip,blue);
+  return art+'</g>';
+}
+function refresh(){
+  const landing=lower?'нижнюю грань':'стену';
+  const i=Math.floor(progress);
+  const movement=motion(progress),[,t,a]=movement;
+  const notes=[
+    ['Ранний толчок · 4 опоры',`Задние лапы запускают кувырок толчком от 0° до ${pushEnd}°. Синие держатся в ${inset} см от ребра. Верхние лапы ещё в гнёздах.`],
+    ['По инерции · 4 опоры',`Основной толчок уже прошёл. Задние лапы ещё держатся, синие распрямляются. Верхние остаются в гнёздах до ${extendAngle}°.`],
+    ['Выдвижение · 4 опоры',`С ${extendAngle}° верхняя пара выходит из гнёзд. Фиолетовые стрелки показывают направление, пунктир — движение до захвата на ${gripAngle}°.`],
+    a<=releaseAngle?
+      ['Захват · 4 → 6 опор',`На ${gripAngle}° верхние лапы цепляются за ${landing}. Задняя пара держится до ${releaseAngle}°, пока вес переходит на новые опоры.`]:
+      ['Передача веса · 6 → 4 опоры','Задние лапы отпущены. Синяя пара держится у самого края, фиолетовая подтягивает корпус.'],
+    ['Через 90° · 4 опоры','Корпус проходит середину переворота без остановки. Синие лапы меняют длину, фиолетовые подтягивают шар к новой грани.'],
+    ['Доворот · 180°','Фиолетовые лапы тормозят корпус. Только после доворота синие лапы переходят на новую грань по одной.']
+  ];
+  $('old').innerHTML=drawing(movement,false,false,'A');
+  $('proposal').innerHTML=drawing(movement,true,false,'B');
+  $('oldAngle').textContent=Math.round(sample(t,keys)[3])+'°';
+  $('newAngle').textContent=Math.round(a)+'°';
+  $('time').value=Math.round(progress*1000);
+  $('time').setAttribute('aria-valuetext',titles[i]+', '+$('newAngle').textContent);
+  $('counter').textContent=`${i+1} / 6`;
+  $('caption').textContent=notes[i][0];
+  $('explain').textContent=notes[i][1];
+  phases.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+}
+function configure(){
+  inset=Number($('inset').value);extendAngle=Number($('extend').value);
+  $('distance').textContent=inset+' см';$('degrees').textContent=extendAngle+'°';
+  $('timing').textContent=`верхние лапы с ${extendAngle}°`;
+  roles.forEach((b,i)=>b.textContent=(lower?['2/6','3/7','1/5']:['0/4','2/6','3/7'])[i]);
+  edges.forEach((b,i)=>b.setAttribute('aria-pressed',Boolean(i)===lower));
+  phases.forEach((b,i)=>{
+    const movement=motion(i);
+    b.querySelector('svg').innerHTML=drawing(movement,true,true,i);
+    b.querySelector('b').textContent=movement[2]+'°';
+  });
+  refresh();
+}
+let request=0,fromStart=true;
+function run(value){
+  cancelAnimationFrame(request);
+  running=value;previous=0;
+  $('play').classList.toggle('playing',value);
+  $('play').textContent=value?'Пауза':'Пуск';
+  if(value)request=requestAnimationFrame(frame);
+}
+function jump(t){run(false);fromStart=false;progress=t;refresh()}
+function frame(now){
+  if(!running)return;
+  if(previous)progress=Math.min(5,progress+Math.min(300,now-previous)/1850);
+  previous=now;refresh();
+  if(progress===5)run(false);else request=requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{if(fromStart||progress===5)progress=0;fromStart=false;run(!running)};
+$('time').oninput=e=>jump(e.target.value/1000);
+edges.forEach((button,index)=>button.onclick=()=>{lower=Boolean(index);configure()});
+$('inset').oninput=()=>{run(false);configure()};
+$('extend').oninput=()=>{run(false);fromStart=true;progress=2;configure()};
+$('reset').onclick=()=>{run(false);fromStart=true;progress=2;$('inset').value=20;$('extend').value=50;configure()};
+configure();
+</script>
+</html>

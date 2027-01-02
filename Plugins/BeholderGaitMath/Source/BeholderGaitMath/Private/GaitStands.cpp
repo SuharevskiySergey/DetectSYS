@@ -35,11 +35,20 @@ constexpr int Trip=15,Split=16,Drop=17,Shove=18;
 constexpr int Bend=19,Pivot=20,Strafe=21,Vines=22,Showcase=23,Bound=24,RunningBounds=25;
 constexpr int Diagonal=26,SideJump=27,BackJump=28,Oblique=29,Curve=30,HighJump=31;
 constexpr int NormalJump=32,HighRange=33,RunRange=38;
+constexpr int StepJump=43,JumpLevels=44,JumpDistance=45,JumpBars=46,JumpGaps=47;
+constexpr int WalkJump=48,TurnJump=49;
+constexpr int FastWalk=50,FreePace=51;
+static TAutoConsoleVariable<float> JumpFromWalkCm(TEXT("beholder.JumpFromWalkCm"),2.f,
+    TEXT("Стенды 48/49: после скольких сантиметров ходьбы запросить прыжок"));
 namespace Launch
 {
 constexpr double Gaps[]={350.,400.,450.,500.,600.};
-constexpr int Last=RunRange+UE_ARRAY_COUNT(Gaps)-1;
-constexpr int Series=3;
+constexpr int Last=FreePace;
+constexpr int Series=3,LongSeries=11;
+constexpr double WalkIn=200.;
+constexpr double Banks[][2]={{-300.,135.},{285.,490.},{690.,900.},{1150.,1600.}};
+constexpr double Levels[]={0.,30.,-15.,15.};
+constexpr double Rails[]={225.,600.,1065.};
 constexpr double Run=GaitCat::Run*100.,StartZ=GaitCat::Rise*100.-105.;
 struct FCourse
 {
@@ -49,6 +58,10 @@ struct FCourse
 static FCourse Course(int Test)
 {
     if (Test==NormalJump) return {175.,150.,410.};
+    if (Test==StepJump) return {WalkIn+180.,130.,WalkIn+410.};
+    if (Test==WalkJump || Test==TurnJump) return {310.,90.,650.};
+    if (Test==JumpDistance || Test==FastWalk || Test==FreePace) return {0.,0.,5000.};
+    if (Test>=JumpLevels) return {0.,0.,Run};
     if (Test>=RunRange)
     {
         const double Gap=Gaps[Test-RunRange];
@@ -145,6 +158,10 @@ struct FStand
     int Flights=0;
     FVector LiftPoint=FVector::ZeroVector;
     int JumpTest=0;
+    bool FromWalk() const { return JumpTest==WalkJump || JumpTest==TurnJump; }
+    bool Striding() const { return JumpTest==FastWalk || JumpTest==FreePace; }
+    TArray<TWeakObjectPtr<AActor>> JumpDecks;
+    int JumpCount() const { return JumpTest==JumpDistance ? Launch::LongSeries : SeriesOnly ? Launch::Series : 1; }
     FBeholderMotionGoal JumpGoal() const;
     double InFlight=0.,LiftSpeed=0.,LastSpeed=0.;
     bool StartBounds();
@@ -160,6 +177,7 @@ struct FStand
     void UnloadCourse();
     bool Start(UWorld* W,APlayerController* PC,AActor* Demo);
     bool Request();
+    FBeholderMotionGoal StraightGoal() const;
     bool BuildTrail();
     bool StartWish();
     bool ContinueTrail(float Dt);
@@ -173,7 +191,7 @@ struct FStand
 static TMap<TWeakObjectPtr<UWorld>,FStand> Stands;
 static TMap<TWeakObjectPtr<UWorld>,int> Pending;
 static FAutoConsoleCommandWithWorldAndArgs Show(TEXT("beholder.Stand"),
-    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 22 vines, 23 turns and jumps, 24 horizontal jump, 25 bounds, 26 diagonal, 27 side, 28 back, 29 oblique, 30 curved bounds, 31 obstacle, 32 normal stance, 33-37 raised, 38-42 run-up (350,400,450,500,600 cm), 0 return"),
+    TEXT("5 speed, 6 rhythm, 7 inversion, 8 bridge, 9 loss, 10 roll, 11 course, 12 corner, 13 underside, 14 mantle, 15 trip, 16 split, 17 drop, 18 shove, 19 bend, 20 pivot, 21 strafe, 22 vines, 23 turns and jumps, 24 horizontal jump, 25 bounds, 26 diagonal, 27 side, 28 back, 29 oblique, 30 curved bounds, 31 obstacle, 32 normal stance, 33-37 raised, 38-42 run-up (350,400,450,500,600 cm), 43 walking start, 44 levels, 45 fifty metres, 46 hurdles, 47 gaps, 48-49 walk-jump-walk, 50 fast walk, 51 adaptive stride, 0 return"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args,UWorld* W)
     {
         int N;
@@ -346,6 +364,19 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
             Plate({double(X),0,-134.9},{X%100 ? 1. : 3.,690,.1},X==0 ? Amber : Mint,false,false);
         Plate({50,0,-134.8},{890,3,.1},Amber,false,false);
     }
+    else if (JumpTest==JumpLevels || JumpTest==JumpGaps)
+    {
+        OriginalRate=AppliedRate=W->GetWorldSettings()->TimeDilation;
+        for (int J=0;J<=Launch::Series;++J)
+        {
+            const auto& Span=Launch::Banks[J];
+            const double Z=(JumpTest==JumpLevels ? Launch::Levels[J] : 0.)-105.;
+            auto* Deck=Plate({(Span[0]+Span[1])*.5,0,Z-30.},{Span[1]-Span[0],520,60},J%2 ? Mint : Slate);
+            if (!Deck) return false;
+            JumpDecks.Add(Deck);
+            for (double X:{Span[0]+3.,Span[1]-3.}) Plate({X,0,Z+.2},{6,520,.25},Amber,false,false);
+        }
+    }
     else if (SeriesOnly && !Track.Gap)
     {
         OriginalRate=AppliedRate=W->GetWorldSettings()->TimeDilation;
@@ -353,6 +384,12 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         if (!Tile.IsValid()) return false;
         for (int I=-2;I<=Length*.01+2;++I)
             Plate({100.*I,0,-104.9},{I%5 ? 2. : 5.,516,.1},I%5 ? Mint : Amber,false,false);
+        if (JumpTest==JumpBars)
+            for (int J=0;J<Launch::Series;++J)
+            {
+                const double H=75.+40.*J;
+                if (!Plate({Launch::Rails[J],0,H*.5-105.},{20,380,H},Amber)) return false;
+            }
     }
     else if (Number==Bound)
     {
@@ -363,6 +400,8 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Tile=Plate({Track.Lip-Deck*.5,0,-135.},{Deck,520,60},Slate);
         Gate=Plate({Track.Landing()+300.,0,-135.},{600,520,60},Mint);
         if (!Tile.IsValid() || !Gate.IsValid()) return false;
+        if (JumpTest==StepJump)
+            for (int J=0;J<=4;++J) Plate({J*Launch::WalkIn*.25,0,-104.8},{J==4 ? 5. : 2.,516,.2},Mint,false,false);
         if (JumpTest==HighJump && !Plate({300,0,-27.5},{20,380,155},Amber)) return false;
         for (double X:{Track.Lip-3.,Track.Landing()+3.})
             Plate({X,0,-104.8},{6,520,.25},Amber,false,false);
@@ -441,6 +480,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     if (Number==9) Plate({180,0,142},{970,460,20},Mint,true);
     if (Number==Walk)
     {
+        OriginalRate=AppliedRate=W->GetWorldSettings()->TimeDilation;
         using namespace Trail;
         auto Deck=[&](double Left,double Right,FLinearColor Color)
         {
@@ -494,7 +534,8 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Plate({Length*.5,Back,0},{Length+3600,10,2400},FLinearColor(.055f,.1f,.16f),false,false);
         for (int X=Number==Bound ? -550 : -300;X<=Length+500;X+=100)
             Plate({double(X),Back-FMath::Sign(Back)*6.,0},{2,1,820},Slate,false,false);
-        Goal=Spawn(ATargetPoint::StaticClass(),{Length,0,Number==7 ? 80. : Number==Drop ? -32. : 0.});
+        Goal=Spawn(ATargetPoint::StaticClass(),{Length,0,JumpTest==JumpLevels ? Launch::Levels[Launch::Series] :
+            Number==7 ? 80. : Number==Drop ? -32. : 0.});
         if (JumpTest==Curve && Goal.IsValid())
         {
             FVector End=Origin;
@@ -516,7 +557,7 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
     };
     Key=Light(FLinearColor(1.f,.93f,.83f),Number==Vines ? 7200.f : 16000.f);
     Fill=Light(FLinearColor(.51f,.8f,1.f),Number==Vines ? 4400.f : 9000.f);
-    if (Number==Bound && JumpTest!=NormalJump) Origin.Z+=Launch::StartZ;
+    if (Number==Bound && JumpTest!=NormalJump && JumpTest!=StepJump && !FromWalk() && !Striding()) Origin.Z+=Launch::StartZ;
     if (!SpawnPair(Demo)) return false;
     Camera=Spawn(ACameraActor::StaticClass(),{-120,-540,70});
     if (!Goal.IsValid() || !Camera.IsValid()) return false;
@@ -546,8 +587,10 @@ bool FStand::Start(UWorld* W,APlayerController* PC,AActor* Demo)
         Goal->SetActorLocationAndRotation(Origin+Delta,FRotator(Number==12 ? -90. : Number==13 ? 180. : 0.,0,0));
     }
     if (Number==10) Body->Tags.Add("BeholderRollStand");
-    if (Number==Bound) Body->Tags.Add("BeholderJumpStand");
+    if (Striding()) Body->Tags.Add("BeholderStrideStand");
+    else if (Number==Bound && !FromWalk()) Body->Tags.Add("BeholderJumpStand");
     if (JumpTest==NormalJump) Body->Tags.Add("BeholderNormalJump");
+    if (JumpTest==StepJump) Body->Tags.Add("BeholderWalkingJump");
     if (Number==Walk) Body->Tags.Add("BeholderWalkStand");
     else if (Number!=10 && Number!=Bound) BuildMarkers();
     if (auto* Pace=Field<FIntProperty>(Nav.Get(),"Pace")) Pace->SetPropertyValue_InContainer(Nav.Get(),Number==5 || Number==Walk ? 4 : 0);
@@ -630,7 +673,7 @@ bool FStand::Request()
 
 void FStand::SetPlayback(UWorld* W,float Scale)
 {
-    if ((Number!=Showcase && Number!=Bound) || (Scale==1.f && AppliedRate==OriginalRate)) return;
+    if ((Number!=Showcase && Number!=Bound && Number!=Walk) || (Scale==1.f && AppliedRate==OriginalRate)) return;
     auto* Settings=W->GetWorldSettings();
     if (!Settings) return;
     // Умножаем исходный темп мира, а не длительности тактов Бехолдера.
@@ -643,12 +686,12 @@ void FStand::SetPlayback(UWorld* W,float Scale)
 void UpdatePlayback(UWorld* W,double Dt)
 {
     auto* S=Stands.Find(W);
-    if (!S || (S->Number!=Showcase && S->Number!=Bound)) return;
+    if (!S || (S->Number!=Showcase && S->Number!=Bound && S->Number!=Walk)) return;
     float Scale=1.f;
     if (S->Phase==EPhase::Run && S->Settled<0. && S->Playback!=Reel::ESpeed::Normal)
     {
         if (S->Playback==Reel::ESpeed::Slow) Scale=.25f;
-        if (S->Number==Bound || S->Wish!=Reel::Turn)
+        if (S->Number==Bound || (S->Number==Showcase && S->Wish!=Reel::Turn))
         {
             // Уже ПОСЛЕ интеграции: следующий кадр должен вместить хотя бы
             // один неделимый интервал. При редких кадрах начать замедление
@@ -761,6 +804,22 @@ bool FStand::ContinueTake()
     return BeginTake();
 }
 
+FBeholderMotionGoal FStand::StraightGoal() const
+{
+    FBeholderMotionGoal G;
+    G.Center=Origin+FVector(Trail::Straight,0.,0.);
+    G.Velocity=FVector(20.,0.,0.);
+    const int Mode=IndexOf(Nav.Get(),"Pace");
+    if (!Mode || Mode>=3)
+    {
+        G.WalkOnly=Mode==3;
+        G.CruiseSpeed=G.WalkOnly ? 200. : 240.;
+    }
+    G.Stealth=!G.CruiseSpeed;
+    G.Seconds=Trail::Straight/GaitDrive::Speeds[4];
+    return G;
+}
+
 bool FStand::BuildTrail()
 {
     using namespace Trail;
@@ -793,7 +852,8 @@ bool FStand::BuildTrail()
         return StartWish();
     }
 #endif
-    Add(EPart::Speed,{Straight,0,0},TEXT("Прямая"),20.);
+    Wishes.Add({EPart::Speed,StraightGoal(),TEXT("Прямая")});
+    Previous=Wishes.Last().Goal.Center;
     Add(EPart::Steps,{Wall,0,0},TEXT("За ступенями"));
     Add(EPart::Up,{Wall-12.,0,80},TEXT("Потолок"));
     Add(EPart::Down,{Wall,0,0},TEXT("Пол у ворот"));
@@ -801,10 +861,12 @@ bool FStand::BuildTrail()
     Add(EPart::Bridge,{Gap+BridgeExit,0,0},TEXT("Дальний берег"));
     Add(EPart::ApproachTile,{Loss-300.,0,0},TEXT("Перед плиткой"));
     Add(EPart::Recovery,{Loss+120.,0,0},TEXT("За плиткой"));
-    Add(EPart::ApproachBlock,{Block,0,0},TEXT("Верх блока"));
+    Add(EPart::ApproachBlock,{Block,0,0},TEXT("Верх блока"),10.);
     Add(EPart::Side,{Block,260,-260},TEXT("Бок блока"));
+    Wishes.Last().Goal.Velocity=FVector(0.,0.,-12.);
     Add(EPart::Under,{Block,0,-520},TEXT("Под блоком"));
     Add(EPart::BackSide,{Block,260,-260},TEXT("Обратно на бок"));
+    Wishes.Last().Goal.Velocity=FVector(0.,0.,8.);
     Add(EPart::BackTop,{Block,0,0},TEXT("Обратно наверх"));
     Add(EPart::ApproachSheet,{Sheet,0,0},TEXT("Верх плиты"));
     Add(EPart::Flip,{Sheet,0,-234},TEXT("Под плитой"));
@@ -857,7 +919,13 @@ bool FStand::StartWish()
     const auto* Preview=Wishes.IsValidIndex(Wish+1) ? &Wishes[Wish+1].Goal : nullptr;
     if (!Preview) Goal=RoadFinish;
     RetryAt=0.;
-    return GaitSurface::RequestSurfaceMotion(Body.Get(),Nav.Get(),Goal.Get(),Current.Goal,Wish,Preview);
+    const auto Support=[&](int I)->AActor*
+    {
+        return !Dropped && Wishes.IsValidIndex(I) && Wishes[I].Part==Trail::EPart::Recovery ? Tile.Get() : nullptr;
+    };
+    const FVector Exit=Wishes.IsValidIndex(Wish+2) ? Wishes[Wish+2].Goal.Center-Preview->Center : FVector::ZeroVector;
+    return GaitSurface::RequestSurfaceMotion(Body.Get(),Nav.Get(),Goal.Get(),Current.Goal,Wish,Preview,
+        Support(Wish),Origin+FVector(Trail::Loss+.5,0.,0.),Support(Wish+1),Exit);
 }
 
 bool FStand::ContinueTrail(float Dt)
@@ -921,9 +989,9 @@ bool FStand::Update(APlayerController* PC,float Dt)
     FPS=FMath::Lerp(FPS,1./Dt,FMath::Min(1.,double(Dt)*4.));
     const auto Focus=Body->GetActorLocation();
     if (Phase==EPhase::Done) return true;
-    if ((Number==Showcase || Number==Bound) && PC->WasInputKeyJustPressed(EKeys::O))
+    if ((Number==Showcase || Number==Bound || Number==Walk) && PC->WasInputKeyJustPressed(EKeys::O))
     {
-        // Только на J есть автоматический показ. На P и Shift+P замедление ручное.
+        // Только на J есть автоматический показ.
         if (Number==Showcase && Playback==Reel::ESpeed::Normal) Playback=Reel::ESpeed::Auto;
         else Playback=Playback==Reel::ESpeed::Slow ? Reel::ESpeed::Normal : Reel::ESpeed::Slow;
     }
@@ -944,6 +1012,12 @@ bool FStand::Update(APlayerController* PC,float Dt)
         }
         const int State=GaitSurface::DeployStand(Goal.Get(),Body.Get(),Finish,Number==13 ? Nav.Get() : nullptr);
         if (!State && Number==Bound) GaitSurface::PounceReady(Body.Get(),JumpGoal());
+        if (!State && Number==Walk && RoadFinish.IsValid() && Body->GetActorLocation().Equals(Origin,.01) &&
+            !RoadFinish->ActorHasTag("BeholderShortTrail") && GaitDrive::PendingFieldOff(Body.Get()))
+        {
+            const auto G=StraightGoal();
+            if (G.CruiseSpeed>0.) GaitSurface::PounceReady(Body.Get(),G);
+        }
         if (State<=0) return State==0;
         if (Number!=10)
         {
@@ -1116,7 +1190,7 @@ void FStand::FollowBody(APlayerController* PC,double Dt)
         // Кромки неподвижны на экране в течение толчка и приёма.
         const auto Track=Launch::Course(JumpTest);
         const double X=SeriesOnly ? FMath::Clamp(Focus.X-Origin.X+65.,235.,Track.Length-220.) : Track.Length*.5;
-        Frame=Origin+FVector(X,0,JumpTest==NormalJump ? 20. : -78.);
+        Frame=Origin+FVector(X,0,JumpTest==NormalJump || JumpTest==StepJump || FromWalk() || Striding() ? 20. : -78.);
         if (JumpTest==Curve) Frame.Y=Focus.Y;
         Offset=SeriesOnly ? FVector(80,706,125) : FVector(50,FMath::Max(590.,Track.Length*1.30667),140);
     }
@@ -1198,6 +1272,9 @@ void Tick(UWorld* W,float Dt,bool StartShow)
         N=Ctrl ? (Shift ? Curve : Diagonal) : Shift ? RunningBounds : Bound;
     if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) N=Shift ? HighRange : NormalJump;
     if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) N=RunRange+(Shift ? 2 : 3);
+    if (PC->WasInputKeyJustPressed(EKeys::Comma)) N=Ctrl ? (Shift ? TurnJump : WalkJump) : Shift ? JumpLevels : StepJump;
+    if (PC->WasInputKeyJustPressed(EKeys::Period)) N=Ctrl ? JumpGaps : Shift ? JumpBars : JumpDistance;
+    if (PC->WasInputKeyJustPressed(EKeys::Slash)) N=Shift ? FreePace : FastWalk;
     if (StartShow) N=Showcase;
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) N=0;
     if (N>=0)
@@ -1215,7 +1292,7 @@ void Tick(UWorld* W,float Dt,bool StartShow)
             }
             auto& New=Stands.Add(W);
             New.JumpTest=N>=Bound ? N : 0;
-            New.SeriesOnly=N==RunningBounds || N==Curve || N>=RunRange;
+            New.SeriesOnly=N==RunningBounds || N==Curve || (N>=RunRange && N!=StepJump && !New.FromWalk());
             New.Number=New.JumpTest ? Bound : N;
             if (!(N==Walk ? New.LoadCourse(W,*It) : New.Start(W,PC,*It)))
             {
@@ -1248,12 +1325,27 @@ void Tick(UWorld* W,float Dt,bool StartShow)
 FBeholderMotionGoal FStand::JumpGoal() const
 {
     FBeholderMotionGoal Jump;
+    if (Striding())
+    {
+        Jump.Center=Goal->GetActorLocation();
+        Jump.WalkOnly=JumpTest==FastWalk;
+        Jump.CruiseSpeed=Jump.WalkOnly ? 200. : 240.;
+        Jump.Seconds=Launch::Course(JumpTest).Length/Jump.CruiseSpeed;
+        return Jump;
+    }
     Jump.Jump=true;
     Jump.Pounce=true;
     Jump.Seconds=1.;
     Jump.Orientation=Body->GetActorRotation();
     if (JumpTest==Oblique) Jump.Orientation.Yaw+=12.;
-    Jump.Bounds=SeriesOnly ? Launch::Series : 1;
+    Jump.Bounds=JumpCount();
+    if (JumpTest==StepJump) Jump.WalkApproach=Launch::WalkIn;
+    if (FromWalk())
+    {
+        Jump.WalkAfter=140.;
+        Jump.FlightDirections.Add(FVector::ForwardVector);
+        Jump.Orientation=FRotator::ZeroRotator;
+    }
     const auto Track=Launch::Course(JumpTest);
     if (SeriesOnly) Jump.LastFlightDistance=Track.Gap;
     else Jump.FlightDistance=Track.Gap;
@@ -1273,6 +1365,21 @@ bool FStand::StartBounds()
         return true;
     }
     Phase=EPhase::Run;
+    if (FromWalk())
+    {
+        FBeholderMotionGoal Approach;
+        Approach.Seconds=1.;
+        Approach.Stealth=true;
+        Approach.Center=Origin+FVector(115.,0.,0.);
+        Approach.Orientation=FRotator(0.,JumpTest==TurnJump ? 8. : 0.,0.);
+        if (!GaitSurface::PounceFromWalkReady(Body.Get(),Approach,Jump,
+            Origin+FVector(JumpFromWalkCm.GetValueOnGameThread(),0.,0.),FVector::ForwardVector))
+        {
+            Phase=EPhase::PlanJump;
+            return true;
+        }
+        return Math::RequestGaitMotion(Body.Get(),{Approach});
+    }
     if (Math::RequestGaitMotion(Body.Get(),{Jump})) return true;
     Phase=EPhase::Done;
     Body->Tags.AddUnique("BoundRefused");
@@ -1284,6 +1391,64 @@ bool FStand::ContinueBounds()
 {
     const auto State=Math::GaitMotion(Body.Get());
     if (!State.Suppressed || State.FieldSpent || IndexOf(Body.Get(),"GaitResult")<0) return false;
+    if (Striding())
+    {
+        const int Held=State.PlantedSlots.Num();
+        if (State.Method!="Walk" && State.Method!="FastWalk" && State.Method!="Trot" &&
+            State.Method!="Run" && State.Method!="Gallop")
+        {
+            Body->Tags.AddUnique("BoundInterrupted");
+            Phase=EPhase::Done;
+            return true;
+        }
+        if ((JumpTest==FastWalk && Held<2) || State.PlantedSlots.ContainsByPredicate([](int K){return K&1;}))
+            return false;
+        if (!Airborne && !Held) ++Flights;
+        Airborne=!Held;
+        if (!State.Reached) return true;
+        if (Held!=4 || !GaitSurface::PlantedOn(Body.Get(),Tile.Get()) || !Flag(Body.Get(),"StanceValid") ||
+            !Body->GetActorLocation().Equals(Goal->GetActorLocation(),.01) ||
+            !State.Velocity.IsNearlyZero(.001) || !State.AngularVelocity.IsNearlyZero(.0001)) return false;
+        Body->Tags.AddUnique("StandComplete");
+        Phase=EPhase::Done;
+        return true;
+    }
+    if (FromWalk() && State.Method=="Walk")
+    {
+        const double At=Body->GetActorLocation().X-Origin.X;
+        if (!Changed && At>JumpFromWalkCm.GetValueOnGameThread() && State.Velocity.X>1.)
+        {
+            const auto Swing=Math::SwingSlots(Body.Get());
+            if (Swing.Num()>1 || Swing.Num()+State.PlantedSlots.Num()!=4) return false;
+            const auto Pose=Body->GetActorTransform();
+            const auto Before=FPlatformTime::Seconds();
+            Changed=Math::RequestGaitMotion(Body.Get(),{JumpGoal()});
+            const auto After=Math::GaitMotion(Body.Get());
+            UE_LOG(LogTemp,Display,TEXT("Bound live swing %d speed %.8f spin %.8f accepted %d compute %.6f"),
+                Swing.Num() ? Swing[0] : -1,State.Velocity.X,State.AngularVelocity.Size(),Changed,FPlatformTime::Seconds()-Before);
+            UE_LOG(LogTemp,Display,TEXT("Bound command at %.9f cm threshold %.6f"),At,JumpFromWalkCm.GetValueOnGameThread());
+            UE_LOG(LogTemp,Display,TEXT("Bound handover %.12f system %.12f %.12f %.12f wrist %.9f"),
+                State.Elapsed,State.SystemVelocity.X,State.SystemVelocity.Y,State.SystemVelocity.Z,
+                Swing.Num() ? State.HandVelocities[Swing[0]].Size() : 0.);
+            if (!Changed || After.Method!="Bound" || !Pose.Equals(Body->GetActorTransform(),0.) ||
+                State.Elapsed!=After.Elapsed || State.Velocity!=After.Velocity ||
+                State.SystemCenter!=After.SystemCenter || State.SystemVelocity!=After.SystemVelocity ||
+                Swing!=Math::SwingSlots(Body.Get()) ||
+                State.AngularVelocity!=After.AngularVelocity || State.LinearImpulse!=After.LinearImpulse ||
+                State.AngularImpulse!=After.AngularImpulse || State.PlantedSlots!=After.PlantedSlots ||
+                State.HandVelocities!=After.HandVelocities || State.SocketForces!=After.SocketForces ||
+                State.SupportForces!=After.SupportForces) return false;
+        }
+        if (State.Reached)
+        {
+            if (!Changed || Flights!=1 || !Body->GetActorLocation().Equals(Goal->GetActorLocation(),.01) ||
+                !GaitSurface::PlantedOn(Body.Get(),Gate.Get()) || State.PlantedSlots.Num()!=4 ||
+                !State.Velocity.IsNearlyZero(.001) || !State.AngularVelocity.IsNearlyZero(.0001)) return false;
+            Phase=EPhase::Done;
+            Body->Tags.AddUnique("StandComplete");
+        }
+        return true;
+    }
     if (State.Method!="Bound")
     {
         // Потеря площадки во время полёта передаёт тело восстановлению.
@@ -1294,9 +1459,13 @@ bool FStand::ContinueBounds()
         return true;
     }
     const double X=Body->GetActorLocation().X-Origin.X;
-    const int Count=SeriesOnly ? Launch::Series : 1;
+    const int Count=JumpCount();
     const auto Track=Launch::Course(JumpTest);
-    auto Deck=[&](int Flight){return Track.Gap && Flight==Count ? Gate.Get() : Tile.Get();};
+    auto Deck=[&](int Flight)
+    {
+        if (JumpDecks.IsValidIndex(Flight)) return JumpDecks[Flight].Get();
+        return Track.Gap && Flight==Count ? Gate.Get() : Tile.Get();
+    };
     if (State.PlantedSlots.IsEmpty())
     {
         if (!Airborne)
@@ -1313,7 +1482,8 @@ bool FStand::ContinueBounds()
         if (State.PlantedSlots.Num()>3 || State.PlantedSlots.ContainsByPredicate([](int I){return (I&1)!=0;}) ||
             !GaitSurface::PlantedOn(Body.Get(),Deck(Flights+1))) return false;
         InFlight=(Body->GetActorLocation()-LiftPoint).Size2D();
-        if (Flights+1==Count && InFlight+.001<Track.Gap) return false;
+        if (Flights>=Count || (Flights+1==Count && InFlight+.001<Track.Gap)) return false;
+        if (JumpDecks.Num() && InFlight+.001<Launch::Banks[Flights+1][0]-Launch::Banks[Flights][1]) return false;
         Airborne=false;
         ++Flights;
         UE_LOG(LogTemp,Display,TEXT("Bound touch %d at %.4f air %.4f tips %d"),Flights,X,InFlight,3*State.PlantedSlots.Num());
@@ -1347,20 +1517,47 @@ void FStand::DrawBounds(AHUD& Hud,const UCanvas& Canvas) const
         Hud.DrawText(Text,Ink,Right ? 48.f+W : 24.f,Y,Font,W/FMath::Max(W,Width));
     };
     const auto Track=Launch::Course(JumpTest);
+    if (Striding())
+    {
+        const auto S=Math::GaitMotion(Body.Get());
+        const TCHAR* Pace=GaitDrive::PaceName(S.Method);
+        Line(JumpTest==FastWalk ? TEXT("/    Ходьба    /    50 м") : TEXT("Shift+/    Смена походки    /    50 м"),16,Grey);
+        Line(Refused ? TEXT("Нет безопасного прохода") : Interrupted ? TEXT("Проход прерван") :
+            Phase==EPhase::PlanJump ? TEXT("Расчёт шагов и торможения") : Phase==EPhase::Done ? TEXT("Финиш") :
+            *FString::Printf(TEXT("%s    |    %.2f м/с"),Pace ? Pace : TEXT("Шаг"),S.SystemVelocity.X*.01),38,Refused || Interrupted ? Gold : Mint);
+        Line(FString::Printf(TEXT("%.1f м    |    Опор: %d    |    ×%g"),(Body->GetActorLocation().X-Origin.X)*.01,
+            S.PlantedSlots.Num(),AppliedRate/OriginalRate),60,FLinearColor::White);
+        Line(TEXT("Без телекинеза    |    O скорость    C камера"),16,Grey,true);
+        Line(FString::Printf(TEXT("Сжатие %.1f см    |    запас %.2f кДж"),S.CompressionCm,S.StoredJoules*.001),38,Grey,true);
+        Line(FString::Printf(TEXT("Возврат %.2f кДж    |    потери %.2f кДж"),S.ReturnedJoules*.001,S.DissipatedJoules*.001),60,Grey,true);
+        return;
+    }
     const auto Distance=FString::Printf(TEXT("%s    /    разрыв %.2f м"),
         JumpTest==NormalJump ? TEXT("Со стойки 1,05 м") : SeriesOnly ? TEXT("С разбега") : TEXT("С высокой стойки"),Track.Gap*.01);
-    Line(JumpTest>=NormalJump ? *Distance : JumpTest==Diagonal ? TEXT("Ctrl+P    Диагональ 2 → 4") :
+    Line(JumpTest==WalkJump ? TEXT("Ctrl+,    Шаг → прыжок → шаг    /    0,90 м") :
+        JumpTest==TurnJump ? TEXT("Ctrl+Shift+,    Прыжок с поворота    /    0,90 м") :
+        JumpTest==StepJump ? TEXT(",    Шаг → прыжок    /    разрыв 1,30 м") :
+        JumpTest==JumpLevels ? TEXT("Shift+,    Площадки    /    0 → +30 → −15 → +15 см") :
+        JumpTest==JumpDistance ? TEXT(".    Непрерывные прыжки    /    50 м") :
+        JumpTest==JumpBars ? TEXT("Shift+.    Преграды    /    75, 115 и 155 см") :
+        JumpTest==JumpGaps ? TEXT("Ctrl+.    Разрывы    /    1,5 → 2 → 2,5 м") :
+        JumpTest>=NormalJump ? *Distance : JumpTest==Diagonal ? TEXT("Ctrl+P    Диагональ 2 → 4") :
         JumpTest==Curve ? TEXT("Ctrl+Shift+P    Прыжки по дуге") :
         JumpTest==SideJump ? TEXT("Боковой прыжок") : JumpTest==BackJump ? TEXT("Прыжок назад") :
         JumpTest==Oblique ? TEXT("Косой прыжок с разворотом") : JumpTest==HighJump ? TEXT("Прыжок через преграду") :
         SeriesOnly ? TEXT("Shift+P    Передвижение прыжками") :
         TEXT("P    Горизонтальный прыжок    /    разрыв 3 м"),16,Grey);
+    const auto State=Math::GaitMotion(Body.Get());
     Line(Interrupted ? TEXT("Попытка прервана") : Phase==EPhase::PlanJump ? TEXT("Расчёт толчка и посадки") :
+        FromWalk() ? (Phase==EPhase::Done ? TEXT("Финиш на 6,50 м") :
+        !Changed ? TEXT("Ходьба до смены цели") : State.Method=="Walk" ? TEXT("Ещё 1,40 м шагом") :
+        TEXT("Новая цель принята на ходу")) :
         SeriesOnly ? (Refused ? TEXT("Нет безопасной серии") :
-        Phase==EPhase::Done ? TEXT("Серия завершена") : Track.Gap ? TEXT("Два разгонных прыжка и перелёт") : TEXT("Цель: три прыжка с разгоном")) :
+        Phase==EPhase::Done ? TEXT("Серия завершена") : JumpTest==JumpDistance ?
+        *FString::Printf(TEXT("Пройдено %.1f м из 50"),(Body->GetActorLocation().X-Origin.X)*.01) :
+        Track.Gap ? TEXT("Два разгонных прыжка и перелёт") : TEXT("Цель: три прыжка с разгоном")) :
         Refused ? TEXT("Нет безопасной посадки") :
         Phase==EPhase::Done ? TEXT("Посадка на второй плите") : TEXT("Цель: вторая плита"),38,Refused || Interrupted ? Gold : Mint);
-    const auto State=Math::GaitMotion(Body.Get());
     double Ax=0.;
     const auto Along=State.SystemVelocity.Size2D()>.1 ? State.SystemVelocity.GetSafeNormal2D() : FVector::ForwardVector;
     for (auto F:State.SupportForces) Ax+=(F|Along)/GaitDynamics::Mass;
@@ -1368,7 +1565,7 @@ void FStand::DrawBounds(AHUD& Hud,const UCanvas& Canvas) const
     Line(FString::Printf(TEXT("По ходу  %.2f м/с    %+.2f м/с²    |    отрыв %.2f м/с"),Display(State.SystemVelocity.Size2D()*.01),Display(Ax),LastSpeed),16,Grey,true);
     Line(FString::Printf(TEXT("Сжатие %.1f см    |    запас %.2f кДж"),State.CompressionCm,State.StoredJoules*.001),38,Grey,true);
     Line(FString::Printf(TEXT("Возврат %.2f кДж    |    потери %.2f кДж"),State.ReturnedJoules*.001,State.DissipatedJoules*.001),60,Grey,true);
-    Line(FString::Printf(TEXT("%d/%d   ×%g   |   %s"),Flights,SeriesOnly ? Launch::Series : 1,AppliedRate/OriginalRate,
+    Line(FString::Printf(TEXT("%d/%d   ×%g   |   %s"),Flights,JumpCount(),AppliedRate/OriginalRate,
         Refused || Interrupted ? TEXT("Без посадки") : Phase==EPhase::Done ? *FString::Printf(TEXT("Полёт %.2f м"),InFlight*.01) :
         *GaitSurface::Status(Body.Get(),Nav.Get())),60,FLinearColor::White);
 }
@@ -1466,13 +1663,37 @@ void FStand::DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) co
     Hud.GetTextSize(Label,Width,Height,Medium,1.1f);
     Hud.GetTextSize(Title,TitleWidth,Height,Small);
     const float Span=FMath::Min(560.f,FMath::Max(1.f,Canvas.SizeX-48.f));
-    Hud.DrawRect(Panel,12,12,Span+24,68);
+    // Показывать измеренную походку вместе с целью на игровом HUD.
+    // DebugCanvas на части конфигураций не попадает в изображение игры.
+    const bool Trail=Number==Walk && Nav.IsValid();
+    const float BarY=Trail ? 91.f : 68.f;
+    Hud.DrawRect(Panel,12,12,Span+24,BarY);
     Hud.DrawText(Title,{.73f,.83f,.95f},24,18,Small,Span/FMath::Max(Span,TitleWidth));
     Hud.DrawText(Label,Color,24,39,Medium,1.1f*Span/FMath::Max(Span,Width));
+    if (Trail)
+    {
+        const auto Motion=Math::GaitMotion(Body.Get());
+        const auto* Pace=GaitDrive::PaceName(Motion.Method);
+        FString Info;
+        if (Pace && Phase==EPhase::Run && !Motion.Reached && !Motion.SystemVelocity.IsNearlyZero(.001))
+        {
+            Info=FString::Printf(TEXT("%s   |   %.2f м/с   |   Опор: %d"),
+                Pace,Motion.SystemVelocity.Size2D()*.01,Motion.PlantedSlots.Num());
+            if (Motion.PlantedSlots.IsEmpty()) Info+=TEXT("   |   Полёт между шагами");
+            else
+            {
+                Info+=TEXT("   |   Лапы:");
+                for (int Slot:Motion.PlantedSlots) Info+=FString::Printf(TEXT("  %d"),Slot);
+            }
+        }
+        else Info=GaitSurface::Status(Body.Get(),Nav.Get());
+        Hud.GetTextSize(Info,Width,Height,Medium);
+        Hud.DrawText(Info,{.46f,1.f,.76f},24,63,Medium,Span/FMath::Max(Span,Width));
+    }
     const float Pitch=(Span+2.f)/Markers.Num();
     for (int I=0;I<Markers.Num();++I)
         Hud.DrawRect(I==Wish ? Color : I<Wish ? Passed : FLinearColor(.16f,.23f,.3f),
-            24+Pitch*I,68,FMath::Max(1.f,Pitch-2.f),4);
+            24+Pitch*I,BarY,FMath::Max(1.f,Pitch-2.f),4);
 
     // Небольшой вынос над целью оставляет видимым сам центр корпуса.
     // У соседних проекций (включая путь туда и обратно) приоритет у текущей.
@@ -1481,8 +1702,8 @@ void FStand::DrawWishes(AHUD& Hud,const UCanvas& Canvas,const FString& Title) co
     {
         if (!Markers.IsValidIndex(I) || FVector::DistSquared(Here,Markers[I].Center)>FMath::Square(2500.)) return;
         const FVector P=Hud.Project(Markers[I].Center);
-        if (P.Z<=0. || P.X<20. || P.X>Canvas.SizeX-20. || P.Y<100. || P.Y>Canvas.SizeY-150.) return;
-        const FVector2D At(P.X,FMath::Max(100.,P.Y-56.));
+        if (P.Z<=0. || P.X<20. || P.X>Canvas.SizeX-20. || P.Y<BarY+32. || P.Y>Canvas.SizeY-150.) return;
+        const FVector2D At(P.X,FMath::Max(BarY+32.,P.Y-56.));
         if (Drawn.ContainsByPredicate([&](FVector2D Other){return (At-Other).SizeSquared()<36.*36.;})) return;
         Drawn.Add(At);
         const auto Ink=I==Wish ? Color : I<Wish ? Passed : FLinearColor::White;
@@ -1548,8 +1769,8 @@ bool Draw(AHUD* Hud,UCanvas* Canvas)
     static_assert(UE_ARRAY_COUNT(Shortcuts)==UE_ARRAY_COUNT(Names));
     const TCHAR* Shortcut=Shortcuts[S->Number-5];
     const FString Title=S->Number==Walk ?
-        FString::Printf(TEXT("%s   %s   |   %s   |   %.1f м   |   %d контактов   |   %.0f FPS"),Shortcut,Parts[int(S->Part)],State,
-            S->Body.IsValid() ? (S->Body->GetActorLocation().X-S->Origin.X)/100. : 0.,S->Contacts,S->FPS) :
+        FString::Printf(TEXT("%s   %s   |   %s   |   %.1f м   |   ×%g   |   %.0f FPS"),Shortcut,Parts[int(S->Part)],State,
+            S->Body.IsValid() ? (S->Body->GetActorLocation().X-S->Origin.X)/100. : 0.,S->AppliedRate/S->OriginalRate,S->FPS) :
         S->Number==10 ?
         FString::Printf(TEXT("%s   Качение   |   %s   |   %.0f FPS"),
             Shortcut,S->Phase==EPhase::Deploy ? TEXT("30 м · Разгон и повороты лапами") : State,S->FPS) :

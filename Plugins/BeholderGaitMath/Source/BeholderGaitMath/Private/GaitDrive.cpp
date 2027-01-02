@@ -321,6 +321,12 @@ void Tick(UWorld* World,float Dt)
     }
 }
 
+const TCHAR* PaceName(FName Method)
+{
+    return Method=="FastWalk" ? TEXT("Быстрый шаг") : Method=="Trot" ? TEXT("Рысь") :
+        Method=="Run" ? TEXT("Бег") : Method=="Gallop" ? TEXT("Галоп") : Method=="Walk" ? TEXT("Шаг") : nullptr;
+}
+
 static void Draw(AHUD* Hud,UCanvas* Canvas)
 {
     if (!Canvas || !Hud || !GEngine) return;
@@ -334,6 +340,7 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const TCHAR* Labels[]={TEXT("Стоп"),TEXT("Осторожный"),TEXT("Обычный"),TEXT("Быстрый"),TEXT("Преследование")};
     const FString Preset=D->Selection==5 ? TEXT("5 Макс") : Requested ? FString::FromInt(Requested) : TEXT("Авто");
     FString Text=FString::Printf(TEXT("%s  |  %s  |  Запрос ×%g  |  %.1f см/с"),*Preset,Labels[Active],MovementRate(D->Body.Get()),D->Speed);
+    const bool Trail=D->Body->ActorHasTag("BeholderWalkStand");
     if (D->Body->ActorHasTag("BeholderRollStand")) Text=TEXT("6 / R  Повторить");
     if (auto* Eyes=D->Eyes.Get(); Eyes && Eyes->MainEyeFace>=0)
     {
@@ -356,7 +363,8 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const FLinearColor FieldColor=Suppressed ? FLinearColor(1.f,.64f,.24f) : Accent;
     const FLinearColor Panel(.008f,.016f,.032f,.88f);
     // Сообщения принадлежат конкретному телу, включая смену стенда в том же мире.
-    double NoticeY=Bottom-(Showcase ? 38. : 138.);
+    const double HeaderY=Bottom-(Trail ? 66. : 136.);
+    double NoticeY=Showcase ? Bottom-38. : HeaderY-2.;
     const auto Notices=GaitSurface::MovementNotices(D->Body.Get());
     for (int I=Notices.Num()-1;I>=0 && NoticeY>=130.;--I)
     {
@@ -392,17 +400,25 @@ static void Draw(AHUD* Hud,UCanvas* Canvas)
     const double HeaderScale=FMath::Min(Scale,(Width*Scale-Gap)/(Canvas->K2_TextSize(Small,Status).X+FieldWidth));
     const double Bar=Width*Scale-Gap-FieldWidth*HeaderScale;
     const double FieldX=Sight ? 24.+Bar+Gap : 24.;
-    const double FieldY=Bottom-117.-8.*HeaderScale;
-    Hud->DrawRect(Panel,FieldX-12.,Bottom-136.,FieldWidth*HeaderScale+24.,38.);
+    const double FieldY=HeaderY+19.-8.*HeaderScale;
+    Hud->DrawRect(Panel,FieldX-12.,HeaderY,FieldWidth*HeaderScale+24.,38.);
     Hud->DrawRect(FieldColor,FieldX,FieldY-2.*HeaderScale,20.*HeaderScale,20.*HeaderScale);
     Hud->DrawText(TEXT("K"),FLinearColor::Black,FieldX+6.*HeaderScale,FieldY,Small,HeaderScale);
     Hud->DrawText(FieldLabel,FieldColor,FieldX+28.*HeaderScale,FieldY,Small,HeaderScale);
     if (Sight)
     {
-        Hud->DrawRect(Panel,12.,Bottom-136.,Bar+24.,38.);
-        Hud->DrawText(Status,Accent,24.,Bottom-132.,Small,HeaderScale);
-        Hud->DrawRect({.10f,.16f,.19f,.9f},24.,Bottom-108.,Bar,4.);
-        if (Progress>0.) Hud->DrawRect(Accent,24.,Bottom-108.,Bar*Progress,4.);
+        Hud->DrawRect(Panel,12.,HeaderY,Bar+24.,38.);
+        Hud->DrawText(Status,Accent,24.,HeaderY+4.,Small,HeaderScale);
+        Hud->DrawRect({.10f,.16f,.19f,.9f},24.,HeaderY+28.,Bar,4.);
+        if (Progress>0.) Hud->DrawRect(Accent,24.,HeaderY+28.,Bar*Progress,4.);
+    }
+    if (Trail)
+    {
+        const FString Keys=FString::Printf(TEXT("Темп: %s     Ctrl+0  Авто     Ctrl+3  Шаг     O  Замедление     C  Камера     T  Сначала     Backspace  Арена"),*Preset);
+        const double Fit=FMath::Min(1.,Width*Scale/FMath::Max(1.,Canvas->K2_TextSize(Small,Keys).X));
+        Hud->DrawRect(Panel,12.,Bottom-26.,Width*Scale+24.,26.);
+        Hud->DrawText(Keys,FLinearColor::White,24.,Bottom-22.,Small,Fit);
+        return;
     }
     Canvas->K2_DrawTexture(nullptr,{12.,Bottom-96.},{Width*Scale+24.,96.},{0,0},{1,1},{.008f,.016f,.032f,.78f});
     Canvas->K2_DrawText(GEngine->GetMediumFont(),GaitSurface::Status(D->Body.Get(),Nav),{24.,Bottom-90.});

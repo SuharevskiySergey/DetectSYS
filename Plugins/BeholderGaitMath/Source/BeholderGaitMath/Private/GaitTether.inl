@@ -63,7 +63,7 @@ struct FSeatGuides
 };
 
 static bool Shape(const FPlan& P,FSample& B,int K,const FBeholderInertialHand& H,FVector Point,
-    const FVector* Last=nullptr)
+    const FVector* Last)
 {
     const int I=FSample::Slot(K);
     const auto Frame=P.Roots[I]*B.Body;
@@ -183,20 +183,8 @@ struct FGuides
             G.Wrist=Wrist;
             G.Near=Frame.TransformVector(U);
             G.Far=Frame.TransformVector(V);
-            G.Axis=G.Near^G.Far;
             const FVector Edge=Frame.TransformPosition((U+V)*Half);
-            const double Arc=FVector::VectorPlaneProject(H.Socket-Edge,G.Axis).Size();
-            const double Tube=Scale*GaitFilm::ShaftRadius(P.Widths[I],FMath::Max(0.,Arc-2.*Link)/Scale);
-            // При полном натяжении шарнир может оказаться посередине
-            // секции. У прямого угла хорда срезает до четверти длины
-            // по каждой нормали, капсула должна пройти и на этом участке.
-            const auto Bend=Edge+(G.Near+G.Far)*(Tube+.35);
-            const double Cosine=(Bend-H.Socket).GetSafeNormal()|(Tip-Bend).GetSafeNormal();
-            const double Pad=Cosine>.85 ? Tube+.35 :
-                FMath::Max(Tube+.35,(Tube+.15)*UE_DOUBLE_INV_SQRT_2+.25*Link);
-            G.Edge=Edge+(G.Near+G.Far)*Pad;
-            G.Depth=2.*(Half[Y]+Pad);
-            G.HalfSpan=Half[Z]-Pad;
+            SetCorner(G,Edge,H.Socket,Tip,Half[Z],2.*Half[Y],Link,Scale,P.Widths[I]);
             if (G.HalfSpan<=0.) continue;
             FVector Point,Outer;
             double Length=G.Path(H.Socket,H.Position,Point,&Outer);

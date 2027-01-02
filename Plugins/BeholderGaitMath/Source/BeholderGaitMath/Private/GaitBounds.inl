@@ -371,23 +371,29 @@ struct FBounds
 #include "GaitGap.inl"
 #include "GaitCatPlan.inl"
 
-static bool Bounds(FPlan& P,const FGoal& Goal)
+static bool Bounds(FPlan& P,const FGoal& Goal,TOptional<FWindowScore>& CheckedScore)
 {
     const auto& S=P.Route[0];
     const auto& Q=P.Dynamics.Orientation;
     const auto Delta=Goal.Center-P.Dynamics.Center;
-    const bool Feline=Goal.Pounce || P.Host->ActorHasTag("BeholderJumpStand");
-    if (!IsTelekinesisSuppressed(P.Host.Get()) || !Still(P) || !Balanced(P) || S.Missing ||
-        Holds(S)!=4 || S.Swing>=0 || Q.GetAxisZ().Z<.999999 ||
-        !Goal.Velocity.IsZero() ||
+    const bool Feline=Goal.Pounce || Goal.CruiseSpeed>0. || P.Host->ActorHasTag("BeholderJumpStand");
+    const auto& Current=Conditions.FindChecked(P.Host).Order;
+    const bool Walking=Current && Current->Method=="Walk" && !Current->Reached;
+    const bool OnStride=Feline && !Goal.WalkApproach && P.Effort.Hands.Coupled &&
+        (Walking || (P.Dynamics.Velocity|Delta.GetSafeNormal2D())>.001);
+    const bool Link=OnStride && Goal.Pounce && Goal.Bounds==1 && S.Count()==4 && !S.Falling &&
+        !S.Arrest && S.Partner<0 && S.Swing<4 && P.Effort.Field.Spent==0.;
+    if (!IsTelekinesisSuppressed(P.Host.Get()) || (!OnStride && (!Still(P) || !Balanced(P))) || S.Missing ||
+        Holds(S)!=(Link && S.Swing>=0 ? 3 : 4) || (!Link && S.Swing>=0) || Q.GetAxisZ().Z<(Link ? .995 : .999999) ||
+        (!Goal.Velocity.IsZero() && !(Goal.CruiseSpeed>0. && !Goal.Jump && Current && Current->Navigator==P.Owner)) ||
         !Goal.AngularVelocity.IsZero() || Delta.Size2D()<.001 ||
         (!Feline && ((Delta|Q.GetAxisX())<=0. || FMath::Abs(Delta.Z)>.001 ||
                      FMath::Abs(Delta|Q.GetAxisY())>.001))) return false;
     for (int K=0;K<4;++K)
-        if (!S.Loaded(K) || S.Feet[K].Normal.Z<.99999 || S.Feet[K].Grip ||
+        if ((K!=S.Swing && (!S.Loaded(K) || S.Feet[K].Normal.Z<.99999 || S.Feet[K].Grip)) ||
             !S.Points[2*K+1].Last().IsZero()) return false;
     P.FootDrive=true;
-    if (Feline) return Cat::Build(P,Goal);
+    if (Feline) return Cat::Build(P,Goal,CheckedScore);
     if (!UpperSeats(P)) return false;
     FGap Jump(P,Goal);
     const double Height=P.Dynamics.Center.Z-S.Feet[0].Point.Z;

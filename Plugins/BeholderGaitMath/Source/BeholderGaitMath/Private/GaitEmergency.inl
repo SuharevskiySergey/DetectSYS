@@ -47,6 +47,12 @@ static bool ResumeBank(AActor* Body,FPlan& P)
         ObjectField<AActor>(Nav,"CommandHost")!=Body || ObjectField<AActor>(Nav,"CommandGoal")!=Goal ||
         !Goal->GetActorTransform().Equals(P.Intent,.001) || !P.CatchBank(FVector::ZeroVector,Nav)) return false;
     const auto Interrupted=Status.Order->Interrupted;
+    if (Interrupted)
+    {
+        Interrupted->GroundPreview.Reset();
+        Interrupted->NextGround.Reset();
+        Interrupted->Method="Walk";
+    }
     Status.Order=Interrupted;
     UE_LOG(LogTemp,Display,TEXT("Live physics: returning four grips to navigator at %s"),*P.Dynamics.Center.ToString());
     return true;
@@ -242,8 +248,8 @@ static bool EmergencyBatch(AActor* Body,FPlan& P,FMotionOrder& Order)
                         Frame.GetScale3D().X*GaitFilm::ShaftRadius(P.Widths[I],Here.Points[I][J].Size()));
             }
         }
-        Order.Reconsider=true;
-        return true;
+        P.Obstructed=Sweep.Slot;
+        return false;
     }
     P.End=P.Route.Last().Body;
     P.Checked=P.TimedThrough=P.Route.Num()-1;

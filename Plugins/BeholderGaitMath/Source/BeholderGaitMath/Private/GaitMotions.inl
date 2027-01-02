@@ -28,6 +28,12 @@ struct FMotionOrder
     // У обычного Blueprint-навигатора вместо него пара Navigator/Target.
     TSharedPtr<FMotionOrder> Interrupted;
     TSharedPtr<FSupportSearch> FinishSquare;
+    TWeakObjectPtr<AActor> RequiredSupport,PreviewSupport;
+    FVector RequiredFrom=FVector::ZeroVector;
+    // Только для выбора диагонали будущего шага. Не выдаёт следующую команду.
+    FVector PreviewExit=FVector::ZeroVector;
+    TSharedPtr<Motion::Leap::Cat::FPreview> GroundPreview,NextGround;
+    bool Regrouped=false;
     TOptional<FBeholderMotionGoal> Preview;
     FVector Normal=FVector::ZeroVector;
     int Selected=INDEX_NONE;
@@ -47,6 +53,8 @@ static const FBeholderMotionGoal* SurfaceTarget(const FPlan& P,bool Preview)
 
 static int PlanSurface(AActor* Navigator,AActor* Body,AActor* Goal,const TSharedPtr<FPlan>& Old,
     UBeholderCombatDummy* Dummy,TSharedPtr<FPlan>& Plan,FVector TerminalNormal);
+static void ForecastEdge(FPlan& P,const FPlan::FArrival* Early=nullptr,int Serial=INDEX_NONE,
+    AActor* Navigator=nullptr,const FTransform* Destination=nullptr);
 
 namespace Motion
 {
@@ -80,7 +88,6 @@ static TSharedPtr<FPlan> From(const FPlan& Source)
     auto& S=Plan->Route[0];
     Plan->Directed=true;
     Plan->Dynamics=Source.Dynamics;
-    Plan->PouncePreview=Source.PouncePreview;
     // У проходной точки навигатор уже мог завершить окно и снять Running.
     // Остаток текущего кадра принадлежит телу, а не завершённой команде.
     if (Source.Running || (Source.Effort.Hands.Coupled && !Source.Deploying))
@@ -213,7 +220,7 @@ static bool ResumeWithoutField(FPlan& P)
     const auto& A=P.Route[P.Cursor];
     if (!P.Flow || P.Directed || P.Prescribed || P.Spatial || P.Assist || P.Vault || P.MovingDeck ||
         P.Opening || P.Pivoting || P.Checked+1!=P.Route.Num() || P.Cursor>=P.TravelEnd() ||
-        A.Swing<0 || A.Arrest || A.Falling || Holds(A)!=3 || P.Dynamics.Velocity.IsNearlyZero())
+        A.Swing<0 || A.Arrest || A.Falling || Holds(A)!=3 || Still(P))
         return P.PrepareDynamics(P.Checked);
 
     const auto& Start=P.Dynamics;
@@ -232,16 +239,24 @@ static bool ResumeWithoutField(FPlan& P)
             return true;
         }
     }
+    // При наклоне на месте поступательной скорости может ещё не быть.
+    // Не растягивать остаток наклона без поля: сначала вернуть четвёртую
+    // опору прямым расчётом из фактических скоростей шара и кистей.
+    const bool TurningInPlace=Start.Velocity.IsNearlyZero() && !Start.Omega.IsNearlyZero();
+    if (TurningInPlace && P.CatchBank(FVector::ZeroVector)) return true;
     if (P.PrepareDynamics(P.Checked,true))
     {
         const auto Mid=Midpoint(Start,P.Center(Next),Next.Body.GetRotation(),P.RatesOfBody[P.Cursor+1],Next.Seconds);
-        if ((Mid.Linear|Start.Velocity)>=0. && (P.RatesOfBody[P.Cursor+1].Linear|Start.Velocity)>=0.) return true;
+        const auto& Exit=P.RatesOfBody[P.Cursor+1];
+        if ((Mid.Linear|Start.Velocity)>=0. && (Exit.Linear|Start.Velocity)>=0. &&
+            (!TurningInPlace || ((Mid.Angular|Start.Omega)>=0. && (Exit.Angular|Start.Omega)>=0.))) return true;
     }
 
     // На трёх опорах поле могло нести значительную долю веса. Если
     // продолжать до далёкой посадки уже нельзя, тормозим тремя лапами
     // и ищем раннее касание под свободной кистью, сохраняя её скорость.
-    if (P.CatchBank(FVector::ZeroVector)) return true;
+    if (!TurningInPlace && P.CatchBank(FVector::ZeroVector)) return true;
+    if (Start.Velocity.IsNearlyZero()) return false;
 
     // Оставить кистям проверенные траектории и те же места посадки.
     // При необходимости раньше вернуть четвёртую опору, чтобы она
@@ -869,6 +884,52 @@ static bool Redirect(const FPlan& Source,FPlan& P,const FGoal& Goal,FWindowScore
     return false;
 }
 
+static TSharedPtr<FPlan> ReceiveStride(const TSharedPtr<FPlan>& P,const FGoal& Goal)
+{
+    // Конечная скорость допустима только вместе с проверенным принимающим шагом.
+    P->Flow=true;
+    P->FinalSpeed=FSpeed{Goal.Velocity,Goal.AngularVelocity};
+    P->Forecast(0.,1,0.);
+    if (!P->Ahead || P->Ahead->Route.Num()<2 || P->Ahead->Baking.IsValid())
+    {
+        UE_LOG(LogTemp,Verbose,TEXT("Stride exit has no continuation at %s"),*P->End.GetLocation().ToString());
+        return nullptr;
+    }
+    auto& Next=*P->Ahead;
+    FSweepBatch Sweeps;
+    while (Next.Checked+1<Next.Route.Num())
+        if (!Next.PreflightNext(Sweeps)) return nullptr;
+    if (!Next.PrepareDynamics(Next.Checked,true))
+    {
+        UE_LOG(LogTemp,Verbose,TEXT("Stride exit loads rejected at %s"),*P->End.GetLocation().ToString());
+        return nullptr;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Surface stride through %s next %d reach %d"),
+        *Goal.Center.ToString(),Next.Checked,Next.ReachBeats.Num());
+    return P;
+}
+
+static TSharedPtr<FPlan> ThroughStride(const FPlan& Source,const FGoal& Goal,AActor* Nav,AActor* Marker)
+{
+    if (!Source.PouncePreview || !Source.PouncePreview->Ready() || !Still(Source) || !Balanced(Source) ||
+        !IsTelekinesisSuppressed(Source.Host.Get()) || FacingRequests.Contains(Source.Host)) return nullptr;
+    auto P=From(Source);
+    if (!P || P->Assist) return nullptr;
+    P->Owner=Nav;
+    P->Target=Marker;
+    P->Intent=Marker->GetActorTransform();
+    P->Tempo=GaitDrive::MovementRate(P->Host.Get(),Nav);
+    P->Pace=P->RequestedPace=IndexOf(Nav,"Pace");
+    P->Traffic->Observe(Nav->GetWorld(),P->Dynamics.Center,P->BoundsQuery);
+    if (!P->Traffic->Moving.IsEmpty()) return nullptr;
+    P->Credit=0.;
+    TOptional<FWindowScore> Score;
+    if (!Leap::Bounds(*P,Goal,Score)) return nullptr;
+    return ReceiveStride(P,Goal);
+}
+
+#include "GaitGroundFlow.inl"
+
 // У навигационного желания обязательна опора на выходе. На рельефе
 // расстановки сравнивают SelectSupports и ChooseStride. На подходе к цели
 // есть ещё два варианта: принять её на старых захватах или завершить
@@ -877,6 +938,33 @@ static bool Redirect(const FPlan& Source,FPlan& P,const FGoal& Goal,FWindowScore
 static bool SelectSurface(const FPlan& Source,FMotionOrder& Order,const FGoal& Goal,
     AActor* Nav,AActor* Marker,TSharedPtr<FPlan>& Result)
 {
+    if (!Source.Running && Order.Normal.IsZero() && !Order.Recovering && !Order.FinishSquare)
+    {
+        if (auto Turn=GroundFlow::Align(Source,Goal,Nav,Marker))
+        {
+            Result=MoveTemp(Turn);
+            Order.Method="Stance";
+            return true;
+        }
+        if (auto Flow=GroundFlow::Take(Source,Order,Goal,Nav,Marker))
+        {
+            Result=MoveTemp(Flow);
+            Order.Method="Stride";
+            return true;
+        }
+        if (Order.GroundPreview) return false;
+    }
+    if (Goal.CruiseSpeed>0. && !Goal.Velocity.IsZero() && !Goal.Stealth && Order.Preview &&
+        Order.Normal.IsZero() && IsTelekinesisSuppressed(Source.Host.Get()))
+    {
+        if (auto Fast=ThroughStride(Source,Goal,Nav,Marker))
+        {
+            Result=MoveTemp(Fast);
+            Order.Method="Stride";
+            return true;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Surface stride unavailable, checking terrain"));
+    }
     auto Pending=MoveTemp(Order.FinishSquare);
     TSharedPtr<FPlan> Path;
     if (PlanSurface(Nav,Source.Host.Get(),Marker,Plans.FindRef(Source.Host),nullptr,Path,Order.Normal)!=1)
@@ -1045,6 +1133,7 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
             if (!P) return false;
             bool More=false;
             FWindowScore Score;
+            TOptional<FWindowScore> CheckedScore;
             if (Method=="Handoff")
             {
                 if (!Redirect(Source,*P,Goal,Score)) return false;
@@ -1063,9 +1152,13 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
                     return false;
                 }
             }
-            else if (Method=="Bound")
+            else if (Method=="Stride" && Source.Running && Source.CatPath && Source.CatPath->Pace.Num())
             {
-                if (!Ground || !Leap::Bounds(*P,Goal)) return false;
+                if (!Leap::Cat::Build(*P,Goal,CheckedScore,&Source)) return false;
+            }
+            else if (Method=="Bound" || Method=="Stride")
+            {
+                if (!Ground || !Leap::Bounds(*P,Goal,CheckedScore)) return false;
             }
             else if (Method=="Jump")
             {
@@ -1129,7 +1222,8 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
             // При развороте на месте продолжением будет поступательный ход.
             // Сравнивать длины частичных проходов только по приближению к цели.
             const double Horizon=More && Range>Remaining+.01 ? Range/(Range-Remaining) : 1.;
-            if (Method!="Handoff" && Method!="CatchStride" && !Score.Evaluate(*P,Horizon)) return false;
+            if (CheckedScore) Score=*CheckedScore;
+            else if (Method!="Handoff" && Method!="CatchStride" && !Score.Evaluate(*P,Horizon)) return false;
             ++Candidates;
             const bool Quiet=Goal.Stealth && Method!="Levitate";
             const bool BestQuiet=Goal.Stealth && Selected!="Levitate";
@@ -1153,6 +1247,12 @@ static bool Select(const FPlan& Source,FMotionOrder& Order,TSharedPtr<FPlan>& Re
                 if (!Try(Goal.Bounds ? "Bound" : "Jump") && Ground && !Goal.Bounds && !Source.JumpWindow && !Source.Assist &&
                     !Source.Vault && !Source.Spatial && !Source.MovingDeck &&
                     (!Still(Source) || !Balanced(Source))) Try("Handoff");
+            }
+            else if (Goal.CruiseSpeed>0.)
+            {
+                const bool Moving=Source.Running && Source.CatPath && Source.CatPath->Pace.Num() && !Still(Source);
+                if ((Ground || Moving) && !Goal.Stealth) Try("Stride");
+                if (!Candidates && Ground && !Moving) Try("Walk");
             }
             else
             {
@@ -1228,7 +1328,8 @@ static void Install(AActor* Body,const TSharedPtr<FPlan>& Plan,const TSharedPtr<
         {
             Order->Interrupted=Current;
         }
-        else if (Source && !Source->Directed && (Source->Running || Current))
+        else if (Source && (Source->Running || Current) && (!Source->Directed ||
+            (Source->CatPath && Source->Running && Current && Current->Method=="Stride" && !Current->Reached)))
         {
             auto* Nav=Source->Owner.Get();
             if (Nav && (!Current || Current->Navigator==Nav) &&
@@ -1241,6 +1342,8 @@ static void Install(AActor* Body,const TSharedPtr<FPlan>& Plan,const TSharedPtr<
         }
     }
     P.Running=true;
+    if (Order->Method=="Walk" && P.PouncePreview && P.PouncePreview->Walk)
+        P.PouncePreview->Walk->Arm(P);
     P.Serial=IndexOf(Body,"GaitCommandSerial")+1;
     SetIndex(Body,"GaitCommandSerial",P.Serial);
     SetIndex(Body,"GaitResult",1);
@@ -1297,6 +1400,12 @@ static bool HandBack(AActor* Body,AActor* Nav,AActor* Goal,FPlan& P)
     P.Directed=false;
     P.Owner=Nav;
     Status.Order=Order->Interrupted;
+    if (Status.Order)
+    {
+        Status.Order->Regrouped=Order->Method=="Regroup";
+        Status.Order->GroundPreview.Reset();
+        Status.Order->NextGround.Reset();
+    }
     UE_LOG(LogTemp,Display,TEXT("Recovery: replanning %s from %s on %d grips"),
         *Goal->GetName(),*P.Dynamics.Center.ToString(),Holds(P.Route[0]));
     return true;
@@ -1310,7 +1419,7 @@ static bool InMotion(const FPlan& P)
     return !Still(P) || !Balanced(P);
 }
 
-static bool Recover(AActor* Body,FPlan& Source)
+static bool Recover(AActor* Body,FPlan& Source,bool AllowEmergency=true)
 {
     if (!IsValid(Body) || !Body->GetWorld() || !Source.Route.IsValidIndex(Source.Cursor)) return false;
     const auto& A=Source.Route[Source.Cursor];
@@ -1332,7 +1441,7 @@ static bool Recover(AActor* Body,FPlan& Source)
         if (Free ? (Coast(Body,Source,.1) || PlanRecovery(Body,Source)) :
             (PlanRecovery(Body,Source) || Coast(Body,Source,.1))) return true;
     }
-    return EnterEmergency(Body,Source);
+    return AllowEmergency && EnterEmergency(Body,Source);
 }
 
 // Если закрытая кисть у пола мешает начать тормозной вылет, разрешить
@@ -1414,11 +1523,31 @@ static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
     if (Obstacle && Recover(Body,P)) return true;
     double Budget=Obstacle ? FMath::Min(P.Credit,BrakeWindow) : P.Credit;
     int Next=P.Cursor;
+    // Опубликовать первый проход порога, даже если он внутри длинной
+    // передачи веса. Не расходовать остаток кадра до смены желания.
+    if (P.PounceTail>0. && P.PounceAt==Next+1 && Budget>=.0002)
+    {
+        const double Left=P.Route[P.PounceAt].Seconds-P.PounceTail;
+        if (Left>=.0002)
+        {
+            double Cut=FMath::Min(Left,Budget);
+            if (Cut<Left && Left-Cut<.0002 && Left>=.00042) Cut=Left*.5;
+            return P.CommitChecked(Body,Next,nullptr,Cut);
+        }
+    }
     while (Next<P.Checked && Budget+1.e-9>=P.Route[Next+1].Seconds)
     {
         const auto& A=P.Route[Next];
         const auto& B=P.Route[Next+1];
-        if (Next>P.Cursor && (A.Swing!=B.Swing || A.Partner!=B.Partner || A.Falling!=B.Falling)) break;
+        if (Next>P.Cursor)
+        {
+            if (A.Swing!=B.Swing || A.Partner!=B.Partner) break;
+            // Если кадр без опор уже был, последний подшаг полёта можно
+            // довести до касания. Само касание завершит кадр ниже, после
+            // проверки принимающей опоры. Из толчка сразу в посадку нельзя.
+            const bool Landing=P.CatPath && P.Route[P.Cursor].Falling && A.Falling && B.OpenBeforeLoad;
+            if (A.Falling!=B.Falling && !Landing) break;
+        }
         bool Touch=false,Seat=false,Release=false;
         for (int K=0;K<B.Count();++K)
         {
@@ -1440,7 +1569,8 @@ static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
         if (Seat || (Release && Next>P.Cursor)) break;
         ++Next;
         Budget-=B.Seconds;
-        if (Touch || B.OpenBeforeLoad || (A.Swing>=0 && B.Swing<0)) break;
+        if (Touch || B.OpenBeforeLoad || (A.Swing>=0 && B.Swing<0) || Next==P.PublishGrip || Next==P.PounceAt ||
+            (P.PounceTail>0. && Next+1==P.PounceAt)) break;
     }
     if (Next==P.Cursor && P.Credit>=.0002 && P.CanSubstep(Dt))
         return P.CommitChecked(Body,Next,nullptr,P.Credit);
@@ -1472,7 +1602,7 @@ static bool Run(AActor* Body,FPlan& P,FMotionOrder& Order,double Dt)
         else
         {
             Order.Reached=true;
-            HoldBalance(P);
+            if (!Order.Navigator.IsValid() || Order.Target.Velocity.IsZero()) HoldBalance(P);
         }
     }
     return true;
@@ -1489,12 +1619,20 @@ static void RunFrame(AActor* Body,TSharedPtr<FPlan> Plan,TSharedPtr<FMotionOrder
         if (Plan->LastTime==Body->GetWorld()->GetTimeSeconds()) Dt=0.;
         if (Dt<=0. && Plan->Credit<=1.e-8) return;
         const double Available=Plan->Credit+Dt,Before=Plan->Simulated;
+        const int Start=Plan->Cursor;
         const bool Advanced=Run(Body,*Plan,*Order,Dt);
         Dt=0.;
         if (Plans.FindRef(Body)==Plan)
         {
             if (Advanced)
             {
+                if (Plan->Cursor>Start && Plan->Cursor==Plan->PublishGrip) return;
+                // На редком кадре пройти несколько смен опоры. Между
+                // ними Run проверяет фактическое касание и остаток времени.
+                if (Plan->CatPath && Plan->CatPath->Pace.Num() && !Order->Reached &&
+                    Plan->Cursor>Start && Plan->Credit>=.0002 && !Order->Reconsider) continue;
+                if (Plan->CatPath && !Order->Reconsider && !Order->Reached &&
+                    Leap::Cat::PaidLaunch(*Plan,Order->Target,Start)) continue;
                 // Окно Coast короче кадра при частоте ниже 10 Гц. После
                 // последнего подшага продолжить с фактическими импульсами.
                 // При серии укороченных прогнозов остаток берёт прямой расчёт.
@@ -1506,7 +1644,22 @@ static void RunFrame(AActor* Body,TSharedPtr<FPlan> Plan,TSharedPtr<FMotionOrder
             {
                 Plan->Credit=FMath::Max(0.,Available-(Plan->Simulated-Before));
                 if (!Plan->Live(Body,false)) { Plan->Stop(Body,-1); return; }
-                if (!(Refused++==0 ? Recover(Body,*Plan) : EnterEmergency(Body,*Plan))) return;
+                if (Plan->Emergency)
+                {
+                    // В начале кадра могли пройти другие пачки. После отказа
+                    // последней нельзя снова запустить Physics с той же позы.
+                    // ResumeBank может сменить исполнителя внутри того же плана.
+                    if (!Recover(Body,*Plan,false))
+                    {
+                        Order->Unreachable=true;
+                        Order->Reconsider=false;
+                        Plan->BlockedRevision=Conditions.FindChecked(Body).LoadRevision;
+                        Refuse(Body,TEXT("Нет допустимого физического подшага"),Plan->Obstructed);
+                        Plan->Stop(Body,-2);
+                        return;
+                    }
+                }
+                else if (!(Refused++==0 ? Recover(Body,*Plan) : EnterEmergency(Body,*Plan))) return;
             }
         }
         Plan=Plans.FindRef(Body);
@@ -1533,6 +1686,13 @@ void TickMotions(UWorld* World,double Seconds)
             {
                 const double Now=World->GetTimeSeconds();
                 if (!Plan->Effort.Hands.Coupled || Plan->StrikeSlot>=0) continue;
+                if (Plan->BlockedRevision && *Plan->BlockedRevision==Conditions.FindChecked(Body).LoadRevision)
+                {
+                    const auto& Held=Plan->Route[Plan->Cursor];
+                    int K=0;
+                    while (K<Held.Count() && (!Held.Loaded(K) || Plan->Current(Held.Foot(K)))) ++K;
+                    if (K==Held.Count()) continue;
+                }
                 if (!Motion::InMotion(*Plan) && Motion::HoldUntil(*Plan,Now)) continue;
                 if (Plan->LastTime==Now && Motion::Still(*Plan)) continue;
                 if (Motion::Recover(Body,*Plan))
@@ -1559,6 +1719,9 @@ void TickMotions(UWorld* World,double Seconds)
         }
         auto Order=Conditions.FindChecked(Body).Order;
         if (!Order) continue;
+        // Сквозной ход уже обслужен очередью желаний. Остаток кадра
+        // принимает следующий шаг, включая кадр последнего касания.
+        if (Order->Navigator.IsValid() && Order->Method=="Stride" && !Order->Recovering) continue;
         if (Order->Recovering && Order->Reached && Order->Interrupted &&
             !Order->Navigator.IsValid() && !Order->Interrupted->Navigator.IsValid() &&
             Motion::Still(*Plan) && Motion::Balanced(*Plan) && Motion::Holds(Plan->Route[Plan->Cursor])>=3 &&

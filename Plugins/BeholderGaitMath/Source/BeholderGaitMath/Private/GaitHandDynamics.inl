@@ -163,12 +163,12 @@ static GaitDynamics::FWrench WristLoad(const FPlan& P,const FSample& A,const FSa
 
 bool FPlan::Coupled(const FSample& A,const FSample& B,const GaitDynamics::FWrench& Request,
     const GaitDynamics::FHands& Hands,GaitDynamics::FForces& Forces,int Release,
-    const GaitDynamics::FForces* Aim) const
+    const GaitDynamics::FForces* Aim,bool GuardLift) const
 {
     using namespace GaitDynamics;
     const auto Cost=WristLoad(*this,A,B,Request,Hands);
     FWrench External{Request.Force+Cost.Force,Request.Torque+Cost.Torque};
-    if (!Resolve(B,&A,External,Forces,Release,Aim,&Hands))
+    if (!Resolve(B,&A,External,Forces,Release,Aim,&Hands,GuardLift))
     {
         UE_LOG(LogTemp,VeryVerbose,TEXT("Inertia solve swing %d unload %d force %s torque %s"),
             B.Swing,Release,*External.Force.ToString(),*External.Torque.ToString());

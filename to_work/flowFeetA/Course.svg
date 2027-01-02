@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1360" width="1220" height="1360" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Трасса T · совместное движение корпуса и лап</title>
+<desc id="desc">Секунды мира и число отдельных переносов от выдачи желания до следующей цели. Время ожидания включено. Ниже — скорость и взмахи между 80,4 и 96 м по времени физики.</desc>
+<rect x="0.00" y="0" width="1220.00" height="1360" rx="0" fill="#f1f6f8"/>
+<text x="44" y="49" font-size="32" fill="#122e40" font-weight="600" text-anchor="start">Трасса T   /   Шаг с переносом корпуса</text>
+<text x="44" y="82" font-size="19" fill="#495f74" font-weight="400" text-anchor="start">UE 5.9   ·   206 м от стойки   ·   без телекинеза   ·   3 500 Н/с на лапу   ·   8 Гц   ·   с учётом ожиданий</text>
+<rect x="44.00" y="107" width="366.00" height="97" rx="14" fill="white"/>
+<text x="63" y="137" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">Время мира, с</text>
+<text x="63" y="179" font-size="29" fill="#008675" font-weight="600" text-anchor="start">4884,9 → 4639,1</text>
+<rect x="426.00" y="107" width="366.00" height="97" rx="14" fill="white"/>
+<text x="445" y="137" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">Переносы лап</text>
+<text x="445" y="179" font-size="29" fill="#008675" font-weight="600" text-anchor="start">1033 → 974</text>
+<rect x="808.00" y="107" width="366.00" height="97" rx="14" fill="white"/>
+<text x="827" y="137" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">Взмах при неподвижном корпусе, с</text>
+<text x="827" y="179" font-size="29" fill="#008675" font-weight="600" text-anchor="start">96,9 → 45,1</text>
+<rect x="44.00" y="226" width="1130.00" height="443" rx="14" fill="white"/>
+<text x="64" y="261" font-size="19" fill="#122e40" font-weight="600" text-anchor="start">Участок</text>
+<rect x="330.00" y="248" width="24.00" height="12" rx="3" fill="#7087a4"/>
+<text x="361" y="261" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">splitFixB</text>
+<rect x="453.00" y="248" width="24.00" height="12" rx="3" fill="#008675"/>
+<text x="484" y="261" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">flowFeetA</text>
+<text x="965" y="261" font-size="18" fill="#495f74" font-weight="600" text-anchor="end">Время мира, с</text>
+<text x="1152" y="261" font-size="18" fill="#495f74" font-weight="600" text-anchor="end">Переносы</text>
+<text x="64" y="299" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№5</text>
+<text x="126" y="299" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">К разрыву</text>
+<rect x="330.00" y="284" width="74.29" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="297" width="20.32" height="10" rx="3" fill="#008675"/>
+<text x="965" y="299" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">30,6 → 8,4</text>
+<text x="1152" y="299" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">12 → 8</text>
+<text x="64" y="345" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№6</text>
+<text x="126" y="345" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">Разрыв и выход</text>
+<rect x="330.00" y="330" width="320.52" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="343" width="303.84" height="10" rx="3" fill="#008675"/>
+<text x="965" y="345" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">132,1 → 125,2</text>
+<text x="1152" y="345" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">48 → 46</text>
+<text x="64" y="391" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№7</text>
+<text x="126" y="391" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">Перед плиткой</text>
+<rect x="330.00" y="376" width="57.01" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="389" width="10.61" height="10" rx="3" fill="#008675"/>
+<text x="965" y="391" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">23,5 → 4,4</text>
+<text x="1152" y="391" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">8 → 4</text>
+<text x="64" y="437" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№8</text>
+<text x="126" y="437" font-size="18" fill="#122e40" font-weight="600" text-anchor="start">Провал плитки</text>
+<rect x="330.00" y="422" width="450.00" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="435" width="36.99" height="10" rx="3" fill="#008675"/>
+<text x="965" y="437" font-size="18" fill="#122e40" font-weight="600" text-anchor="end">185,5 → 15,2</text>
+<text x="1152" y="437" font-size="18" fill="#122e40" font-weight="600" text-anchor="end">46 → 9</text>
+<text x="64" y="483" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№9</text>
+<text x="126" y="483" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">К блоку</text>
+<rect x="330.00" y="468" width="70.96" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="481" width="38.21" height="10" rx="3" fill="#008675"/>
+<text x="965" y="483" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">29,2 → 15,8</text>
+<text x="1152" y="483" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">12 → 12</text>
+<text x="64" y="529" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№14</text>
+<text x="126" y="529" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">К тонкой плите</text>
+<rect x="330.00" y="514" width="186.19" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="527" width="148.28" height="10" rx="3" fill="#008675"/>
+<text x="965" y="529" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">76,8 → 61,1</text>
+<text x="1152" y="529" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">22 → 24</text>
+<text x="64" y="575" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№17</text>
+<text x="126" y="575" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">К уступам</text>
+<rect x="330.00" y="560" width="259.27" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="573" width="229.25" height="10" rx="3" fill="#008675"/>
+<text x="965" y="575" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">106,9 → 94,5</text>
+<text x="1152" y="575" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">32 → 34</text>
+<text x="64" y="621" font-size="17" fill="#495f74" font-weight="400" text-anchor="start">№22</text>
+<text x="126" y="621" font-size="18" fill="#122e40" font-weight="400" text-anchor="start">К началу дороги</text>
+<rect x="330.00" y="606" width="320.82" height="10" rx="3" fill="#7087a4"/>
+<rect x="330.00" y="619" width="54.89" height="10" rx="3" fill="#008675"/>
+<text x="965" y="621" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">132,2 → 22,6</text>
+<text x="1152" y="621" font-size="18" fill="#122e40" font-weight="400" text-anchor="end">40 → 28</text>
+<rect x="44.00" y="691" width="1130.00" height="125" rx="14" fill="#17384b"/>
+<text x="64" y="725" font-size="21" fill="white" font-weight="600" text-anchor="start">№ 8   /   Возврат четвёртой лапы после провала на 10 см</text>
+<text x="64" y="759" font-size="18" fill="#92ece0" font-weight="600" text-anchor="start">С прогнозом</text>
+<text x="265" y="759" font-size="18" fill="white" font-weight="400" text-anchor="start">Лапа 0   ·   44,807 м   ·   скорость при срыве 0,336 м/с   ·   до захвата 0,037 с физики</text>
+<text x="64" y="790" font-size="18" fill="#92ece0" font-weight="600" text-anchor="start">Прямой расчёт</text>
+<text x="265" y="790" font-size="18" fill="white" font-weight="400" text-anchor="start">Лапа 0   ·   44,807 м   ·   скорость при срыве 0,336 м/с   ·   до захвата 0,042 с физики</text>
+<text x="44" y="845" font-size="16" fill="#495f74" font-weight="400" text-anchor="start">Отдельные записи срыва с замедлением просмотра. В таблице — два прохода при ×1, без изменения точек маршрута.</text>
+<rect x="44.00" y="873" width="1130.00" height="446" rx="14" fill="white"/>
+<text x="64" y="910" font-size="23" fill="#122e40" font-weight="600" text-anchor="start">№ 22   /   От спуска к дороге: 80,4–96 м</text>
+<text x="1149" y="910" font-size="18" fill="#495f74" font-weight="400" text-anchor="end">28 переносов   ·   22,414 с физики</text>
+<text x="64" y="946" font-size="16" fill="#495f74" font-weight="400" text-anchor="start">м/с</text>
+<rect x="165.00" y="1080" width="963.00" height="1" rx="0" fill="#d8e3e9"/>
+<text x="145" y="1086" font-size="16" fill="#495f74" font-weight="400" text-anchor="end">0</text>
+<rect x="165.00" y="1025" width="963.00" height="1" rx="0" fill="#d8e3e9"/>
+<text x="145" y="1031" font-size="16" fill="#495f74" font-weight="400" text-anchor="end">1</text>
+<rect x="165.00" y="970" width="963.00" height="1" rx="0" fill="#d8e3e9"/>
+<text x="145" y="976" font-size="16" fill="#495f74" font-weight="400" text-anchor="end">2</text>
+<rect x="165.00" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="165.0" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">0</text>
+<rect x="336.86" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="336.8580144473301" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">4</text>
+<rect x="508.72" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="508.7160288946602" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">8</text>
+<rect x="680.57" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="680.5740433419903" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">12</text>
+<rect x="852.43" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="852.4320577893204" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">16</text>
+<rect x="1024.29" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="1024.2900722366505" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">20</text>
+<rect x="1128.00" y="946" width="1.00" height="324" rx="0" fill="#d8e3e9"/>
+<text x="1128.0" y="1295" font-size="15" fill="#495f74" font-weight="400" text-anchor="end">22,41</text>
+<text x="64" y="1295" font-size="16" fill="#495f74" font-weight="400" text-anchor="start">Секунды</text>
+<rect x="196.00" y="1097" width="18.00" height="12" rx="2" fill="#57778d"/>
+<text x="220" y="1109" font-size="16" fill="#122e40" font-weight="400" text-anchor="start">Шаг</text>
+<rect x="294.00" y="1097" width="18.00" height="12" rx="2" fill="#008675"/>
+<text x="318" y="1109" font-size="16" fill="#122e40" font-weight="400" text-anchor="start">Быстрый шаг</text>
+<rect x="461.00" y="1097" width="18.00" height="12" rx="2" fill="#9663af"/>
+<text x="485" y="1109" font-size="16" fill="#122e40" font-weight="400" text-anchor="start">Рысь</text>
+<rect x="561.00" y="1097" width="18.00" height="12" rx="2" fill="#d76a2a"/>
+<text x="585" y="1109" font-size="16" fill="#122e40" font-weight="400" text-anchor="start">Бег</text>
+<rect x="649.00" y="1097" width="18.00" height="12" rx="2" fill="#b42d54"/>
+<text x="673" y="1109" font-size="16" fill="#122e40" font-weight="400" text-anchor="start">Галоп</text>
+<text x="1128" y="1109" font-size="16" fill="#495f74" font-weight="400" text-anchor="end">Цветная полоса — лапа в воздухе</text>
+<text x="145" y="1147" font-size="16" fill="#122e40" font-weight="600" text-anchor="end">Лапа 0</text>
+<rect x="165.00" y="1133" width="963.00" height="15" rx="2" fill="#e6edf1"/>
+<rect x="237.61" y="1133" width="27.53" height="15" rx="0" fill="#57778d"/>
+<rect x="420.50" y="1133" width="4.46" height="15" rx="0" fill="#008675"/>
+<rect x="424.96" y="1133" width="24.58" height="15" rx="0" fill="#008675"/>
+<rect x="535.76" y="1133" width="29.82" height="15" rx="0" fill="#008675"/>
+<rect x="565.57" y="1133" width="3.22" height="15" rx="0" fill="#008675"/>
+<rect x="621.58" y="1133" width="32.22" height="15" rx="0" fill="#b42d54"/>
+<rect x="653.80" y="1133" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="654.70" y="1133" width="1.21" height="15" rx="0" fill="#b42d54"/>
+<rect x="655.91" y="1133" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="696.74" y="1133" width="34.88" height="15" rx="0" fill="#9663af"/>
+<rect x="807.57" y="1133" width="16.66" height="15" rx="0" fill="#008675"/>
+<rect x="824.24" y="1133" width="14.16" height="15" rx="0" fill="#008675"/>
+<rect x="976.97" y="1133" width="27.96" height="15" rx="0" fill="#57778d"/>
+<text x="145" y="1180" font-size="16" fill="#122e40" font-weight="600" text-anchor="end">Лапа 2</text>
+<rect x="165.00" y="1166" width="963.00" height="15" rx="2" fill="#e6edf1"/>
+<rect x="336.23" y="1166" width="27.96" height="15" rx="0" fill="#57778d"/>
+<rect x="486.38" y="1166" width="16.66" height="15" rx="0" fill="#008675"/>
+<rect x="503.04" y="1166" width="14.16" height="15" rx="0" fill="#008675"/>
+<rect x="578.99" y="1166" width="34.88" height="15" rx="0" fill="#9663af"/>
+<rect x="654.70" y="1166" width="1.21" height="15" rx="0" fill="#b42d54"/>
+<rect x="655.91" y="1166" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="656.81" y="1166" width="32.22" height="15" rx="0" fill="#9663af"/>
+<rect x="689.03" y="1166" width="0.90" height="15" rx="0" fill="#9663af"/>
+<rect x="745.04" y="1166" width="29.82" height="15" rx="0" fill="#008675"/>
+<rect x="774.85" y="1166" width="3.22" height="15" rx="0" fill="#008675"/>
+<rect x="885.65" y="1166" width="4.46" height="15" rx="0" fill="#008675"/>
+<rect x="890.11" y="1166" width="24.58" height="15" rx="0" fill="#008675"/>
+<rect x="1077.27" y="1166" width="27.53" height="15" rx="0" fill="#57778d"/>
+<text x="145" y="1213" font-size="16" fill="#122e40" font-weight="600" text-anchor="end">Лапа 4</text>
+<rect x="165.00" y="1199" width="963.00" height="15" rx="2" fill="#e6edf1"/>
+<rect x="305.68" y="1199" width="27.96" height="15" rx="0" fill="#57778d"/>
+<rect x="472.21" y="1199" width="14.16" height="15" rx="0" fill="#008675"/>
+<rect x="486.38" y="1199" width="16.66" height="15" rx="0" fill="#008675"/>
+<rect x="578.99" y="1199" width="34.88" height="15" rx="0" fill="#9663af"/>
+<rect x="653.80" y="1199" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="654.70" y="1199" width="1.21" height="15" rx="0" fill="#b42d54"/>
+<rect x="655.91" y="1199" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="656.81" y="1199" width="32.22" height="15" rx="0" fill="#9663af"/>
+<rect x="741.82" y="1199" width="3.22" height="15" rx="0" fill="#008675"/>
+<rect x="745.04" y="1199" width="29.82" height="15" rx="0" fill="#008675"/>
+<rect x="861.07" y="1199" width="24.58" height="15" rx="0" fill="#008675"/>
+<rect x="885.65" y="1199" width="4.46" height="15" rx="0" fill="#008675"/>
+<rect x="1045.47" y="1199" width="27.53" height="15" rx="0" fill="#57778d"/>
+<text x="145" y="1246" font-size="16" fill="#122e40" font-weight="600" text-anchor="end">Лапа 6</text>
+<rect x="165.00" y="1232" width="963.00" height="15" rx="2" fill="#e6edf1"/>
+<rect x="205.81" y="1232" width="27.53" height="15" rx="0" fill="#57778d"/>
+<rect x="395.92" y="1232" width="24.58" height="15" rx="0" fill="#008675"/>
+<rect x="420.50" y="1232" width="4.46" height="15" rx="0" fill="#008675"/>
+<rect x="532.54" y="1232" width="3.22" height="15" rx="0" fill="#008675"/>
+<rect x="535.76" y="1232" width="29.82" height="15" rx="0" fill="#008675"/>
+<rect x="620.68" y="1232" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="621.58" y="1232" width="32.22" height="15" rx="0" fill="#b42d54"/>
+<rect x="653.80" y="1232" width="0.90" height="15" rx="0" fill="#b42d54"/>
+<rect x="654.70" y="1232" width="1.21" height="15" rx="0" fill="#b42d54"/>
+<rect x="696.74" y="1232" width="34.88" height="15" rx="0" fill="#9663af"/>
+<rect x="793.41" y="1232" width="14.16" height="15" rx="0" fill="#008675"/>
+<rect x="807.57" y="1232" width="16.66" height="15" rx="0" fill="#008675"/>
+<rect x="946.43" y="1232" width="27.96" height="15" rx="0" fill="#57778d"/>
+<polyline points="170.18,1079.51 180.87,1077.66 191.56,1077.11 202.58,1074.77 207.85,1070.81 218.39,1061.07 229.27,1059.10 234.77,1059.98 239.99,1063.41 250.86,1072.48 261.40,1075.96 266.87,1075.81 277.61,1075.46 288.36,1074.42 299.10,1068.55 309.82,1059.74 320.53,1051.66 331.23,1054.89 336.57,1057.86 347.27,1060.98 358.32,1064.96 368.99,1070.78 379.57,1068.45 390.47,1059.14 401.04,1049.56 411.97,1045.99 422.73,1047.78 428.04,1046.48 438.62,1044.66 449.55,1046.79 460.17,1039.72 470.80,1033.31 476.46,1031.65 487.07,1028.08 497.83,1026.21 503.04,1026.47 514.02,1025.90 519.25,1020.33 530.16,1022.23 535.44,1027.86 540.73,1025.36 551.66,1015.70 562.26,1014.70 567.51,1002.76 572.94,994.55 583.83,1034.04 594.49,1020.44 605.15,1008.04 615.82,967.64 621.28,959.98 626.79,960.88 637.53,971.75 648.27,976.78 659.09,980.12 669.83,1001.31 680.57,993.50 691.23,995.16 701.91,1014.19 712.57,1015.20 723.23,1003.44 734.17,989.21 744.72,1006.82 750.34,1016.14 760.94,1020.00 771.87,1021.43 777.11,1020.26 782.50,1018.74 793.07,1025.48 798.72,1028.12 809.31,1028.19 820.07,1025.63 825.30,1023.59 836.27,1023.20 841.59,1024.98 852.21,1037.24 863.12,1052.92 873.70,1058.34 884.62,1062.80 889.79,1061.33 895.23,1057.37 905.82,1051.22 916.62,1050.51 927.51,1052.01 938.09,1055.78 948.84,1058.86 959.54,1058.19 970.25,1061.90 975.68,1061.77 981.11,1059.17 991.81,1053.67 1002.51,1055.97 1008.05,1058.35 1018.79,1066.36 1029.53,1074.66 1040.28,1075.65 1050.91,1075.25 1061.79,1073.06 1072.33,1071.08 1077.95,1071.23 1088.48,1070.07 1099.36,1070.34 1104.80,1071.43 1115.43,1069.66 1126.07,1069.62" fill="none" stroke="#008675" stroke-width="3" stroke-linejoin="round"/>
+<text x="190" y="966" font-size="16" fill="#008675" font-weight="600" text-anchor="start">Скорость центра масс вдоль трассы</text>
+<text x="44" y="1344" font-size="16" fill="#495f74" font-weight="400" text-anchor="start">Линия — измерения в Play. Полосы — интервалы принятого плана, включая перекрытия короче кадра.</text>
+</svg>

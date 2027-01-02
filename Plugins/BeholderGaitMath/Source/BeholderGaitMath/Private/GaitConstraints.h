@@ -16,6 +16,22 @@ struct FTetherGuide
     // Оставшаяся часть троса кончается у её основания.
     FVector Wrist=FVector::ZeroVector;
 
+    // При полном вылете ребро может оказаться между двумя шарнирами.
+    // Оставить место для хорды секции в том же расчёте, что и для капсулы.
+    double Offset(FVector Lip,FVector Socket,FVector Tip,double Tube,double Link)
+    {
+        const auto Bend=Lip+(Near+Far)*(Tube+.35);
+        // Центр коробки вдоль ребра произволен: он не должен менять
+        // ни угол перегиба, ни зазор у левой и правой кисти.
+        const auto In=FVector::VectorPlaneProject(Bend-Socket,Axis);
+        const auto Out=FVector::VectorPlaneProject(Tip-Bend,Axis);
+        const double Cosine=In.GetSafeNormal()|Out.GetSafeNormal();
+        const double Pad=Cosine>.85 ? Tube+.35 :
+            FMath::Max(Tube+.35,(Tube+.15)*UE_DOUBLE_INV_SQRT_2+.25*Link);
+        Edge=Lip+(Near+Far)*Pad;
+        return Pad;
+    }
+
     double Path(FVector A,FVector B,FVector& Point,FVector* Last=nullptr) const
     {
         B-=Wrist;
@@ -32,6 +48,15 @@ struct FTetherGuide
         Point=Edge+In*Axis-Side*Far;
         if (Last) *Last=Edge+Out*Axis;
         return FMath::Sqrt(Total*Total+FMath::Square((A-B)|Axis))+Wrist.Size();
+    }
+
+    bool Unwrapped(FVector Start,FVector End,FVector Tip) const
+    {
+        // Нулевая длина Path сама по себе не доказывает распрямление:
+        // контакт мог выйти за конечную кромку или за соседнюю грань.
+        FVector Point;
+        const auto U=End-Edge,V=Tip-Wrist-Edge;
+        return Path(Start,Tip,Point)>0. && (U|Near)>=0. && (V|Far)>=0. && ((U^V)|Axis)>=0.;
     }
 };
 
@@ -71,7 +96,7 @@ inline void ConstrainHands(TArrayView<FBeholderInertialHand> Hands,FVector Cente
             auto* Guide=Guides && Guides[I].HalfSpan>0. ? Guides+I : nullptr;
             const double Length=Guide ? Guide->Path(H.Socket,H.Position,Point,&Last) : 0.;
             if (Length>0.) Axis=(Point-H.Socket).GetSafeNormal();
-            const auto EndAxis=Length>0. ? (H.Position-Guide->Wrist-Last).GetSafeNormal() : Axis;
+            bool Wrapped=Length>0.;
             double Speed;
             if (Drift>0.)
             {
@@ -79,8 +104,27 @@ inline void ConstrainHands(TArrayView<FBeholderInertialHand> Hands,FVector Cente
                 const double Angle=TurnVector.Size();
                 const auto Rotated=Angle>1.e-15 ? FQuat(TurnVector/Angle,Angle).RotateVector(Arm) : Arm;
                 const auto End=Ray+(H.Velocity-BodyVelocity)*Drift+Arm-Rotated;
-                FVector Next;
-                const double Span=Guide ? Guide->Path(H.Position-End,H.Position,Next) : 0.;
+                const auto Tip=H.Position+H.Velocity*Drift;
+                const auto Socket=Tip-End;
+                FVector Next=FVector::ZeroVector,Outer=FVector::ZeroVector;
+                const double Span=Guide ? Guide->Path(Socket,Tip,Next,&Outer) : 0.;
+                // Гнездо может зайти за ребро и выбрать остаток длины
+                // за один подшаг. Направление импульса, реакцию когтей
+                // и нагрузку ребра брать из того же пути, что и длину.
+                if (Span>0. && !Wrapped)
+                {
+                    Point=Next;
+                    Last=Outer;
+                    Axis=(Point-Socket).GetSafeNormal();
+                    Wrapped=true;
+                }
+                else if (!Span && Wrapped && Guide->Unwrapped(H.Socket,Socket,Tip))
+                {
+                    // На выходе за касательную длина уже прямая. Ребро
+                    // не принимает импульс, даже если трос опять натянут.
+                    Axis=End.GetSafeNormal();
+                    Wrapped=false;
+                }
                 Speed=((Span>0. ? Span : End.Size())-H.Reach)/Drift;
             }
             else
@@ -98,8 +142,9 @@ inline void ConstrainHands(TArrayView<FBeholderInertialHand> Hands,FVector Cente
             H.TensionImpulse+=Delta;
             if (H.Anchored)
             {
+                const auto EndAxis=Wrapped ? (H.Position-Guide->Wrist-Last).GetSafeNormal() : Axis;
                 H.SupportImpulse+=EndAxis*Delta;
-                if (Length>0.)
+                if (Wrapped)
                 {
                     const auto Side=Last==Point ? Axis : (Last-Point).GetSafeNormal();
                     Guide->LowerImpulse+=(Axis-Side)*Delta;

@@ -5,6 +5,10 @@ bool FPlan::CatchBank(FVector Push,AActor* Resume)
 {
     using namespace GaitDynamics;
     const auto& A=Route[Cursor];
+    if (CatPath || Resume)
+        UE_LOG(LogTemp,Verbose,TEXT("Bank entry at %s up %.8f count %d coupled %d falling %d arrest %d missing %d partner %d v %s w %s stored %.6f"),
+            *Dynamics.Center.ToString(),A.Up().Z,A.Count(),Effort.Hands.Coupled,A.Falling,A.Arrest,
+            A.Missing,A.Partner,*Dynamics.Velocity.ToString(),*Dynamics.Omega.ToString(),CatWork.Stored);
     if (!Effort.Hands.Coupled || A.Count()!=4 || A.Falling || A.Arrest || A.Up().Z<.98 ||
         A.Missing || A.Partner>=0) return false;
     auto Trial=Continuation(A);
@@ -122,17 +126,75 @@ bool FPlan::CatchBank(FVector Push,AActor* Resume)
         UE_LOG(LogTemp,Verbose,TEXT("Bank missing %d after %.2f s"),Hit.Missing,P.Route.Num()*Dt);
         return false;
     }
-    const auto EndAngle=(FQuat::FindBetweenNormals(A.Up(),Up)*A.Body.GetRotation()).GetNormalized();
-    auto EndCenter=State.Center+State.Velocity*.15;
+    const auto Level=(FQuat::FindBetweenNormals(A.Up(),Up)*A.Body.GetRotation()).GetNormalized();
+    auto Stop=State.Center+State.Velocity*.15;
     double Floor=-BIG_NUMBER;
     for (int K=0;K<4;++K)
     {
         P.Goals[K]=Hit.Foot(K);
         Floor=FMath::Max(Floor,Hit.Foot(K).Point.Z);
     }
-    EndCenter.Z=Floor+105.;
+    Stop.Z=Floor+105.;
+    // Если оборвался наземный шаг, две передние кисти могут быть уже
+    // у финиша. Пока гасим крен, сократим наибольший продольный вылет
+    // на фактических четырёх опорах. Старая траектория даёт только курс:
+    // каждую позу торможения и все реакции рассчитываем заново.
+    const bool Forward=CatPath && CatPath->Surface && !CatPath->Steps.IsEmpty();
+    auto Balance=Stop;
+    TOptional<FVector> Departure;
+    auto Facing=Level;
+    if (Forward)
+    {
+        const auto Goal=CatPath->State(CatPath->Steps.Last().At(1.));
+        const auto Axis=CatPath->Frame.GetAxisX();
+        double Rear=BIG_NUMBER,Front=-BIG_NUMBER;
+        for (int K=0;K<4;++K)
+        {
+            const double X=(Hit.Foot(K).Head()-Stop)|Axis;
+            Rear=FMath::Min(Rear,X);
+            Front=FMath::Max(Front,X);
+        }
+        const double Left=(Goal.Center-Stop)|Axis;
+        const double Lead=FMath::Clamp((Rear+Front)*.5,0.,FMath::Max(0.,Left));
+        Balance+=Axis*Lead;
+        const auto Side=CatPath->Frame.GetAxisY();
+        Balance+=Side*FMath::Clamp((Goal.Center-Stop)|Side,-Lead,Lead);
+        Facing=Goal.Orientation;
+        // При перекрещённой стойке минимум вылета ещё не гарантирует
+        // места для взмаха. Пока все кисти закреплены, ищем ближайший
+        // конец торможения, из которого можно начать короткий шаг.
+        const double LeftToGo=Left-Lead;
+        if (LeftToGo>1. && LeftToGo<=165.)
+        {
+            auto ClearForStep=[&](FVector At)
+            {
+                for (int K=0;K<2;++K)
+                {
+                    const auto Socket=Facing.RotateVector(GaitPounce::Arm(K));
+                    const auto Rear=(Socket+(At-Hit.Foot(K).Head())*.01).GetSafeNormal();
+                    const auto Mount=Facing.RotateVector(GaitPounce::Arm(K+2))-Socket;
+                    const auto Hand=(Hit.Foot(K+2).Head()-Hit.Foot(K).Head())*.01;
+                    const auto N=GaitPounce::PairNormal(Rear,Mount,Hand);
+                    if ((N|Mount)<GaitPounce::MountGap || (N|Hand)<GaitPounce::HandGap ||
+                        Hand.Size()<GaitPounce::HeadGap) return false;
+                }
+                return true;
+            };
+            if (!ClearForStep(Balance))
+                for (double Extra=1.;Extra+1.<=LeftToGo;Extra+=1.)
+                {
+                    const auto At=Balance+Axis*Extra;
+                    if (!ClearForStep(At)) continue;
+                    Departure=At;
+                    break;
+                }
+        }
+    }
+    for (int Choice=Departure.IsSet() ? -1 : Forward ? 0 : 1;Choice<2;++Choice)
     for (const double T:{.8,1.4,2.2,3.5})
     {
+        const auto& EndCenter=Choice<0 ? Departure.GetValue() : Choice ? Stop : Balance;
+        const auto& EndAngle=Choice>0 ? Level : Facing;
         auto TrialState=State;
         auto TrialLoads=Loads;
         P.Route.SetNum(P.Suspension.Num(),EAllowShrinking::No);
@@ -180,6 +242,9 @@ bool FPlan::CatchBank(FVector Push,AActor* Resume)
                 UE_LOG(LogTemp,Verbose,TEXT("Bank live refused"));
                 return false;
             }
+            if (Choice<0)
+                UE_LOG(LogTemp,Display,TEXT("Bank departure from %s to %s on four grips"),
+                    *Balance.ToString(),*EndCenter.ToString());
             UE_LOG(LogTemp,Display,TEXT("Lower bank regained: %d substeps, %.2f s brake"),P.Suspension.Num()-1,T);
             *this=MoveTemp(P);
             return true;

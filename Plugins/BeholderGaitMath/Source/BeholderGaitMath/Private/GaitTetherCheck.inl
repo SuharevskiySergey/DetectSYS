@@ -2,6 +2,58 @@
 // копия позы с поднятым корпусом. Ничего не передаётся актору или React.
 namespace Tether
 {
+// Хорда в начале шага свободна, в конце уже режет угол. Вылета
+// хватает ровно до касательной, дальше работает реакция ребра.
+static bool CheckFirstWrap()
+{
+    FTetherGuide Guides[8];
+    auto& G=Guides[0];
+    G.Edge=FVector::ZeroVector;
+    G.Near=FVector::UpVector;
+    G.Far=FVector::ForwardVector;
+    G.Axis=G.Near^G.Far;
+    G.HalfSpan=80.;
+    FBeholderInertialHand Hands[8];
+    auto& H=Hands[0];
+    H.Anchored=true;
+    H.Position=FVector(30.,0.,-60.);
+    H.Socket=FVector(-29.,0.,60.);
+    FVector Before,After;
+    const auto End=H.Socket-FVector(3.,0.,0.);
+    H.Reach=(H.Position-End).Size()+.0005;
+    if (G.Path(H.Socket,H.Position,Before) || G.Path(End,H.Position,After)<=H.Reach) return false;
+    const auto Entry=FVector(-300.,0.,0.);
+    FVector V=Entry,W=FVector::ZeroVector;
+    ConstrainHands(MakeArrayView(Hands),H.Socket,V,W,.01,0,Guides);
+    const auto Impulse=(V-Entry)*(.01*BodyMass);
+    const auto Difference=Impulse-H.SupportImpulse-G.EdgeImpulse;
+    UE_LOG(LogTemp,Display,TEXT("Guide first wrap tension %.9g edge %.9g error %.9g"),
+        H.TensionImpulse,G.EdgeImpulse.Size(),Difference.Size());
+    if (!(H.TensionImpulse>0. && (G.EdgeImpulse|G.Near)>0. && (G.EdgeImpulse|G.Far)>0. &&
+        Difference.IsNearlyZero(1.e-8) && W.IsZero())) return false;
+
+    // Обратный случай: в начале хорда перекрыта, но длины хватает.
+    // При новом натяжении за касательной нагрузку несут только когти.
+    H.Socket=FVector(-31.,0.,60.);
+    const auto Free=FVector(-30.,0.,64.);
+    H.Reach=(H.Position-Free).Size()-.01;
+    const auto Via=G.Path(H.Socket,H.Position,Before);
+    if (!(Via>0. && Via<H.Reach) || G.Path(Free,H.Position,After) ||
+        !G.Unwrapped(H.Socket,Free,H.Position) ||
+        G.Unwrapped(H.Socket,H.Socket+G.Axis*200.,H.Position)) return false;
+    H.TensionImpulse=0.;
+    H.SupportImpulse=G.EdgeImpulse=FVector::ZeroVector;
+    const auto Away=(Free-H.Socket)*100.;
+    V=Away;
+    ConstrainHands(MakeArrayView(Hands),H.Socket,V,W,.01,0,Guides);
+    const auto Error=(V-Away)*(.01*BodyMass)-H.SupportImpulse;
+    UE_LOG(LogTemp,Display,TEXT("Guide unwrap tension %.9g edge %.9g error %.9g"),
+        H.TensionImpulse,G.EdgeImpulse.Size(),Error.Size());
+    return H.TensionImpulse>0. && G.EdgeImpulse.IsZero() && G.LowerImpulse.IsZero() &&
+        Error.IsNearlyZero(1.e-8) && W.IsZero() && !G.Path(H.Socket+.01*V,H.Position,After) &&
+        FMath::Abs((H.Position-H.Socket-.01*V).Size()-H.Reach)<1.e-7;
+}
+
 // До натяжения провести гнездо поперёк линии видимости ребра. Кисть
 // остаётся на исходной треноге; в обоих направлениях проверить весь взмах.
 static bool CheckEntry(const FPlan& P,const FSample& Pose,int K,FBeholderInertialHand H,FVector Outside)
@@ -235,9 +287,10 @@ static FAutoConsoleCommandWithWorld Check(TEXT("beholder.CheckTether"),TEXT("Str
         {
             if (!It.Key.IsValid() || It.Key->GetWorld()!=World || It.Value->Running) continue;
             TArray<AActor*> Actors;
-            bool Ok=true;
+            bool Ok=CheckFirstWrap();
             for (bool Plate:{false,true})
             {
+                if (!Ok) break;
                 Ok=CheckPair(*It.Value,World,Actors,Plate);
                 for (auto* Actor:Actors) Actor->Destroy();
                 Actors.Reset();

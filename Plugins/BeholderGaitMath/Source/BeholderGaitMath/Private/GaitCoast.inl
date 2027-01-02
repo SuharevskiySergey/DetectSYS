@@ -526,7 +526,12 @@ static bool InertiaStep(const FPlan& P,const FSample& A,FSample& B,double Dt,
         if (H.TensionImpulse<=0.) continue;
         const auto StartSocket=(P.Roots[Slot]*A.Body).GetLocation();
         auto* World=P.Host->GetWorld();
-        if (World->LineTraceTestByChannel(StartSocket,H.Position,ECC_Visibility,P.ContactQuery) ||
+        // При выходе за касательную в начале подшага непрямая ветвь
+        // уже проверена Find. Импульс по свободной хорде возможен только
+        // после распрямления; импульс на ребре выше исключён отдельно.
+        const bool Opened=(Guides.Mask&(1<<K)) &&
+            Guides.Path[K].Unwrapped(StartSocket,H.Socket,H.Position);
+        if ((!Opened && World->LineTraceTestByChannel(StartSocket,H.Position,ECC_Visibility,P.ContactQuery)) ||
             World->LineTraceTestByChannel(H.Socket,H.Position,ECC_Visibility,P.ContactQuery))
         {
             if (BlockedTether) *BlockedTether=Slot;

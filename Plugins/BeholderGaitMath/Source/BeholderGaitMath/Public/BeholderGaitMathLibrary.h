@@ -24,9 +24,9 @@ struct FBeholderMotionGoal
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Jump=false;
     /** Отпустить потолок, разогнаться вниз, затормозить и встать на пол. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Drop=false;
-    /** Для Jump: 1…8 прыжков с переносом всей стойки вперёд. 0 — обычный прыжок или перехват. */
+    /** Для Jump: 1…8 прыжков с переносом всей стойки или число дуг Pounce. 0 — обычный прыжок или перехват. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") int32 Bounds=0;
-    /** Четыре независимые нижние лапы. Один прыжок или серия из трёх. */
+    /** Четыре независимые нижние лапы. Один прыжок или серия из 3 либо 11. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool Pounce=false;
     /** По одному направлению в мировых осях на полёт. Пусто — прямо к цели. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") TArray<FVector> FlightDirections;
@@ -36,6 +36,14 @@ struct FBeholderMotionGoal
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double FlightDistance=0.;
     /** Минимум только для последнего полёта серии с разбега, см. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double LastFlightDistance=0.;
+    /** Длина шагового подхода к прыжку в см. Ноль — толчок из текущей позы. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double WalkApproach=0.;
+    /** После одиночного Pounce пройти последние сантиметры до Center шагом, без остановки при посадке. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double WalkAfter=0.;
+    /** Желаемый темп на прямой в см/с. Ноль оставляет выбор обычному планировщику. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") double CruiseSpeed=0.;
+    /** Быстрый шаг без синхронного отрыва пары и без полёта всего тела. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Gait") bool WalkOnly=false;
 };
 
 USTRUCT(BlueprintType)
@@ -123,6 +131,11 @@ public:
     /** Выбрать первое достижимое желание по приоритету. Время в секундах от команды. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
     static bool RequestGaitMotion(AActor* Body,const TArray<FBeholderMotionGoal>& Goals);
+
+    /** Подготовить ближний финиш на текущей прямой, не меняя команды.
+     * Вызывать раз в кадр: 0 — расчёт, 1 — можно запросить через RequestGaitMotion, -1 — отказ. */
+    UFUNCTION(BlueprintCallable, Category="Beholder|Gait")
+    static int32 PreviewStrideBrake(AActor* Body,FVector Center);
 
     /** Относительная работоспособность 0..1. Ноль немедленно снимает опорную реакцию. */
     UFUNCTION(BlueprintCallable, Category="Beholder|Gait")

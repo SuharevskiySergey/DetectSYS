@@ -367,22 +367,51 @@ struct FWindow
                 UE_LOG(LogTemp,Verbose,TEXT("Reach support diagonals at %s cross %.3f then %.3f first slot %d"),
                     *Origin.ToString(),Old,FirstCross,FSample::Slot(Rear[Bank]));
         }
-        double Depth=Width;
+        double Depth=Width,LastX=0.;
         for (int J=1;J<=Cycles;++J)
         {
-            const double X=Range*J/Cycles;
+            double X=Range*J/Cycles;
             // При смене ширины диагональ из старой передней и новой
             // задней опоры пересекает ось хода не посередине цикла.
             const double Next=Lane && J<Cycles ? Lane : Gather && J==Cycles ? 82. : Base.Drop>0. ? Width : 105.;
             // В тесном месте сблизить боковые полосы, но оставить место
             // задней кисти перед старой передней. Диагональ проходит через
             // (Depth, Width) и (шаг − NextDepth, −Next).
-            const double NextDepth=Lane ? FMath::Max(80.,Next) : Next;
+            double NextDepth=Lane ? FMath::Max(80.,Next) : Next;
+            // В компактном проходе нельзя расширить диагональ у ступени.
+            // Сдвигаем обе кисти ряда вместе до проверки дуг. Пересечение
+            // диагоналей определяет фактическую длину цикла, а не наоборот.
+            if (Gather && Lane && J<Cycles)
+            {
+                auto Row=[&](bool Ahead,double& At)
+                {
+                    const double Sign=Ahead ? 1. : -1.;
+                    for (double Offset:{0.,-4.,4.,-8.,8.,-12.,12.,-16.,16.,-20.,20.,-24.,24.})
+                    {
+                        const double Candidate=X+Sign*(NextDepth+Offset);
+                        FAnchor Site;
+                        const auto* Pair=Ahead ? Front : Rear;
+                        if (Landing(Pair[0],Candidate,-Sign*Next,Site,true) &&
+                            Landing(Pair[1],Candidate, Sign*Next,Site,true))
+                        {
+                            At=Candidate;
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                double Back,LeadX;
+                if (!Row(false,Back) || !Row(true,LeadX)) return false;
+                NextDepth=.5*(LeadX-Back);
+                X=.5*(LeadX+Back);
+                UE_LOG(LogTemp,Verbose,TEXT("Reach rows %.2f to %.2f depth %.2f"),LastX,X,NextDepth);
+            }
             const double SideY=Bank ? Next : -Next;
+            const double Length=X-LastX;
             const double Cross=J==1 && !Regular ? FirstCross :
-                (Range/Cycles*Width+(Depth*Next-NextDepth*Width))/(Width+Next);
+                (Length*Width+(Depth*Next-NextDepth*Width))/(Width+Next);
             const double Lead=J==1 ? Entry : 0.;
-            const double Before=Cross-Lead-2.*Margin,After=Range/Cycles-Cross-2.*Margin;
+            const double Before=Cross-Lead-2.*Margin,After=Length-Cross-2.*Margin;
             if (Before<=0. || After<=0.) return false;
             if (!Shift(J==1 ? Margin+Lead : 2.*Margin,1.,Rear[Bank]) ||
                 !Move(Rear[Bank],X-NextDepth,-SideY,.26*Before,true) ||
@@ -394,6 +423,7 @@ struct FWindow
                 !Move(Front[Bank],X+NextDepth,SideY,.26*After,true)) return false;
             Width=Next;
             Depth=NextDepth;
+            LastX=X;
         }
         return Shift(Margin,0.) && Complete(Range);
     }
@@ -1126,6 +1156,19 @@ bool FPlan::Passage(FVector Axis,double Range,int Mode)
     return false;
 }
 
+// Хватит ли вертикальной тяги на стандартном квадрате при передаче
+// половины веса на каждую лапу диагонали? Плечо по кисти — только
+// оценка для выбора посадок. Полную цепь и момент проверит TimeReach.
+double FPlan::StrideWidth() const
+{
+    using namespace GaitDynamics;
+    const auto& Status=Conditions.FindChecked(Host);
+    const double Lever=(1.05-GaitCat::R)*UE_DOUBLE_SQRT_2;
+    for (int K=0;K<4;++K)
+        if (LegLimit*Status.Health[2*K]*(1.-Lever/2.5)<.5*Weight-HeadWeight) return 82.;
+    return 105.;
+}
+
 bool FPlan::SquareRun(FVector Axis,double Range,int Mode,bool Gather,double Lane)
 {
     if (Route.Num()!=1 || !OnFeet() || Route[0].Missing || Route[0].Count()!=4 ||
@@ -1142,7 +1185,7 @@ bool FPlan::SquareRun(FVector Axis,double Range,int Mode,bool Gather,double Lane
     // четырёх лап. Саму длину пути и координаты посадок не округляем.
     const double Span=Lane ? 110. : Route[0].Drop>0. ? 104. : 140.;
     const int First=FMath::Max(1,FMath::CeilToInt((Range-UE_DOUBLE_KINDA_SMALL_NUMBER)/Span));
-    for (int N=First;N<=First+2 && Range/N>=(Route[0].Drop>0. ? 52. : MinSquare);++N)
+    for (int N=First;N<=First+(Gather && Lane ? 6 : 2) && Range/N>=(Route[0].Drop>0. ? 52. : MinSquare);++N)
     for (double Fold:{1.,.5,0.,1.5})
     {
         if (Fold!=1. && !Route[0].Drop) break;

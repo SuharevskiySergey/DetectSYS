@@ -357,6 +357,37 @@ static bool RestoreGrip(FPlan& P,const FState& End,int Avoid)
     return false;
 }
 
+// После перехвата равновесие может держаться на одной диагонали.
+// Снять внутренний распор на тех же захватах до передачи навигатору.
+// Длительность зависит от векторной разницы реакций после торможения.
+static void ShareAfterCatch(FPlan& P)
+{
+    const int Last=P.Route.Num()-1;
+    auto& S=P.Route[Last];
+    FForces Neutral;
+    if (!P.Coupled(S,S,{FVector::UpVector*Weight},{},Neutral,0,nullptr)) return;
+    auto State=P.Dynamics;
+    auto Loads=P.Effort;
+    for (int J=1;J<Last;++J)
+        if (!P.Integrate(J,State,Loads)) return;
+    double Shift=0.;
+    for (int K=0;K<4;++K)
+        Shift=FMath::Max(Shift,(Neutral.Feet[K]-Loads.Feet[K]).Size());
+    const double Prior=S.Seconds;
+    P.LaunchBalance=Last;
+    S.Seconds=FMath::Max(Prior,1.05*Shift/P.ForceRate());
+    P.TimedThrough=0;
+    if (P.PrepareDynamics(Last,true))
+    {
+        UE_LOG(LogTemp,Verbose,TEXT("Recovery: sharing load %.3f N over %.6f s"),Shift,S.Seconds);
+        return;
+    }
+    // Недостаточный запас: остаётся проверенное исходное распределение.
+    P.LaunchBalance=0;
+    S.Seconds=Prior;
+    P.TimedThrough=Last;
+}
+
 // После гашения раскачки возвращаемся в рабочую стойку на существующих
 // захватах. Потолочная и напольная пары здесь равноправны. Незаконченный
 // перенос не считается контактом, даже если он прерван у самого гнезда.
@@ -470,6 +501,8 @@ static bool Regroup(FPlan& P,int WithdrawSlot)
         Append(P,Last,End,T/N);
         if (Holds(Last)==3 && !RestoreGrip(P,End,WithdrawSlot)) continue;
         if (!P.TimedThrough && !Validate(P)) continue;
+        if (P.OnFeet() && !Rim && Remove<0 && Count==4 && Holds(Last)==4 && !(Last.Missing&15))
+            ShareAfterCatch(P);
         UE_LOG(LogTemp,Display,TEXT("Recovery: regrouped %d grips at %s, withdrew %d"),Holds(Last),
             *End.Center.ToString(),WithdrawSlot);
         return P.PrepareUpperRigs();

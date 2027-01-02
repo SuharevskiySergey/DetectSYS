@@ -29,10 +29,13 @@ struct FMovementNotice
 TConstArrayView<FMovementNotice> MovementNotices(AActor* Body);
 int32 DeployStand(AActor* Controller,AActor* Body,FVector* RollFinish=nullptr,AActor* EdgeNavigator=nullptr);
 bool PounceReady(AActor* Body,const FBeholderMotionGoal& Goal);
+bool PounceFromWalkReady(AActor* Body,const FBeholderMotionGoal& Walk,const FBeholderMotionGoal& Jump,
+    FVector Gate,FVector Along);
 void PreviewReturn(AActor* Body,AActor* Navigator,AActor* Marker,const FTransform& Destination);
 // Одно желание с обязательной опорой. Preview не является запасной целью.
 bool RequestSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker,const FBeholderMotionGoal& Goal,
-    int Index,const FBeholderMotionGoal* Preview);
+    int Index,const FBeholderMotionGoal* Preview,AActor* RequiredSupport=nullptr,FVector RequiredFrom=FVector::ZeroVector,
+    AActor* PreviewSupport=nullptr,FVector PreviewExit=FVector::ZeroVector);
 enum class EProgress { Moving, Arrived, Retry, Failed };
 EProgress AdvanceSurfaceMotion(AActor* Body,AActor* Navigator,AActor* Marker);
 void ForgetStand(AActor* Body);

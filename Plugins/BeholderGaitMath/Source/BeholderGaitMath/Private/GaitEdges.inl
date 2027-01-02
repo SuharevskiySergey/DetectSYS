@@ -1,7 +1,27 @@
+namespace Tether
+{
+static bool Box(UPrimitiveComponent* C,FTransform& Frame,FVector& Half);
+static bool Shape(const FPlan& P,FSample& B,int K,const FBeholderInertialHand& H,FVector Point,
+    const FVector* Last=nullptr);
+// И на плановой дуге, и при переходе к инерции длина одной секции
+// резервируется на направление неподвижной кисти.
+static void SetCorner(GaitDynamics::FTetherGuide& G,FVector Lip,FVector Socket,FVector Tip,
+    double Half,double Thickness,double Link,double Scale,double Width)
+{
+    G.Axis=G.Near^G.Far;
+    const double Arc=FVector::VectorPlaneProject(Socket-Lip,G.Axis).Size();
+    const double Tube=Scale*GaitFilm::ShaftRadius(Width,FMath::Max(0.,Arc-2.*Link)/Scale);
+    const double Pad=G.Offset(Lip,Socket,Tip,Tube,Link);
+    G.HalfSpan=Half-Pad;
+    G.Depth=Thickness>0. ? Thickness+2.*Pad : 0.;
+}
+}
+
 // A transfer is planned in the frame of two measured faces. Coordinates
 // along the edge are independent of the order of the sockets on the shell.
 namespace Edge
 {
+#include "GaitSling.inl"
 // Данные уже измеренных граней и ориентиров. Без ссылки на живой план:
 // подгонка числовой кривой может закончиться после отмены команды.
 struct FStroke
@@ -30,6 +50,10 @@ struct FStroke
     TOptional<FQuat> RimFrame;
     double ResumeDistance=0.,ResumeRoll=0.;
     int StartPush=0;
+    FVector EntryVelocity=FVector::ZeroVector,ExitVelocity=FVector::ZeroVector;
+    FVector EdgeCenter=FVector::ZeroVector;
+    double HalfEdge=0.;
+    TWeakObjectPtr<UPrimitiveComponent> EdgeBox;
     double Takeoff=0.,Runout=0.,LandingCarry=0.;
     static constexpr double Degree=UE_DOUBLE_PI/180.;
     double LaunchRoll=44.*Degree,ReachRoll=180.*Degree,ExchangeRoll=250.*Degree;
@@ -126,6 +150,22 @@ struct FPlanner : FStroke
         }
         Side=(N^D).GetSafeNormal();
         Flip=Thickness<240. && !Rise && P.NeedsExchange(N,M);
+        if (Flip && !Thin && FMath::Abs(Dot)<1.e-5 && A.Component==B.Component)
+        {
+            FTransform Box;
+            FVector Half;
+            if (Tether::Box(A.Component.Get(),Box,Half))
+            {
+                const auto Top=Box.InverseTransformVector(N).GetAbs();
+                const auto Face=Box.InverseTransformVector(M).GetAbs();
+                if (Top.GetMax()>.99999 && Face.GetMax()>.99999)
+                {
+                    EdgeCenter=Lip+Side*((Box.GetLocation()-Lip)|Side);
+                    HalfEdge=Box.InverseTransformVector(Side).GetAbs()|Half;
+                    EdgeBox=A.Component;
+                }
+            }
+        }
         if (!Flip && !Rise) Guides.Reset();
         // Opposite faces of a thick slab are resolved as two ordinary
         // corners below. On the way back the sole may still be inverted.
@@ -261,7 +301,41 @@ struct FPlanner : FStroke
             const double Cross=FMath::Max(Smooth((30.-(R|M))/48.)*Smooth((4.-(H|N))/40.),
                 Smooth((30.-(R|N))/48.)*Smooth((4.-(H|M))/40.));
             const FVector Rest=(Control[1]+Wrist)*.5;
-            const FVector Corner=Lip+(N+M)*19.+Side*(H|Side);
+            FVector Corner=Lip+(N+M)*19.+Side*(H|Side);
+            if (HalfEdge>0. && S.Loaded(K) && Foot.Component==EdgeBox)
+            {
+                // При перехвате и при срыве одна и та же развёртка ребра.
+                // Для пассивной связи важен путь до основания кисти. Сама
+                // форма при запасе длины скруглена и проверяется целиком.
+                const bool Receiving=(Foot.Normal|M)>.999;
+                GaitDynamics::FTetherGuide G;
+                G.Near=Receiving ? N : M;
+                G.Far=Receiving ? M : N;
+                const double Scale=Frame.GetScale3D().X;
+                const double Link=Scale*P.Limits[I];
+                G.Wrist=Foot.Rotation.GetAxisZ()*(Link-1.e-9);
+                Tether::SetCorner(G,EdgeCenter,Root,Tip-G.Wrist,HalfEdge,0.,Link,Scale,P.Widths[I]);
+                FVector Point;
+                const double Length=G.Path(Root,Tip,Point);
+                if (Length>0.)
+                {
+                    const double Spare=(Points.Num()-1)*Link-Length;
+                    if (Spare<0.) return false;
+                    if (Spare<Link)
+                    {
+                        // На предельном вылете не проводить сплайн сквозь
+                        // кромку. Звенья лежат на тех же ветвях, что и трос.
+                        FBeholderInertialHand Hand;
+                        Hand.Position=Tip;
+                        Hand.Anchored=true;
+                        return Tether::Shape(P,S,K,Hand,Point);
+                    }
+                    S.Guided|=1<<K;
+                    const double Pad=HalfEdge-G.HalfSpan;
+                    const double Bend=1.-((Point-Root).GetSafeNormal()|(Tip-G.Wrist-Point).GetSafeNormal());
+                    Corner=FMath::Lerp(Corner,Point+(N+M)*FMath::Min(19.-Pad,.25*Spare),Smooth(Bend/.5));
+                }
+            }
             // In a continuous roll retain the relaxed control too. Adding
             // it halfway through changes the curve even at zero weight.
             if (Cross>0. || !Guides.IsEmpty()) Control[Count++]=FMath::Lerp(Rest,Corner,Cross);
@@ -281,10 +355,15 @@ struct FPlanner : FStroke
 
     bool Round(FSample& S,int K,const FSample& Start,double Blend,const FVector* Control,int Count,double Reserve=0.) const
     {
+        return Chain(P,S,K,Start,Blend,Control,Count,Reserve,RimFrame.IsSet(),Lip);
+    }
+    static bool Chain(const FPlan& Plan,FSample& S,int K,const FSample& Start,double Blend,
+        const FVector* Control,int Count,double Reserve,bool PlantedFrame,FVector EdgeLip)
+    {
         const int I=FSample::Slot(K);
-        const auto Frame=P.Roots[I]*S.Body;
+        const auto Frame=Plan.Roots[I]*S.Body;
         const FVector Root=Control[0],Tip=Control[Count-1];
-        const FVector Out=(Root-P.Center(S)).GetSafeNormal();
+        const FVector Out=(Root-Plan.Center(S)).GetSafeNormal();
         const FVector Back=-S.Foot(K).Rotation.GetAxisZ();
         const double Scale=Frame.GetScale3D().X;
         auto& Points=S.Points[I];
@@ -325,7 +404,7 @@ struct FPlanner : FStroke
             // the entire displacement in the last two links.
             const auto& Old=Start.Points[I];
             const FVector Shift=Points[40]-Old[40];
-            const bool Planted=RimFrame && Start.Loaded(K) && S.Loaded(K);
+            const bool Planted=PlantedFrame && Start.Loaded(K) && S.Loaded(K);
             const auto Turn=S.Last[I]*Start.Last[I].Inverse();
             const double WristLength=Planted ? FMath::Lerp((Old[38]-Old[39]).Size(),
                 (Points[38]-Points[39]).Size(),Blend) : 0.;
@@ -352,7 +431,13 @@ struct FPlanner : FStroke
             }
         }
         for (int J=1;J<=40;++J)
-            if ((Points[J]-Points[J-1]).Size()>P.Limits[I]) return false;
+            if ((Points[J]-Points[J-1]).Size()>Plan.Limits[I])
+            {
+                UE_LOG(LogTemp,Verbose,TEXT("Edge length slot %d link %d %.3f of %.3f arc %.3f socket %s tip %s"),
+                    I,J,(Points[J]-Points[J-1]).Size()*Scale,Plan.Limits[I]*Scale,Arc[Used],
+                    *(Root-EdgeLip).ToString(),*(Tip-EdgeLip).ToString());
+                return false;
+            }
         return true;
     }
 
@@ -389,8 +474,13 @@ struct FPlanner : FStroke
         const int BodySamples=Guides.IsEmpty() ? 48 : Vault && Moving && Sweep<15.*Degree ?
             FMath::Max(48,FMath::RoundToInt(Sweep*6./Degree)) : Thin && Moving && !Facing.Equals(A.Body.GetRotation()) ?
             320 : Flip ? 160 : Inside ? 96 : 48;
-        const int Count=Moving ? FMath::Max(BodySamples,FMath::CeilToInt(Distance*.8)) : 96;
         const bool Prepare=Moving && Origin.Equals(Position,.001) && Facing.Equals(A.Body.GetRotation());
+        // Для сквозного входа оставляем конечный отрезок на перераздачу
+        // ускорения. Сетка неподвижного выравнивания превращала первый
+        // миллиметр в торможение с последующим движением назад.
+        const bool Through=Prepare && Flip && !Thin && !Guides.IsEmpty() && Base==1 &&
+            !P.Dynamics.Velocity.IsNearlyZero() && FMath::Abs(Angle-.5*UE_DOUBLE_PI)<.001;
+        const int Count=Through ? 3 : Moving ? FMath::Max(BodySamples,FMath::CeilToInt(Distance*.8)) : 96;
         double Duration=FMath::Max(.65,Distance/(Moving ? 62. : 128.));
         FHang Hang;
         if (Inside && Guides.IsEmpty() && !Moving && !Other && !Fold && !Extend)
@@ -424,6 +514,9 @@ struct FPlanner : FStroke
             }
             auto& S=P.Route.Add_GetRef(A);
             S.Seconds=Duration*Stride/(Count*Resolution*P.Tempo);
+            S.Sling.Reset();
+            S.Prime=S.Airborne=0;
+            S.CatchPair=0;
             S.Acceleration=S.ExitVelocity=FVector::ZeroVector;
             S.MidSwing=!Moving && J==(Hang.Active() ? FMath::RoundToInt(Hang.Peak*Count) : Count/2);
             S.OpenBeforeLoad=!Moving && J==Count*4/5;
@@ -480,7 +573,16 @@ struct FPlanner : FStroke
                 // по нормали проходит сквозь соседнюю опорную лапу. На той
                 // же грани ведём кисть ближе к стене до выхода из-под неё.
                 const bool AlongFace=Flip && !Thin && !Extend && !Fold && (Old.Normal|Target.Normal)>.999;
-                const double LiftHeight=Around || AlongFace ? 12. : 24.;
+                double LiftHeight=Around || AlongFace ? 12. : 24.;
+                if (AlongFace && FMath::Abs(Old.Normal.Z)<.01 && ((Origin-Old.Head())|D)>2.*P.Radius &&
+                    ((Target.Head()-Old.Head())|D)>0.)
+                {
+                    // Кисть отстала больше чем на диаметр шара. Здесь
+                    // соседняя лапа проходит прямо над запястьем. Сначала
+                    // вывести когти на одно звено и пройти под этой лапой.
+                    const int Slot=FSample::Slot(Index);
+                    LiftHeight=FMath::Min(LiftHeight,P.Limits[Slot]*(P.Roots[Slot]*A.Body).GetScale3D().X);
+                }
                 const FVector Lift=Old.Head()+(Extend ? Old.Rotation.GetAxisZ()*40. : Old.Normal*LiftHeight);
                 const double Clearance=Thin && Extend ? 12. : Around ? 15. : 24.;
                 // The returning socket turns towards the far face while
@@ -582,7 +684,7 @@ struct FPlanner : FStroke
             // During vault staging the last swing still has its starting
             // orientation. Price only the angle left after that swing.
             const double Radians=Vault ? Sweep : Facing.AngularDistance(A.Body.GetRotation());
-            const double Time=Vault ? FMath::Max(.1,Radians) : Prepare ? .34 : Radians>.1 ? FMath::Max(1.25,Distance/88.) :
+            const double Time=Through ? .86 : Vault ? FMath::Max(.1,Radians) : Prepare ? .34 : Radians>.1 ? FMath::Max(1.25,Distance/88.) :
                 FMath::Clamp(Distance/125.,.38,1.18);
             for (int J=Base;J<P.Route.Num();++J) P.Route[J].Seconds=Time/Count;
             if (Prepare) Prepared=P.Route.Num()-1;
@@ -611,6 +713,10 @@ struct FPlanner : FStroke
     bool TryPair(const FReach& A,const FReach& B,FVector Carry=FVector::ZeroVector)
     {
         const auto& Start=P.Route.Last();
+        // При нашагивании вокруг внешнего угла снятие целого ряда
+        // оставляет все несущие гнёзда с одной стороны шара. Без поля
+        // сохранить пятую опору, пока соседняя кисть не переставлена.
+        if (!Flip && !Inside && !Rise && P.OnFeet() && Start.Loaded(A.K)) return false;
         if (!P.PairEdges || A.Site.Tripod!=B.Site.Tripod || A.Site.SplitGrip() || B.Site.SplitGrip() ||
             !Start.CanPair(A.K,B.K,Launching) ||
             (!A.Site.Tripod && !Start.Loaded(A.K))) return false;
@@ -887,18 +993,18 @@ struct FPlanner : FStroke
         const double Span=B.Time-A.Time;
         const double T=FMath::Clamp((At-A.Time)/Span,0.,1.),U=1.-T;
         const double W=Smooth(T),In=Span*T*U*U*U*(1.+3.*T),Out=Span*U*T*T*T*(1.+3.*U);
-        auto Curve=[&](double P0,double P1,double P2,double P3,bool Along=false)
+        auto Curve=[&](double P0,double P1,double P2,double P3,FVector Axis=FVector::ZeroVector)
         {
             const double V=(P2-P1)/Span;
-            const double V0=Thin && !Vault && Section==ArcEnd+1 ? (Along ? ExitTangent() : 0.) :
-                Section>1 ? Tangent((P1-P0)/(A.Time-Prev.Time),V) : 0.;
-            const double V1=Thin && Section==(Vault ? StartPush-1 : ArcStart-3) && !Along ? 0. :
-                Section+1<Guides.Num() ? Tangent(V,(P3-P2)/(Next.Time-B.Time)) : 0.;
+            const double V0=Thin && !Vault && Section==ArcEnd+1 ? (Axis==D ? ExitTangent() : 0.) :
+                Section>1 ? Tangent((P1-P0)/(A.Time-Prev.Time),V) : (EntryVelocity|Axis);
+            const double V1=Thin && Section==(Vault ? StartPush-1 : ArcStart-3) && Axis!=D ? 0. :
+                Section+1<Guides.Num() ? Tangent(V,(P3-P2)/(Next.Time-B.Time)) : (ExitVelocity|Axis);
             return FMath::Lerp(P1,P2,W)+In*V0-Out*V1;
         };
         FVector Center=A.Center;
         for (FVector Axis:{D,N,Side})
-            Center+=Axis*Curve((Prev.Center-A.Center)|Axis,0.,(B.Center-A.Center)|Axis,(Next.Center-A.Center)|Axis,Axis==D);
+            Center+=Axis*Curve((Prev.Center-A.Center)|Axis,0.,(B.Center-A.Center)|Axis,(Next.Center-A.Center)|Axis,Axis);
         const double Roll=Curve(Prev.Roll,A.Roll,B.Roll,Next.Roll);
         P.Orient(S,Orientation(Roll),Center);
     }
@@ -1001,6 +1107,7 @@ struct FPlanner : FStroke
                 At+=S.Seconds;
                 const FVector Was=P.Center(S);
                 const FQuat OldRotation=S.Body.GetRotation();
+                if (HalfEdge>0.) S.Guided=0;
                 Stroke(S,Section,At);
                 // Уточняем только конечную точку. Склеивание близких поз
                 // меняет знак начального ускорения при расчёте касательных.
@@ -1010,8 +1117,8 @@ struct FPlanner : FStroke
                     if (K<0) continue;
                     const double Bias=SocketBias[I-Start-1];
                     auto& Foot=S.Foot(K);
-                    if (Thin && Bias>0. && (S.RimPivot || (Overlap && Section>=ArcStart-1 && Section<=ArcStart)
-                        || Section==ArcGrip || Section==ArcGrip+1))
+                    if (Bias>0. && (Thin ? (S.RimPivot || (Overlap && Section>=ArcStart-1 && Section<=ArcStart)
+                        || Section==ArcGrip || Section==ArcGrip+1) : Flip && Section==StartPush+1))
                     {
                         // Blend the turning socket into the free end only.
                         // A planted tripod always stays in world space.
@@ -1113,7 +1220,19 @@ struct FPlanner : FStroke
                 else Fits=Balance(S,P.Center(S),S.Swing);
                 if (!Fits)
                 {
-                    if (Pass==4) return Fail(TEXT("stroke load"),S.Swing,I);
+                    if (Pass==4)
+                    {
+                        if (Flip && !Thin && UE_LOG_ACTIVE(LogTemp,Verbose))
+                        {
+                            UE_LOG(LogTemp,Verbose,TEXT("Edge balance %d center %s acceleration %s swing %d partner %d"),
+                                I,*P.Center(S).ToString(),*S.Acceleration.ToString(),S.Swing,S.Partner);
+                            for (int K=0;K<S.Count();++K)
+                                if (S.Loaded(K))
+                                    UE_LOG(LogTemp,Verbose,TEXT("Edge stance slot %d at %s grip %.3f"),
+                                        FSample::Slot(K),*S.Foot(K).Point.ToString(),S.Foot(K).Grip);
+                        }
+                        return Fail(TEXT("stroke load"),S.Swing,I);
+                    }
                 }
             }
             if (Fits)
@@ -1494,6 +1613,140 @@ struct FPlanner : FStroke
         return true;
     }
 
+    // Шесть захватов: сначала разгон на задней паре, затем перенос
+    // нагрузки на две пары у кромки. Не вставлять покой между касанием
+    // и отрывом: точки передачи входят в ту же кривую, что и переворот.
+    bool DriveOver(double Height,double Turn)
+    {
+        const auto Grip=P.Route.Last();
+        StartPush=Guides.Num();
+        constexpr int Count=32;
+        const double Rate=P.ForceRate();
+        if (!(Rate>0.) || !FMath::IsFinite(Rate)) return false;
+        // Оценить запас четырёх будущих опор в позе перехвата. Для
+        // подъёма работа против тяжести нужна уже до освобождения пары.
+        // Эту оценку используем только для выбора начального темпа:
+        // сила и момент в каждом полушаге рассчитываются заново.
+        const auto& Status=Conditions.FindChecked(P.Host);
+        const double Lift=FMath::Max(0.,D.Z);
+        double Capacity=0.;
+        for (int K:{Lead[0],Lead[1],Hands[0],Hands[1]})
+        {
+            const int I=FSample::Slot(K);
+            const auto Frame=P.Roots[I]*Grip.Body;
+            const double Limit=Status.Health[I]*GaitDynamics::Capacity(Grip.Points[I],
+                (Grip.Points[I].Num()-1)*P.Limits[I],Frame.GetRotation().UnrotateVector(FVector::UpVector));
+            Capacity+=FMath::Min(Limit,MaterialLoad(P,Grip.Foot(K)));
+        }
+        const double Reserve=FMath::Clamp(Capacity/GaitDynamics::Weight,1.,2.);
+        const double Seconds=FMath::Max(1.2,GaitDynamics::Weight/(1.1*Rate))*(1.+.3*Lift)*2./Reserve;
+        const double Reach=FMath::Min(15.-2.*Lift,7.5*Reserve);
+        UE_LOG(LogTemp,Verbose,TEXT("Edge drive support %.1f approach %.3f lift %.2f stroke %.2f duration %.4f"),
+            Capacity,EntryVelocity|D,Lift,Reach,Seconds);
+        for (int J=1;J<=Count;++J)
+        {
+            auto& S=P.Route.Add_GetRef(Grip);
+            S.Seconds=Seconds/Count;
+            S.OpenBeforeLoad=S.MidSwing=false;
+            SocketBias.Add(0.);
+        }
+        Guide(Lip-D*(77.-Reach)+N*Height,Turn/36.);
+        return true;
+    }
+
+    // Между последовательными переносами выделить время для разгрузки
+    // прямо на кривой. После её подгонки AllowTransfers уже не потребуется
+    // вставлять в месте посадки две копии одной и той же позы.
+    void MovingRelays()
+    {
+        const int Start=Guides[0].Index;
+        for (int J=P.Route.Num()-1;J>Start+1;--J)
+        {
+            const int K=P.Route[J].Swing,Other=P.Route[J].Partner;
+            const auto& A=P.Route[J-1];
+            constexpr int Count=12;
+            if (K<0 || A.Swing>=0 || !A.Loaded(K) || A.RelayLeft>=0) continue;
+            if (P.Route[J-2].Swing<0)
+            {
+                // Если между взмахами уже есть ход корпуса, разгружаем
+                // лапу вдоль него. Не ждать последнего миллиметра перед
+                // отрывом и не занимать сам интервал прежней посадки.
+                int Begin=J-1;
+                while (Begin>Start+1 && J-Begin<Count && P.Route[Begin-2].Swing<0 &&
+                    P.Route[Begin-1].Loaded(K)) --Begin;
+                for (int L=Begin;L<J;++L)
+                {
+                    auto& S=P.Route[L];
+                    S.Unload=K;
+                    S.RelayLeft=J-L-1;
+                    S.Transfer=double(L+1-Begin)/(J-Begin);
+                }
+                continue;
+            }
+            // Узлы задают ход корпуса между двумя взмахами. Брать шаг
+            // сетки самих взмахов: секунды передачи подберёт общий расчёт
+            // тяги. Иначе почти весь ход приходится на неподвижные кисти.
+            const double Dt=FMath::Max(A.Seconds,P.Route[J].Seconds);
+            auto Hold=A;
+            Hold.Seconds=Dt;
+            Hold.OpenBeforeLoad=Hold.MidSwing=false;
+            Hold.Unload=K;
+            Hold.RelayPair=Other<0 ? 0 : (1<<K)|(1<<Other);
+            for (int L=0;L<Count;++L)
+            {
+                Hold.Transfer=double(L+1)/Count;
+                Hold.RelayLeft=Count-L-1;
+                P.Route.Insert(Hold,J+L);
+                SocketBias.Insert(0.,J-Start-1+L);
+            }
+            for (auto& Key:Guides) if (Key.Index>=J) Key.Index+=Count;
+        }
+    }
+
+    // Пока когти ещё не врезаны, проекция веса должна оставаться
+    // внутри треугольника трёх опор. Ищем наименьший боковой перенос
+    // без отступления от ребра. После первого касания пересчитываем
+    // треугольник: новая кисть уже способна воспринимать растяжение.
+    bool SetPivots(double Inset,double Width,const FAnchor* Exact=nullptr,
+        FVector Carry=FVector::ZeroVector,FVector Reach=FVector::ZeroVector)
+    {
+        const int First=Initial.Repeated(Lead[0]) ? 1 : Initial.Repeated(Lead[1]) ? 0 :
+            int((EntryVelocity|Side)<0.);
+        for (int L=0;L<2;++L)
+        {
+            const int J=First^L,K=Lead[J];
+            const auto& Stance=P.Route.Last();
+            FAnchor Site;
+            if (Exact) Site=Exact[J];
+            else if (!FindSite(K,Lip-D*Inset+Side*(J ? Width : -Width),N,true,Site)) return false;
+            const auto Along=From+Carry+Reach*L+D*(2.+4.*L)-N*(5.+5.*L);
+            const auto Through=D*1.25-N*1.5;
+            FVector Brace=Along;
+            bool Found=false;
+            for (double Shift=0.;Shift<=24.;Shift+=1.5)
+            {
+                Brace=Along+Side*(J ? -Shift : Shift);
+                // Проверка по обе стороны от будущей линии нагрузки:
+                // заложить место под торможение в конце переноса.
+                if (BalanceAt(Stance,Brace,K,{},nullptr) &&
+                    BalanceAt(Stance,Brace+Through+D*2.,K,{},nullptr))
+                {
+                    Found=true;
+                    break;
+                }
+            }
+            if (!Found || !Move(Brace)) return false;
+            UE_LOG(LogTemp,Verbose,TEXT("Edge pivot %d along %.3f across %.3f"),FSample::Slot(K),
+                (Brace-From)|D,(Brace-From)|Side);
+            Guide(Brace);
+            if (!Beat(K,Site,{},FQuat::Identity)) return false;
+            Guide(Brace+Through);
+        }
+        return true;
+    }
+
+    bool Descend();
+
     bool TurnOver()
     {
         // The leading side, not the opposite quartet, becomes the sole.
@@ -1501,6 +1754,21 @@ struct FPlanner : FStroke
         // from +Side). Keep each slerp strictly below a half-turn.
         const FVector Exit=FQuat(Side,Angle).RotateVector(D);
         const double Turn=Angle+.5*UE_DOUBLE_PI;
+        const bool Drive=!Guides.IsEmpty() && FMath::Abs(Angle-.5*UE_DOUBLE_PI)<.001;
+        if (Drive)
+        {
+            // Вход в первый поворот — реальная скорость предыдущего шага.
+            // У составного обхода только последняя грань является целью.
+            if (!Guides[0].Index) EntryVelocity=P.Dynamics.Velocity;
+            if (P.FinalSpeed && To.Equals(P.Intent.GetLocation(),.1)) ExitVelocity=P.FinalSpeed->Linear;
+            if (!EntryVelocity.IsNearlyZero())
+            {
+                const double Along=FMath::Clamp((EntryVelocity|D)*.46,1.,4.5);
+                const double Across=FMath::Clamp((EntryVelocity|Side)*.46,-5.,5.);
+                Guide(From+D*Along+Side*Across);
+            }
+        }
+        if (Drive && HalfEdge>0. && (N.Z>.99999 || M.Z<-.99999)) return Descend();
         const auto Near=Lip+Exit*19.;
         const bool Compact=IsTelekinesisSuppressed(P.Host.Get());
         const auto Deep=Lip+Exit*(Compact ? 56. : 68.);
@@ -1513,44 +1781,101 @@ struct FPlanner : FStroke
             ((Lip-Initial.Foot(Lead[1]).Point)|D)>90.;
         const bool NeedGrip=Initial.Foot(Lead[0]).Grip<=0. || Initial.Foot(Lead[1]).Grip<=0.;
         // На вертикали обе пары могут остаться у предыдущей кромки.
-        // Перед первым одиночным шагом вернуться ближе к захватам:
-        // оставшаяся кисть должна удержать и вес, и поперечный распор.
+        // Ввести страховку ещё на ходу. При коротком подходе заранее
+        // разгрузить оставшуюся диагональ, сместив центр к захватам.
         const bool Wall=Compact && FarRow && FMath::Abs(N.Z)<.01;
+        const bool Run=Drive && !P.ShortRunup;
+        P.RetryRunup|=Run && (NeedGrip || Wall);
         if (Wall)
         {
-            const auto Brace=From-D*32.;
+            const auto Brace=From+D*(Run ? 5. : -32.);
             if (FarHands[0]<0 || FarHands[1]<0 || !Move(Brace)) return false;
             Guide(Brace);
             if (!Pair(FarHands,Brace-N*105.-D*45.,N,153.,true,Brace-D*61.)) return false;
-            Guide(Brace);
+            Guide(Run ? Brace+D*4.-N*4. : Brace);
         }
-        if (NeedGrip && !Move(From-D*18.)) return false;
-        if (NeedGrip) Guide(From-D*17.-N*6.);
+        const bool Shift=Run && NeedGrip && N.Z>.999 && !Wall;
+        if (Shift)
+        {
+            if (!SetPivots(Compact ? 46. : 34.,Compact ? 73. : 88.)) return false;
+        }
+        else if (NeedGrip)
+        {
+            const auto Gather=Run ? From+D*3.-N*6. : From-D*18.;
+            if (!Move(Gather)) return false;
+            Guide(Gather);
+        }
         // Без поля первая переставленная кисть несёт диагональ, пока
         // вторая ещё в воздухе. Уменьшить плечо до начала поворота.
-        if ((NeedGrip || FarRow) && !Pair(Lead,Lip-D*(Compact ? 46. : 34.),N,Compact ? 73. : 88.,true)) return false;
+        if (!Shift && (NeedGrip || FarRow) &&
+            !Pair(Lead,Lip-D*(Compact ? 46. : 34.),N,Compact ? 73. : 88.,true)) return false;
         // On consecutive edges, step the trailing row down only after
         // opening up the short support span left by the previous roll.
-        if (Wall) Guide(From-D*24.);
+        if (Wall) Guide(Run ? From+D*14.-N*8. : From-D*24.);
         if (FarRow && !Pair(Rear,Lip-D*235.,N,Wall ? 81. : 105.,true)) return false;
         if (Wall)
         {
-            Guide(From-D*12.);
+            Guide(Run ? From+D*18.-N*12. : From-D*12.);
             if (!Release(FarHands)) return false;
         }
-        if (NeedGrip || FarRow) Guide(From-D*(NeedGrip ? 12. : -8.)-N*15.);
+        if (Run && (Wall || NeedGrip)) Guide(From+D*(Wall ? 23. : 6.)-N*15.);
+        else if (NeedGrip || FarRow) Guide(NeedGrip && Compact ? From-D*17. : From-D*(NeedGrip ? 12. : -8.)-N*15.);
         // Опустить шар к ребру до перехвата, чтобы верхняя пара могла
         // создать поперечный распор при освобождении задних лап.
         const double Height=Compact ? 64. : 68.;
         if (!Move(Lip-D*70.+N*Height)) return false;
         Guide(Lip-D*80.+N*73.);
         if (!Pair(Hands,Deep,M,76.,true,Via)) return false;
-        Guide(Lip-D*69.+N*Height);
+        Guide(Lip-D*(Drive ? 77. : 69.)+N*Height);
+        if (Drive && !DriveOver(Height,Turn)) return false;
+        const int Lift=P.Route.Num();
         if (!Release(Rear)) return false;
-        Guide(Lip-D*57.+N*Height);
+        if (Drive)
+        {
+            // После разгрузки вес кисти даёт момент уже относительно
+            // гнезда. Оставить на этот переход ход корпуса, а не один
+            // миллиметровый отсчёт с почти нулевой скоростью отрыва.
+            double Change=0.;
+            for (int K:Rear)
+            {
+                const auto& A=P.Route[Lift-1];
+                const auto Root=(P.Roots[FSample::Slot(K)]*A.Body).GetLocation();
+                Change+=GaitDynamics::HeadWeight*((A.Foot(K).Head()-Root)^FVector::UpVector).Size()/P.Radius;
+            }
+            // Время уборки назначаем ДО построения касательной. У длинной
+            // лапы масса кисти и первое изменение плеча ограничивают темп
+            // гораздо сильнее, чем скорость линейного втягивания.
+            const double Rate=P.ForceRate();
+            const double Transition=FMath::Max(.09,Change/Rate);
+            if (P.Route[Lift].Partner>=0)
+            {
+                double Duration=0.;
+                for (int I=Lift+1;I<P.Route.Num();++I) Duration+=P.Route[I].Seconds;
+                const double Swing=FMath::Max(1.,3.*GaitDynamics::Weight/Rate);
+                const double Scale=FMath::Max(1.,Swing/Duration);
+                for (int I=Lift+1;I<P.Route.Num();++I) P.Route[I].Seconds*=Scale;
+            }
+            P.Route[Lift].Seconds=FMath::Max(P.Route[Lift].Seconds,Transition);
+            const int Begin=Guides[StartPush-1].Index+1;
+            for (int I=Begin;I<Lift;++I)
+            {
+                auto& S=P.Route[I];
+                S.Unload=P.Route[Lift].Swing;
+                S.RelayLeft=Lift-I-1;
+                S.Transfer=double(I-Begin+1)/(Lift-Begin);
+                S.RelayPair=(1<<S.Unload)|(P.Route[Lift].Partner>=0 ? 1<<P.Route[Lift].Partner : 0);
+                S.PushAxis=D;
+            }
+            Guide(Lip-D*20.+N*(Height-2.),Turn*.18);
+        }
+        else Guide(Lip-D*57.+N*Height);
         if (!Move(Lip+M*65.+N*58.,Turn*.5)) return false;
         Guide(Lip+M*65.+N*58.,Turn*.5);
+        const int Brake=P.Route.Num();
         if (!Move(Lip+M*78.+Exit*6.,Turn)) return false;
+        if (Drive && Exit.Z>.5)
+            for (int I=Brake;I<P.Route.Num();++I)
+                P.Route[I].CatchPair=(1<<Hands[0])|(1<<Hands[1]);
         Guide(Lip+M*79.+Exit*3.,Turn);
         if (!Pair(Lead,Near,M,88.,true,Via)) return false;
         Guide(Lip+M*90.+Exit*40.,Turn);
@@ -1567,7 +1892,27 @@ struct FPlanner : FStroke
             Guide(FMath::Lerp(Lip+Exit*75.+M*99.,To,.55),Turn);
         }
         if (!Move(To,Turn)) return false;
+        if (!ExitVelocity.IsNearlyZero())
+        {
+            // Стыковать скорости на последних сантиметрах хода по стене,
+            // а не в последнем отсчёте всей дуги. Проверка нагрузки остаётся
+            // общей с предыдущей перестановкой и следующим прогнозом.
+            // При фиксированной выходной скорости длина последнего
+            // интервала должна покрыть и разгон за его вторую половину.
+            // Не дробить эти сантиметры на короткие участки, которые
+            // расчёт тяги впоследствии растянет независимо друг от друга.
+            constexpr double Span=1.;
+            constexpr int Steps=2;
+            Guide(To-ExitVelocity*Span,Turn);
+            const auto Finish=P.Route.Last();
+            for (int J=0;J<Steps;++J)
+            {
+                P.Route.Add_GetRef(Finish).Seconds=Span/Steps;
+                SocketBias.Add(0.);
+            }
+        }
         Guide(To,Turn);
+        if (Drive) MovingRelays();
         P.Route.Last().SupportNormal=Upright ? FVector::ZeroVector : M;
         return CarryThrough();
     }
@@ -1583,12 +1928,18 @@ struct FPlanner : FStroke
         const FVector Via=Lip+Radial*55.;
         const FVector Entry=Lip+N*92.;
         const FVector Leave=Far+M*92.;
+        // Вращающий шаг без смены рабочей четвёрки. При переносе
+        // диагонали три нижних гнезда не всегда уравновешивают вес.
+        // Подхватить новую грань до перестановки первой ходовой лапы
+        // и отпустить страховку только после расширения новой стойки.
+        const bool Brace=P.OnFeet();
         if (!Pair(Hands,Lip-D*38.,N,149.,true) ||
             !Move(Lip-D*78.+N*96.) ||
             !Pair(Rear,Lip-D*130.,N,84.,true) ||
             !Pair(Lead,Lip-D*32.,N,101.,true) || !Release(Hands) ||
             !Move(Lip+N*90.-D*15.,Angle*.06) ||
             !Move(Entry,Angle*.23) ||
+            (Brace && !Pair(Hands,Far+Exit*28.,M,139.,true,Via)) ||
             !Pair(Lead,Far+Exit*32.,M,101.,true,Via) ||
             !Move(Apex,Half)) return false;
         for (int J=0;J<2;++J)
@@ -1605,6 +1956,7 @@ struct FPlanner : FStroke
             !Move(Far+M*90.+Exit*15.,Angle*.94) ||
             !Move(Far+M*96.+Exit*78.,Angle) ||
             !Pair(Lead,To-M*105.+Exit*105.,M,105.,true) ||
+            (Brace && !Release(Hands)) ||
             !Move(To,Angle) ||
             !Pair(Rear,To-M*105.-Exit*105.,M,105.)) return false;
         return true;
@@ -1702,6 +2054,7 @@ struct FPlanner : FStroke
         return Mantle(true);
     }
 };
+#include "GaitSlingPath.inl"
 }
 
 bool FPlan::PrepareUpperRigs() const
@@ -1773,6 +2126,18 @@ bool FPlan::RetryEdge()
     const FVector Normal=EdgeRetryNormal;
     TimedThrough=0;
     RatesOfBody.Reset();
+    if (RetryRunup)
+    {
+        RetryRunup=false;
+        ShortRunup=true;
+        Route.SetNum(1,EAllowShrinking::No);
+        Landings.Reset();
+        Checked=0;
+        Pace=1;
+        ChangingFeet=false;
+        UE_LOG(LogTemp,Display,TEXT("Edge retry with shorter runup"));
+        if (CrossEdge(Intent.GetLocation(),Normal,true)) return true;
+    }
     if (RetrySingles)
     {
         // A different wrist timing changes the entire fitted stroke.

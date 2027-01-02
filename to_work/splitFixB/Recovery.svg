@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="806" viewBox="0 0 1220 806">
+<title>Возврат четвёртой опоры на 45,52 м трассы T</title>
+<rect width="100%" height="100%" fill="#0b1927" rx="16"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="45.00" y="53.00" text-anchor="start" font-weight="600" font-size="31" fill="#edf6ff">Возврат четвёртой опоры</text>
+<text x="1173.00" y="50.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">UE 5.9   /   Трасса T   /   45,52 м</text>
+<text x="46.00" y="89.00" text-anchor="start" font-weight="400" font-size="18" fill="#b2c8d9">Высота корпуса относительно положения в момент команды K, см</text>
+<path d="M812.00 82.00 L840.00 82.00" stroke="#ffba77" stroke-width="3"/>
+<text x="851.00" y="88.00" text-anchor="start" font-weight="400" font-size="17" fill="#ffba77">До исправления</text>
+<path d="M1015.00 82.00 L1043.00 82.00" stroke="#5de6cd" stroke-width="3"/>
+<text x="1054.00" y="88.00" text-anchor="start" font-weight="400" font-size="17" fill="#5de6cd">После</text>
+<path d="M90.00 140.00 L1168.00 140.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="145.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">0</text>
+<path d="M90.00 190.00 L1168.00 190.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="195.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−10</text>
+<path d="M90.00 240.00 L1168.00 240.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="245.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−20</text>
+<path d="M90.00 290.00 L1168.00 290.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="295.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−30</text>
+<path d="M90.00 340.00 L1168.00 340.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="345.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−40</text>
+<path d="M90.00 390.00 L1168.00 390.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="395.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−50</text>
+<path d="M90.00 440.00 L1168.00 440.00" stroke="#284258" stroke-width="1"/>
+<text x="73.00" y="445.00" text-anchor="end" font-weight="400" font-size="15" fill="#b2c8d9">−60</text>
+<path d="M90.00 125.00 L90.00 440.00" stroke="#284258" stroke-width="1"/>
+<text x="90.00" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">0,0</text>
+<path d="M269.67 125.00 L269.67 440.00" stroke="#284258" stroke-width="1"/>
+<text x="269.67" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">0,4</text>
+<path d="M449.33 125.00 L449.33 440.00" stroke="#284258" stroke-width="1"/>
+<text x="449.33" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">0,8</text>
+<path d="M629.00 125.00 L629.00 440.00" stroke="#284258" stroke-width="1"/>
+<text x="629.00" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">1,2</text>
+<path d="M808.67 125.00 L808.67 440.00" stroke="#284258" stroke-width="1"/>
+<text x="808.67" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">1,6</text>
+<path d="M988.33 125.00 L988.33 440.00" stroke="#284258" stroke-width="1"/>
+<text x="988.33" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">2,0</text>
+<path d="M1168.00 125.00 L1168.00 440.00" stroke="#284258" stroke-width="1"/>
+<text x="1168.00" y="467.00" text-anchor="middle" font-weight="400" font-size="15" fill="#b2c8d9">2,4</text>
+<text x="1168.00" y="497.00" text-anchor="end" font-weight="400" font-size="16" fill="#b2c8d9">Время мира после команды, с</text>
+<polyline points="90.00,140.00 93.14,140.00 96.29,140.02 99.43,140.21 102.58,140.31 105.72,140.57 108.87,140.91 112.01,141.11 115.15,141.57 118.30,142.10 121.44,142.39 124.59,143.04 127.73,143.76 130.87,144.15 134.02,144.98 137.16,145.90 140.31,146.38 143.45,147.41 146.60,148.62 161.19,153.69 175.79,159.73 190.39,166.93 204.99,175.14 219.58,184.46 234.18,194.87 248.78,206.15 263.38,218.49 277.98,230.43 292.57,245.00 307.17,260.54 321.77,277.00 336.37,294.35 350.97,310.22 365.56,329.11 380.16,348.74 394.76,369.08 409.36,390.07 423.96,407.96 438.55,407.96 453.15,407.96 467.75,407.96 482.35,407.96 496.94,407.96 511.54,407.96" stroke="#ffba77" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<circle cx="90.00" cy="140.00" r="2.1" fill="#ffba77"/>
+<circle cx="93.14" cy="140.00" r="2.1" fill="#ffba77"/>
+<circle cx="96.29" cy="140.02" r="2.1" fill="#ffba77"/>
+<circle cx="99.43" cy="140.21" r="2.1" fill="#ffba77"/>
+<circle cx="102.58" cy="140.31" r="2.1" fill="#ffba77"/>
+<circle cx="105.72" cy="140.57" r="2.1" fill="#ffba77"/>
+<circle cx="108.87" cy="140.91" r="2.1" fill="#ffba77"/>
+<circle cx="112.01" cy="141.11" r="2.1" fill="#ffba77"/>
+<circle cx="115.15" cy="141.57" r="2.1" fill="#ffba77"/>
+<circle cx="118.30" cy="142.10" r="2.1" fill="#ffba77"/>
+<circle cx="121.44" cy="142.39" r="2.1" fill="#ffba77"/>
+<circle cx="124.59" cy="143.04" r="2.1" fill="#ffba77"/>
+<circle cx="127.73" cy="143.76" r="2.1" fill="#ffba77"/>
+<circle cx="130.87" cy="144.15" r="2.1" fill="#ffba77"/>
+<circle cx="134.02" cy="144.98" r="2.1" fill="#ffba77"/>
+<circle cx="137.16" cy="145.90" r="2.1" fill="#ffba77"/>
+<circle cx="140.31" cy="146.38" r="2.1" fill="#ffba77"/>
+<circle cx="143.45" cy="147.41" r="2.1" fill="#ffba77"/>
+<circle cx="146.60" cy="148.62" r="2.1" fill="#ffba77"/>
+<circle cx="161.19" cy="153.69" r="2.1" fill="#ffba77"/>
+<circle cx="175.79" cy="159.73" r="2.1" fill="#ffba77"/>
+<circle cx="190.39" cy="166.93" r="2.1" fill="#ffba77"/>
+<circle cx="204.99" cy="175.14" r="2.1" fill="#ffba77"/>
+<circle cx="219.58" cy="184.46" r="2.1" fill="#ffba77"/>
+<circle cx="234.18" cy="194.87" r="2.1" fill="#ffba77"/>
+<circle cx="248.78" cy="206.15" r="2.1" fill="#ffba77"/>
+<circle cx="263.38" cy="218.49" r="2.1" fill="#ffba77"/>
+<circle cx="277.98" cy="230.43" r="2.1" fill="#ffba77"/>
+<circle cx="292.57" cy="245.00" r="2.1" fill="#ffba77"/>
+<circle cx="307.17" cy="260.54" r="2.1" fill="#ffba77"/>
+<circle cx="321.77" cy="277.00" r="2.1" fill="#ffba77"/>
+<circle cx="336.37" cy="294.35" r="2.1" fill="#ffba77"/>
+<circle cx="350.97" cy="310.22" r="2.1" fill="#ffba77"/>
+<circle cx="365.56" cy="329.11" r="2.1" fill="#ffba77"/>
+<circle cx="380.16" cy="348.74" r="2.1" fill="#ffba77"/>
+<circle cx="394.76" cy="369.08" r="2.1" fill="#ffba77"/>
+<circle cx="409.36" cy="390.07" r="2.1" fill="#ffba77"/>
+<circle cx="423.96" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="438.55" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="453.15" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="467.75" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="482.35" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="496.94" cy="407.96" r="2.1" fill="#ffba77"/>
+<circle cx="511.54" cy="407.96" r="2.1" fill="#ffba77"/>
+<polyline points="90.00,140.00 93.14,140.00 96.29,140.06 99.43,140.12 102.58,140.30 105.72,140.54 108.87,140.69 123.46,141.90 138.06,143.62 152.66,146.19 167.26,148.82 181.85,153.91 196.45,158.94 211.05,164.04 225.65,168.36 240.25,172.31 254.84,175.76 269.44,178.70 284.04,181.19 298.64,183.30 313.24,185.07 327.83,186.55 383.98,190.19 440.13,191.96 496.27,192.79 552.42,193.18 608.56,193.35 664.71,193.43 720.85,193.44 777.00,190.71 833.15,181.26 889.29,166.78 945.44,152.29 1001.58,141.53 1057.73,140.00 1113.88,140.00" stroke="#5de6cd" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<circle cx="90.00" cy="140.00" r="2.1" fill="#5de6cd"/>
+<circle cx="93.14" cy="140.00" r="2.1" fill="#5de6cd"/>
+<circle cx="96.29" cy="140.06" r="2.1" fill="#5de6cd"/>
+<circle cx="99.43" cy="140.12" r="2.1" fill="#5de6cd"/>
+<circle cx="102.58" cy="140.30" r="2.1" fill="#5de6cd"/>
+<circle cx="105.72" cy="140.54" r="2.1" fill="#5de6cd"/>
+<circle cx="108.87" cy="140.69" r="2.1" fill="#5de6cd"/>
+<circle cx="123.46" cy="141.90" r="2.1" fill="#5de6cd"/>
+<circle cx="138.06" cy="143.62" r="2.1" fill="#5de6cd"/>
+<circle cx="152.66" cy="146.19" r="2.1" fill="#5de6cd"/>
+<circle cx="167.26" cy="148.82" r="2.1" fill="#5de6cd"/>
+<circle cx="181.85" cy="153.91" r="2.1" fill="#5de6cd"/>
+<circle cx="196.45" cy="158.94" r="2.1" fill="#5de6cd"/>
+<circle cx="211.05" cy="164.04" r="2.1" fill="#5de6cd"/>
+<circle cx="225.65" cy="168.36" r="2.1" fill="#5de6cd"/>
+<circle cx="240.25" cy="172.31" r="2.1" fill="#5de6cd"/>
+<circle cx="254.84" cy="175.76" r="2.1" fill="#5de6cd"/>
+<circle cx="269.44" cy="178.70" r="2.1" fill="#5de6cd"/>
+<circle cx="284.04" cy="181.19" r="2.1" fill="#5de6cd"/>
+<circle cx="298.64" cy="183.30" r="2.1" fill="#5de6cd"/>
+<circle cx="313.24" cy="185.07" r="2.1" fill="#5de6cd"/>
+<circle cx="327.83" cy="186.55" r="2.1" fill="#5de6cd"/>
+<circle cx="383.98" cy="190.19" r="2.1" fill="#5de6cd"/>
+<circle cx="440.13" cy="191.96" r="2.1" fill="#5de6cd"/>
+<circle cx="496.27" cy="192.79" r="2.1" fill="#5de6cd"/>
+<circle cx="552.42" cy="193.18" r="2.1" fill="#5de6cd"/>
+<circle cx="608.56" cy="193.35" r="2.1" fill="#5de6cd"/>
+<circle cx="664.71" cy="193.43" r="2.1" fill="#5de6cd"/>
+<circle cx="720.85" cy="193.44" r="2.1" fill="#5de6cd"/>
+<circle cx="777.00" cy="190.71" r="2.1" fill="#5de6cd"/>
+<circle cx="833.15" cy="181.26" r="2.1" fill="#5de6cd"/>
+<circle cx="889.29" cy="166.78" r="2.1" fill="#5de6cd"/>
+<circle cx="945.44" cy="152.29" r="2.1" fill="#5de6cd"/>
+<circle cx="1001.58" cy="141.53" r="2.1" fill="#5de6cd"/>
+<circle cx="1057.73" cy="140.00" r="2.1" fill="#5de6cd"/>
+<circle cx="1113.88" cy="140.00" r="2.1" fill="#5de6cd"/>
+<circle cx="720.85" cy="193.44" r="5" fill="#5de6cd"/>
+<path d="M720.85 200.44 L720.85 222.44" stroke="#5de6cd" stroke-width="1"/>
+<text x="720.85" y="247.44" text-anchor="middle" font-weight="600" font-size="21" fill="#5de6cd">−10,69 см</text>
+<circle cx="181.85" cy="153.91" r="5" fill="#5de6cd"/>
+<path d="M181.85 148.91 L199.85 117.00" stroke="#5de6cd" stroke-width="1"/>
+<text x="206.85" y="121.00" text-anchor="start" font-weight="400" font-size="16" fill="#5de6cd">Лапа 2 снова на полу</text>
+<circle cx="511.54" cy="407.96" r="5" fill="#ffba77"/>
+<text x="531.54" y="399.96" text-anchor="start" font-weight="600" font-size="20" fill="#ffba77">−53,59 см   /   Время физики остановилось</text>
+<text x="531.54" y="426.96" text-anchor="start" font-weight="400" font-size="16" fill="#b2c8d9">Скорость вниз осталась 1,307 м/с. Конец записи.</text>
+<text x="46.00" y="534.00" text-anchor="start" font-weight="600" font-size="22" fill="#edf6ff">После исправления</text>
+<text x="1172.00" y="533.00" text-anchor="end" font-weight="400" font-size="17" fill="#b2c8d9">Три отдельных прохода до 46 м</text>
+<text x="46.00" y="574.00" text-anchor="start" font-weight="400" font-size="17" fill="#b2c8d9">Способ отключения</text>
+<text x="550.00" y="574.00" text-anchor="end" font-weight="400" font-size="17" fill="#b2c8d9">До захвата, с физики</text>
+<text x="827.00" y="574.00" text-anchor="end" font-weight="400" font-size="17" fill="#b2c8d9">Снижение, см</text>
+<text x="1168.00" y="574.00" text-anchor="end" font-weight="400" font-size="17" fill="#b2c8d9">Покой после, с мира</text>
+<path d="M46.00 586.00 L1172.00 586.00" stroke="#284258" stroke-width="1"/>
+<text x="46.00" y="611.00" text-anchor="start" font-weight="400" font-size="18" fill="#edf6ff">K · раньше</text>
+<text x="550.00" y="611.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">0,187</text>
+<text x="827.00" y="611.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">10,69</text>
+<text x="1168.00" y="611.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">3,750</text>
+<path d="M46.00 626.00 L1172.00 626.00" stroke="#284258" stroke-width="1"/>
+<text x="46.00" y="651.00" text-anchor="start" font-weight="400" font-size="18" fill="#edf6ff">K · позже</text>
+<text x="550.00" y="651.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">0,187</text>
+<text x="827.00" y="651.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">10,22</text>
+<text x="1168.00" y="651.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">2,625</text>
+<path d="M46.00 666.00 L1172.00 666.00" stroke="#284258" stroke-width="1"/>
+<text x="46.00" y="691.00" text-anchor="start" font-weight="400" font-size="18" fill="#edf6ff">Напрямую, без тика</text>
+<text x="550.00" y="691.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">0,167</text>
+<text x="827.00" y="691.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">11,17</text>
+<text x="1168.00" y="691.00" text-anchor="end" font-weight="400" font-size="19" fill="#5de6cd">20,750</text>
+<text x="46.00" y="737.00" text-anchor="start" font-weight="400" font-size="16" fill="#b2c8d9">На графике — два опыта с K при близких угловых скоростях. Точки — кадры, линии соединяют отсчёты.</text>
+<text x="46.00" y="763.00" text-anchor="start" font-weight="400" font-size="16" fill="#b2c8d9">Отсчёт захвата — первый кадр с четырьмя опорами. Покой — от конца торможения до возобновления шага.</text>
+<text x="46.00" y="788.00" text-anchor="start" font-weight="400" font-size="14" fill="#b2c8d9">loss_58b74b92   /   trailloss_f742d772   ·   Без поля после отключения   ·   Предел изменения тяги лапы 3 500 Н/с</text>
+</g></svg>

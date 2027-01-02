@@ -70,11 +70,52 @@ local +Z away from the supporting material. A wall or ceiling still needs
 ## Play controls
 
 **`T` или `7` — [трасса из 27 желаний](BeholderDynamics.md#очередь-желаний-на-трассе-t).**
-Вверху видны текущая точка и расстояние до неё. `C` переключает
+Выбрать темп до запуска трассы или во время расстановки лап:
+
+| В новом Play без поля | Что смотреть на прямой |
+|---|---|
+| `T` | Темп 4 по умолчанию: шаг → быстрый шаг → рысь → бег → галоп и обратно. При полном отрыве число опор равно нулю. |
+| `Ctrl+0` → `T` или `Ctrl+4` → `T` | «Авто» и «Преследование» разрешают те же пять походок на прямой. |
+| `Ctrl+3` → `T` | Только шаг и быстрый шаг, на земле остаются не меньше двух лап. |
+| `Ctrl+1` или `Ctrl+2` → `T` | Осторожный или обычный шаг по поверхности. |
+
+В [верхней панели](../to_work/trailPaceH/T.jpg) третья строка показывает **текущую походку**, горизонтальную
+скорость центра масс, число и номера опор. При нуле опор во время галопа
+видно «Полёт между шагами». «Темп» внизу — выбор режима, а не измерение.
+
+Проверить надпись **«Телекинез: ВЫКЛ»** после расстановки лап. При включённом
+поле или отказе расчёта прямой используется обычный путь по поверхности.
+На 20 м начинается [переход к ступеням без остановки](BeholderDynamics.md#как-передаётся-движение-на-20-м).
+На ступенях движение выбирается по рельефу. На подходящем
+ровном настиле [совместный шаг возобновляется](BeholderDynamics.md#совместный-шаг-на-t-в-flowfeeta).
+
+Где это видно при обычном `T` без поля:
+
+- После ворот на 28,4 м Бехолдер разгоняется к разрыву. На дальнем берегу
+  он продолжает шаг с тех лап, которые вернулись на пол.
+- Около 44,8 м [плитка проваливается под нагруженной лапой](BeholderDynamics.md#срыв-нагруженной-кисти-на-ходу).
+  Остальные три удерживают корпус. Лапа 0 находит опору на 10 см ниже.
+  При [торможении на четырёх захватах](BeholderDynamics.md#торможение-на-четырёх-захватах-в-risegripx)
+  корпус освобождает место для шага. Сначала поднимается лапа 6, затем
+  [лапа 0 проходит над краем](BeholderDynamics.md#выход-с-нижнего-настила-в-risegripd).
+  На 46 м должна появиться цель **9 из 27**.
+- На 53 м цели **10–13** ведут [по боку блока и под него](#поворот-на-толстом-блоке),
+  затем обратно наверх. На стенке корпус перевёрнут, под блоком снова стоит прямо.
+- Около 59,8 м при [смене походки](BeholderDynamics.md#повтор-лапы-2-на-5983-м)
+  между взмахами лапы 2 поднимается лапа 0.
+- После спуска на 80,4 м [разгон начинается с места посадки](BeholderDynamics.md#передача-на-96-м-в-flowfeeta).
+  На 96 м корпус входит на дорогу на ходу. [График взмахов и скорости](../to_work/flowFeetA/Course.svg).
+- На 126,4–137,1 м Бехолдер [обходит стену](BeholderDynamics.md#два-прохода-мимо-стены-в-risegripx).
+  На выходе появляется цель **26 из 27**. [Вид сверху](../to_work/riseGripX/Steps.svg).
+
+На `T` клавиша `O` переключает скорость просмотра ×1 ↔ ×0,25. `C` переключает
 [сопровождение корпуса](BeholderDynamics.md#плавный-ход-между-точками)
-и свободный полёт, `Backspace` возвращает на арену.
+и свободный полёт. `T` начинает трассу заново, `Backspace` возвращает на арену.
+
+**`/` — быстрый шаг, `Shift+/` — [от шага до галопа](#от-шага-до-галопа)** на прямой 50 м.
+
 Для [длинного шага](BeholderDynamics.md#шаг-и-передача-веса-в-cadence) выбрать
-`1` или `T` в новом Play. На прямой в [походке 4+4](BeholderDynamics.md#ходьба-44-в-quart)
+`1` в новом Play. На прямой в [походке 4+4](BeholderDynamics.md#ходьба-44-в-quart)
 кисти 0/2/4/6 переносятся по очереди, 1/3/5/7 остаются в резерве.
 Следить за сменой несущей диагонали: во время передачи веса корпус
 продолжает двигаться.
@@ -128,6 +169,9 @@ local +Z away from the supporting material. A wall or ceiling still needs
 | `J` (О) | [Поворот и пять прыжков](#поворот-и-прыжки). Положение корпуса и цель показаны на отдельной схеме. |
 | `P` (З), `Shift+P`, `Ctrl+P`, `Ctrl+Shift+P` | [Разрыв, серия, диагональ и поворот в серии](#горизонтальные-прыжки). |
 | `[` (Х), `]` (Ъ) и те же клавиши с `Shift` | [Прыжки с места и с разбега](#дальность-прыжка). |
+| `,` (Б), `.` (Ю), `Shift+,`, `Shift+.`, `Ctrl+.` | [Прыжок после ходьбы, серия 50 м, площадки, преграды и разрывы](#с-шага-в-прыжок). |
+| `Ctrl+,`, `Ctrl+Shift+,` | [Сменить цель во время шага, прыгнуть и снова идти](#шаг-прыжок-и-снова-шаг). |
+| `/`, `Shift+/` | [Пройти 50 м шагом или разогнаться до галопа](#от-шага-до-галопа). |
 | `U` | Центр разворота на месте. Расстояние может быть нулевым до завершения поворота. |
 | Остальные отдельные стенды | Одна цель движения. На `I` точка показывает конец бокового хода, а не противника. |
 
@@ -135,7 +179,8 @@ local +Z away from the supporting material. A wall or ceiling still needs
 
 На `Lvl_ThirdPerson` запустить Play, щёлкнуть в игровом окне и дождаться
 стойки. Выбрать стенд клавишей или ввести команду в консоли. Начальная
-высота центра шара — 2,67 м, на [стенде 32](#дальность-прыжка) — 1,05 м.
+высота центра шара — 2,67 м, на [стенде 32](#дальность-прыжка) и
+[при подходе шагом](#с-шага-в-прыжок) — 1,05 м.
 Пока идёт **«Расчёт толчка и посадки»**,
 Бехолдер держит стойку. Дальше видны один присед и прыжок без переворота.
 Нижние лапы 0/2/4/6 меняются ролями в зависимости от направления.
@@ -188,7 +233,7 @@ local +Z away from the supporting material. A wall or ceiling still needs
 | **`[`** | `beholder.Stand 32` | С места из обычной стойки. Передние кисти вынесены вперёд. Разрыв 1,5 м, финиш в 4,1 м от старта. |
 | **`Shift+[`** | `beholder.Stand 33` | С места из высокой стойки. Разрыв 3,5 м. |
 | **`Shift+]`** | `beholder.Stand 40` | Два разгонных прыжка на серой плите, затем через разрыв 4,5 м. |
-| **`]`** | `beholder.Stand 41` | С разбега через 5 м. Сравнить скорость трёх отрывов. Остановка на отметке 15 м. |
+| **`]`** | `beholder.Stand 41` | После двух разгонных прыжков через 5 м. Сравнить скорость трёх отрывов. Остановка на отметке 15 м. |
 
 Для сравнения выбрать номер в строке нужной ширины: например,
 `beholder.Stand 34` и затем `beholder.Stand 39` для разрыва 4 м.
@@ -219,6 +264,84 @@ local +Z away from the supporting material. A wall or ceiling still needs
 «3. Четыре опоры». Над плитами отмечен путь центра шара в полёте, под ними —
 ширина разрыва. Справа видны реакции на кисти. [Кадры UE](../to_work/longJumpA/Bounds.jpg) ·
 [Дальность и скорость](../to_work/longJumpA/Flight.svg).
+
+#### С шага в прыжок
+
+В Play на `Lvl_ThirdPerson` выбрать стенд клавишей или по номеру.
+Для разбега шагом нажать **`,`** (клавиша **Б**). Следить за широкой
+бирюзовой полосой в 2 м от старта. Здесь заканчивается восьмой шаг:
+четыре кисти стоят на плите, а шар продолжает двигаться вперёд и
+опускается для толчка. На панели **«По ходу»** скорость остаётся ненулевой.
+
+| Клавиша | В консоли UE | Что наблюдать |
+|---|---|---|
+| **`,`** | `beholder.Stand 43` | Восемь шагов, один прыжок через разрыв 1,30 м. Остановка в 6,10 м от старта. |
+| **`Shift+,`** | `beholder.Stand 44` | Три прыжка за 13 м. Высоты четырёх площадок относительно старта: 0, +30, −15 и +15 см. |
+| **`.`** (клавиша **Ю**) | `beholder.Stand 45` | 11 прыжков подряд на дорожке 50 м. Деления через метр, оранжевые — через пять. Следить за счётчиком посадок и скоростью отрыва. |
+| **`Shift+.`** | `beholder.Stand 46` | На сплошной плите три преграды высотой 75, 115 и 155 см. Следить за выносом задних лап над каждой. |
+| **`Ctrl+.`** | `beholder.Stand 47` | Площадки на одном уровне, разрывы 1,5, 2 и 2,5 м. Сравнить с теми же разрывами на стенде 44. |
+
+Время до первого движения включает подготовку всего манёвра. Для осмотра
+стыка или посадки нажать `O` до нужного события. Повторное нажатие
+возвращает ×1. `C` переключает камеру, `Backspace` возвращает на арену.
+
+В [повторе пяти стендов](../to_work/strideJumpD/Replay.html) выбрать
+«Шаг 8 · лапа 6» → «Начало толчка» → «Присед» → «1. Отрыв».
+Справа от скорости центра масс указана скорость шара. Сравнить смещения
+кистей от гнёзд на «1. Освобождение» и «1. Четыре опоры». В «Серии 50 м»
+номер прыжка открывает его отрыв. Кнопки под номерами показывают пять
+событий этого прыжка. Стрелки `←` и `→` меняют кадр, `Home` и `End`
+переносят к началу и концу записи.
+
+[Кадры UE](../to_work/strideJumpD/Bounds.jpg) · [Скорость и дальность](../to_work/strideJumpD/Flight.svg) · [Результаты `strideJumpD`](BeholderDynamics.md#проверка-stridejumpd)
+
+#### Шаг, прыжок и снова шаг
+
+На `Lvl_ThirdPerson` запустить Play. Клавиша `,` соответствует **Б**.
+
+| Клавиши | В консоли UE | Начало движения |
+|---|---|---|
+| **`Ctrl+,`** | `beholder.Stand 48` | Обычный шаг прямо. |
+| **`Ctrl+Shift+,`** | `beholder.Stand 49` | Шаг к цели с поворотом на 8°. Новая команда поступает ещё во время поворота. |
+
+Первоначальная цель ходьбы в 1,15 м. На первом взмахе цель меняется:
+Бехолдер завершает перенос поднятой лапы, в 1,30 м от старта переходит
+к толчку и прыгает через разрыв шириной 90 см. В 5,10 м он снова идёт
+шагом. Остановка — в 6,50 м. Следить за лапами и скоростью **«По ходу»**.
+`O` замедляет показ и возвращает ×1, `C` переключает камеру,
+`Backspace` возвращает на арену.
+
+Чтобы выбрать другую фазу шага на стенде 49, перед запуском ввести
+`beholder.JumpFromWalkCm 15` для смены цели на четырёх опорах. Для смены
+на взмахе лапы 0, 6, 2 или 4 использовать соответственно `6`, `9`, `18` или `24`.
+Вернуть исходный порог: `beholder.JumpFromWalkCm 2`. Это расстояние
+от старта до предъявления запроса, не место отрыва.
+[Как задаётся цель](BeholderDynamics.md#смена-желания-на-ходу).
+
+В [покадровом повторе](../to_work/linkWalkD/Replay.html) кнопки **«До команды»**
+и **«После команды»** открывают соседние кадры одного взмаха. Сравнить
+**«Передача шагу»** и **«Первый взмах»**: после амортизации шар движется
+вперёд ещё на четырёх опорах, затем поднимается лапа 4.
+[Кадры UE](../to_work/linkWalkD/Bounds.jpg) · [Графики скорости](../to_work/linkWalkD/Flight.svg) · [Измерения](BeholderDynamics.md#проверка-linkwalkd).
+
+#### От шага до галопа
+
+В Play на `Lvl_ThirdPerson` нажать клавишу `/` рядом с правым `Shift`.
+Оба стенда начинаются с расстановки четырёх нижних лап на ровной плите.
+Пока видна надпись «Расчёт шагов и торможения», Бехолдер стоит на старте.
+
+| Клавиши | В консоли UE | Задание |
+|---|---|---|
+| **`/`** | `beholder.Stand 50` | Пройти 50 м шагом. Запрошено 2 м/с. Следить за тем, как одна лапа уже поднимается, пока другая заканчивает взмах. |
+| **`Shift+/`** | `beholder.Stand 51` | Разогнаться на той же прямой и остановиться у той же цели. Запрошено 2,4 м/с, разрешены все [пять походок](../movmetnt.md#перекрытие-взмахов). |
+
+Вверху — текущая походка, скорость центра масс вдоль трассы, пройденное
+шаром расстояние и число опор. Внизу — сжатие, запас, возврат и потери
+энергии. Чтобы рассмотреть короткую смену диагоналей через одну опору или
+полный отрыв, нажать `O`. Ещё раз `O` возвращает ×1. `C` переключает
+камеру, `Backspace` возвращает на арену.
+
+[Покадровый повтор](../to_work/fleetA/Replay.html) · [Сравнение скорости и опор](../to_work/fleetA/Stride.svg) · [Кадры UE](../to_work/fleetA/Bounds.jpg) · [Измерения](BeholderDynamics.md#скорость-на-прямой-в-fleeta).
 
 ### Поворот и прыжки
 
@@ -296,7 +419,7 @@ over to the next stand in the same Play session. **Ctrl+6–9** are unused.
 | 5 | Yellow tile | 9 |
 | 6 / R | Roll | 10 |
 | 7 / T | [Трасса по порядку желаний](BeholderDynamics.md#очередь-желаний-на-трассе-t) | 11 |
-| 8 / F | Outside corner | 12 |
+| 8 / F | [Внешний угол: со старта на стенку и обратно](#поворот-на-толстом-блоке) | 12 |
 | 9 / G | Thin plate: full roll, 1.2 m left along the underside, back to the rim and up | 13 |
 | 0 | High steps | 14 |
 | Y | Turn while walking | 19 |
@@ -1056,8 +1179,8 @@ Each includes the return journey.
 | 3/13 | Wall and ceiling | Change supports, climb, hang from the ceiling and return to the floor. The wall and ceiling then lift clear of the path. |
 | 4/13 | Gap | Cross a 6.1 m break. In the middle only ceiling grips carry the body. |
 | 5/13 | Lost support | A loaded rear tile drops during four-foot support. The displaced foot finds the lower deck or the solid edge. |
-| 6/13 | Outside corner | Hook the side with 3 and 7; keep 2 and 6 on top until the shell has rotated 180°. |
-| 7/13 | Second corner | Continue down the 310 cm face and turn another 180° onto the underside. |
+| 6/13 | Верхнее ребро | [Выход на бок блока](#поворот-на-толстом-блоке). |
+| 7/13 | Нижнее ребро | Спуск вдоль грани высотой 310 см и выход под блок. |
 | 8/13 | Return | Climb back over both convex edges. |
 | 9/13 | Thin plate | Roll 360° onto the underside of the 24 cm sheet and reverse, with no end-cap contacts. |
 | 10/13 | Pull-up | Shift forward, bring the rear feet in and step up 105 cm. |
@@ -1157,41 +1280,45 @@ merges root translations below `SceneComponent`'s move tolerance, using
 the exact destination on approach. World sweeps, peer clearance,
 claw and bend checks run on the final poses before the body moves.
 
-**8 / F, default 70°.** The planner groups the eight sockets by their actual
-direction relative to the lip and whether they carry load. On the +X
-stand, 4 and 6 first secure a grip near the lip if needed. The free
-front pair (5 and 7) then reaches around the edge together while all four
-original feet are planted. Once the hooks take load, 0 and 2
-retract together. Feet 4 and 6 keep their grip on top throughout the half-turn.
-Only after the shell is upside down do they move, one at a time, to the
-wall above the original two hooks. From the camera side, socket 6 goes
-from bottom right **through the bottom** to top left; socket 7 goes
-from top right to bottom left. The far pair is 4 and 5. **C** switches
-from the side view to free flight. On the return, 4 and 6 keep their
-wall grips while 0 and 2 catch the top and 5 and 7 retract. When 4 and
-6 have landed back on the floor, 0 and 2 step away from the lip while
-the shell is still near the edge. This puts the two rows on opposite
-sides of the centre for the next walking cycle.
+#### Поворот на толстом блоке
 
-For a single convex corner above `MaxStepAngle`, `TurnOver` rotates the shell
-and all eight sockets by the angle between the normals **plus 90°**
-about the edge axis (old normal × approach). At a square edge the
-shell turns 180° clockwise in the F camera: its former leading face points into the wall.
-Body +Z is now −Z and the support normal is +X. The next command reads
-the support normal separately.
-The motion is a planned rotation with checked contact forces and
-translational inertia. The planner bends each shaft between its moving
-socket and fixed grip, routing the elbow outside the lip when needed.
-For two consecutive turns the planner checks the distance to the next
-lip. When either leading grip is still more than 90 cm back, it steps
-down the intervening face before reaching around that lip. On returning
-to the floor, the first weight shift out of a short hooked stance can
-require more joint time than an ordinary arch. The planner stretches
-that cycle to fit the measured peak joint speed before clearance checks.
+**8 / F** — со стартовой площадки на бок блока и обратно. **C** переключает
+боковую камеру на свободный полёт. На **T** в точке 53 м Бехолдер обходит
+оба ребра и возвращается тем же путём.
 
-At or below the threshold, `Wrap` retains the original walking feet
-and uses temporary hooks for the rotating step. The 310 cm block on T uses
-two separately visible turns in each direction. For a pull-up the
+В [повторе с трассы `T`](../to_work/onePush/Replay.html) выберите
+«Вниз 1» → «Прежний спуск 1» → «Убраны». Пунктиром показано, где
+в это время в прошлой версии были шар и задняя лапа. Нажатие на
+график под повтором выбирает ближайшие по времени кадры обеих записей.
+
+На любом спуске нажмите «90°», чтобы увидеть две синие опоры.
+Флажок «Захват – гнездо – центр» показывает выравнивание при вращении.
+Кнопка «≈165°» позволяет сравнить изгиб синих и фиолетовых лап сразу
+после подхвата. «По кругу» повторяет один спуск от толчка до доворота.
+Стрелки ← и → переключают кадры, пробел запускает и останавливает просмотр.
+
+[Правило поворота](../movmetnt.md#переворот-через-ребро-толстого-блока)
+относится к внешнему прямому углу. На **9 / G** используется отдельный
+манёвр вокруг тонкой плиты.
+
+`GaitEdges.inl` определяет ребро по пересечению измеренных плоскостей.
+Если для перехода нужна смена лап, `TurnOver` поворачивает корпус на
+угол между нормалями плюс 90°. При стандартном пороге 70° на стенде
+`8` следить за тремя парами: 0/2 завершают толчок, 4/6 одни удерживают
+верхнюю грань до [подхвата парой 5/7](BeholderDynamics.md#стенд-8-в-onepush).
+После переворота на 180°
+лапы 4/6 по одной переходят на стенку к 5/7. При повороте стенда
+или смене направления номера лап в этих ролях могут отличаться.
+При пороге 90° доступен обычный шаг с поворотом на ходовой четвёрке.
+
+При запросе сразу противоположной стороны толстого блока `CrossEdge`
+проверяет оба переворота через промежуточную стойку. На `T` эта стойка сама
+служит целью. [Проверки обоих режимов](MovementChecks.md#внешние-прямые-углы-блока).
+[Проверка переворота в `tumbleC`](#clockwise-half-turn-verification-tumblec-ue-59).
+
+#### Подтягивание на уступ
+
+For a pull-up the
 ray hit on the vertical riser only locates the lip. All actual tripods
 are on one of the two horizontal faces.
 
@@ -1694,6 +1821,11 @@ recovery. See `Saved/Gap_ba5bbd6c4df64293a6a3fa398ef70a21/`.
 маршрута нужен непрерывный проход от старта до точки 27.
 
 ### Проверка внешних углов
+
+Для внешних прямых углов использовать [проверки на текущей модели масс](MovementChecks.md#внешние-прямые-углы-блока).
+Сценарии ниже относятся к прежней модели сил и углов. В частности,
+`check_edges.py` сравнивает тягу при весе 4 900 Н и ожидает старую
+ориентацию стенки.
 
 `tools/native-staging/check_edges.py` takes a fresh `tag` and `cases`
 in the isolated copy. Cases 12–14 exercise the three round trips.
